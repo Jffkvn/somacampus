@@ -286,7 +286,7 @@ export const FeeSetupPage: React.FC = () => {
             onClick={() => onTermChange(t.id)}
             className={`px-4 py-2 text-sm font-semibold rounded-full border transition-colors ${
               t.id === selectedTermId
-                ? 'bg-brand-teal text-white border-brand-teal'
+                ? 'bg-primary text-white border-primary'
                 : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
             }`}
           >
@@ -353,7 +353,7 @@ export const FeeSetupPage: React.FC = () => {
                       <span className="inline-flex items-center gap-1.5">
                         {cat.name}
                         {cat.isMandatory ? (
-                          <span className="px-1.5 py-0.5 rounded-full bg-brand-teal/10 text-brand-teal text-[10px] font-bold">MANDATORY</span>
+                          <span className="px-1.5 py-0.5 rounded-full bg-surface-tint text-primary text-[10px] font-bold">MANDATORY</span>
                         ) : (
                           <span className="px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[10px] font-bold">OPTIONAL</span>
                         )}
@@ -410,7 +410,7 @@ export const FeeSetupPage: React.FC = () => {
                               aria-label={`${cls.name} ${cat.name} amount`}
                               value={edits[key] ?? (amount !== null && amount > 0 ? String(amount) : '')}
                               onChange={(e) => setEdit(cls.id, cat.id, e.target.value.replace(/[^0-9.]/g, ''))}
-                              className="w-32 px-2.5 py-1.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-teal/30 focus:border-brand-teal"
+                              className="w-32 px-2.5 py-1.5 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
                             />
                           )}
                           {cell?.approvalStatus === 'approved' && (
@@ -457,7 +457,7 @@ export const FeeSetupPage: React.FC = () => {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Users className="w-4 h-4 text-brand-teal" />
+              <Users className="w-4 h-4 text-primary" />
               Apply approved fees to students
             </CardTitle>
             <CardDescription>

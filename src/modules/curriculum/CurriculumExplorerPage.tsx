@@ -136,7 +136,7 @@ export const CurriculumExplorerPage: React.FC = () => {
         description="Official learning objectives, progression strands, and prerequisites for Cambridge Primary."
         chips={
           <>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-teal-100 text-teal-800 border border-teal-200">
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-surface-tint text-primary border border-primary/20">
               {activeVersion?.versionCode ?? '2026.1'}
             </span>
             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-100 text-amber-800 border border-amber-200">
@@ -156,7 +156,7 @@ export const CurriculumExplorerPage: React.FC = () => {
               onClick={() => setSelectedSubject(sub)}
               className={`px-4 py-2.5 font-bold text-xs rounded-t-xl transition-all whitespace-nowrap flex items-center gap-2 border-b-2 ${
                 isSelected
-                  ? 'border-brand-teal text-brand-teal bg-teal-50/50'
+                  ? 'border-primary text-primary bg-surface-tint/50'
                   : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/60'
               }`}
             >
@@ -180,7 +180,7 @@ export const CurriculumExplorerPage: React.FC = () => {
             onClick={() => setSelectedStage(null)}
             className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
               selectedStage === null
-                ? 'bg-brand-teal text-white shadow-sm'
+                ? 'bg-primary text-white shadow-sm'
                 : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
             }`}
           >
@@ -194,7 +194,7 @@ export const CurriculumExplorerPage: React.FC = () => {
                 onClick={() => setSelectedStage(st)}
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
                   isSelected
-                    ? 'bg-brand-teal text-white shadow-sm'
+                    ? 'bg-primary text-white shadow-sm'
                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                 }`}
               >
@@ -211,7 +211,7 @@ export const CurriculumExplorerPage: React.FC = () => {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search objectives, codes..."
-            className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 transition-all bg-slate-50/50"
+            className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50 transition-all bg-slate-50/50"
           />
         </div>
       </div>
@@ -243,7 +243,7 @@ export const CurriculumExplorerPage: React.FC = () => {
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="px-2 py-0.5 font-mono text-xs font-bold rounded-md bg-teal-100 text-teal-800 border border-teal-200">
+                        <span className="px-2 py-0.5 font-mono text-xs font-bold rounded-md bg-surface-tint text-primary border border-primary/20">
                           {strand.code}
                         </span>
                         <h3 className="text-sm font-bold text-slate-900">{strand.name}</h3>
@@ -314,10 +314,10 @@ interface ObjectiveCardProps {
 
 const ObjectiveCard: React.FC<ObjectiveCardProps> = ({ objective }) => {
   return (
-    <div className="p-3 bg-white rounded-xl border border-slate-200/70 hover:border-teal-200 hover:shadow-xs transition-all space-y-1.5">
+    <div className="p-3 bg-white rounded-xl border border-slate-200/70 hover:border-primary/40 hover:shadow-xs transition-all space-y-1.5">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="px-2 py-0.5 font-mono text-xs font-bold rounded-lg bg-teal-50 text-teal-800 border border-teal-200">
+          <span className="px-2 py-0.5 font-mono text-xs font-bold rounded-lg bg-surface-tint text-primary border border-primary/20">
             {objective.code}
           </span>
           <h5 className="text-xs font-bold text-slate-900">{objective.title}</h5>

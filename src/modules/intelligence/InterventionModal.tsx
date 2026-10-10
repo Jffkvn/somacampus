@@ -162,10 +162,10 @@ export const InterventionModal: React.FC<InterventionModalProps> = ({
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/50">
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-brand-teal">
+              <span className="text-xs font-semibold uppercase tracking-wider text-primary">
                 Learning Intelligence
               </span>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-teal-100 text-teal-800">
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-surface-tint text-primary border border-primary/20">
                 Phase 5 Action Loop
               </span>
             </div>
@@ -203,7 +203,7 @@ export const InterventionModal: React.FC<InterventionModalProps> = ({
                 <select
                   value={subjectId}
                   onChange={(e) => setSubjectId(e.target.value)}
-                  className="w-full text-sm rounded-lg border border-slate-300 px-3 py-2 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-teal"
+                  className="w-full text-sm rounded-lg border border-slate-300 px-3 py-2 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
                   required
                 >
                   <option value="">Select subject...</option>
@@ -233,7 +233,7 @@ export const InterventionModal: React.FC<InterventionModalProps> = ({
                 value={learningArea}
                 onChange={(e) => setLearningArea(e.target.value)}
                 placeholder="e.g. Fractions: Equivalent Fractions"
-                className="w-full text-sm rounded-lg border border-slate-300 px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-teal"
+                className="w-full text-sm rounded-lg border border-slate-300 px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
                 required
               />
             </div>
@@ -249,23 +249,23 @@ export const InterventionModal: React.FC<InterventionModalProps> = ({
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               placeholder="Describe the specific misconception or pattern observed in class..."
-              className="w-full text-sm rounded-lg border border-slate-300 px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-teal"
+              className="w-full text-sm rounded-lg border border-slate-300 px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
               required
             />
           </div>
 
           {/* AI Strategy Suggestion Helper */}
-          <div className="flex items-center justify-between p-2.5 rounded-xl bg-teal-50/70 border border-teal-200/60">
+          <div className="flex items-center justify-between p-2.5 rounded-xl bg-surface-tint/50 border border-primary/20">
             <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-brand-teal" />
-              <span className="text-xs text-teal-900 font-medium">
+              <Sparkles className="w-4 h-4 text-primary" />
+              <span className="text-xs text-primary font-semibold">
                 Draft strategy with AI Assistant (optional)
               </span>
             </div>
             <button
               type="button"
               onClick={handleAiDraftSuggestion}
-              className="text-xs font-semibold px-2.5 py-1 bg-white hover:bg-teal-100 text-teal-800 rounded-md border border-teal-200 transition-colors shadow-sm"
+              className="text-xs font-semibold px-2.5 py-1 bg-white hover:bg-surface-tint text-primary rounded-md border border-primary/30 transition-colors shadow-sm"
             >
               Draft Suggestion
             </button>
@@ -281,7 +281,7 @@ export const InterventionModal: React.FC<InterventionModalProps> = ({
               value={strategyAction}
               onChange={(e) => setStrategyAction(e.target.value)}
               placeholder="e.g. 15-minute small-group retrieval practice twice weekly using visual fraction bars..."
-              className="w-full text-sm rounded-lg border border-slate-300 px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-teal"
+              className="w-full text-sm rounded-lg border border-slate-300 px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
               required
             />
           </div>
@@ -297,7 +297,7 @@ export const InterventionModal: React.FC<InterventionModalProps> = ({
                 value={targetOutcome}
                 onChange={(e) => setTargetOutcome(e.target.value)}
                 placeholder="e.g. Independent conversion with 80%+ accuracy"
-                className="w-full text-sm rounded-lg border border-slate-300 px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-teal"
+                className="w-full text-sm rounded-lg border border-slate-300 px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
                 required
               />
             </div>
@@ -310,7 +310,7 @@ export const InterventionModal: React.FC<InterventionModalProps> = ({
                 type="date"
                 value={targetDate}
                 onChange={(e) => setTargetDate(e.target.value)}
-                className="w-full text-sm rounded-lg border border-slate-300 px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-teal"
+                className="w-full text-sm rounded-lg border border-slate-300 px-3 py-2 text-slate-900 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
                 required
               />
             </div>
@@ -321,7 +321,7 @@ export const InterventionModal: React.FC<InterventionModalProps> = ({
             <div>
               <div className="flex items-center justify-between mb-2">
                 <label className="text-xs font-bold uppercase text-slate-700 flex items-center gap-1.5">
-                  <Link2 className="w-3.5 h-3.5 text-brand-teal" />
+                  <Link2 className="w-3.5 h-3.5 text-primary" />
                   Attach Authoritative Evidence References
                 </label>
                 <span className="text-[11px] text-slate-500">
@@ -340,7 +340,7 @@ export const InterventionModal: React.FC<InterventionModalProps> = ({
                         type="checkbox"
                         checked={isChecked}
                         onChange={() => toggleEvidence(ev.id)}
-                        className="mt-0.5 rounded text-brand-teal focus:ring-brand-teal"
+                        className="mt-0.5 rounded text-primary focus:ring-primary accent-primary"
                       />
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-1.5">
@@ -396,7 +396,7 @@ export const InterventionModal: React.FC<InterventionModalProps> = ({
             <button
               type="submit"
               disabled={isSubmitting}
-              className="px-5 py-2 rounded-lg text-xs font-bold text-white bg-brand-teal hover:bg-brand-teal/90 shadow-sm transition-colors flex items-center gap-1.5 disabled:opacity-50"
+              className="px-5 py-2 rounded-lg text-xs font-bold text-white bg-primary hover:bg-primary-hover shadow-sm transition-colors flex items-center gap-1.5 disabled:opacity-50"
             >
               <CheckCircle2 className="w-4 h-4" />
               {isSubmitting ? 'Saving...' : status === 'active' ? 'Authorize & Activate' : 'Save Draft'}

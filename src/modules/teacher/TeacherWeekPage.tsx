@@ -91,7 +91,7 @@ export const TeacherWeekPage: React.FC = () => {
                 </div>
                 <div className="p-2.5 space-y-2 min-h-[120px]">
                   {dayEntries.map((e) => (
-                    <div key={e.id} className="rounded-xl border border-teal-100 bg-teal-50/40 p-2.5">
+                    <div key={e.id} className="rounded-xl border border-line/70 bg-surface-tint/30 p-2.5">
                       <p className="text-xs font-bold text-slate-500 font-mono">
                         {e.startTime} – {e.endTime}
                       </p>

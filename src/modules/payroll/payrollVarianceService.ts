@@ -50,7 +50,7 @@ export const payrollVarianceService = {
     if (isMockEnv()) return null;
     const { data: runs, error } = await supabase
       .from('school_payroll_runs')
-      .select('id, run_number, status, period:payroll_periods!school_payroll_runs_period_id_fkey(label, start_date)')
+      .select('id, run_number, status, period:payroll_periods!school_payroll_runs_period_id_fkey(label, period_start)')
       .eq('school_id', schoolId)
       .neq('status', 'trashed')
       .order('created_at', { ascending: false })
@@ -61,7 +61,7 @@ export const payrollVarianceService = {
         const period = Array.isArray(r.period) ? r.period[0] : r.period;
         return {
           id: String(r.id),
-          label: (period?.label as string) ?? String(period?.start_date ?? r.id).slice(0, 7),
+          label: (period?.label as string) ?? String(period?.period_start ?? r.id).slice(0, 7),
           created: r.created_at,
         };
       })

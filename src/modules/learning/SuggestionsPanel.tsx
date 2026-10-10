@@ -66,7 +66,7 @@ export const SuggestionsPanel: React.FC<SuggestionsPanelProps> = ({
         <div>
           <CardTitle>
             <span className="inline-flex items-center gap-2">
-              <Lightbulb className="w-4 h-4 text-brand-teal" /> Suggestions (recommend only)
+              <Lightbulb className="w-4 h-4 text-primary" /> Suggestions (recommend only)
             </span>
           </CardTitle>
           <CardDescription>

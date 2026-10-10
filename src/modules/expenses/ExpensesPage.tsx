@@ -276,7 +276,7 @@ export const ExpensesPage: React.FC = () => {
                 placeholder="Search payee, description..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-9 pr-4 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-teal/20"
+                className="w-full pl-9 pr-4 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
               />
             </div>
           </div>
@@ -407,7 +407,7 @@ export const ExpensesPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setShowAddCategory(true)}
-                      className="mt-1.5 text-xs font-semibold text-brand-teal hover:underline"
+                      className="mt-1.5 text-xs font-semibold text-primary hover:underline"
                     >
                       + New category
                     </button>

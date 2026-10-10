@@ -126,7 +126,7 @@ export const LessonCockpitPage: React.FC = () => {
             <AlertCircle className="w-4 h-4 text-red-500" />
             {loadError ?? 'Could not load lesson context.'}
           </p>
-          <Link to="/teacher/today" className="text-sm font-semibold text-brand-teal hover:underline">
+          <Link to="/teacher/today" className="text-sm font-semibold text-primary hover:underline">
             Back to Today view
           </Link>
         </CardContent>
@@ -150,7 +150,7 @@ export const LessonCockpitPage: React.FC = () => {
           </p>
           <div className="flex flex-wrap items-center gap-3 pt-2">
             <Link to={createAssignmentUrl}>
-              <Button variant="primary" size="sm" className="bg-teal-700 hover:bg-teal-800 text-white">
+              <Button variant="primary" size="sm">
                 + Create Assignment / Homework
               </Button>
             </Link>
@@ -252,7 +252,7 @@ export const LessonCockpitPage: React.FC = () => {
           ) : (
             <div className="space-y-2">
               <p className="text-xs text-amber-800">Daily morning attendance has not been recorded yet.</p>
-              <Link to="/teacher/today" className="text-sm font-semibold text-brand-teal hover:underline">
+              <Link to="/teacher/today" className="text-sm font-semibold text-primary hover:underline">
                 Record in Today view
               </Link>
             </div>
@@ -263,7 +263,7 @@ export const LessonCockpitPage: React.FC = () => {
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <div className="flex items-center gap-2">
-            <BookOpen className="w-4 h-4 text-brand-teal" />
+            <BookOpen className="w-4 h-4 text-primary" />
             <CardTitle>Curriculum focus</CardTitle>
           </div>
           <div className="flex items-center gap-2">
@@ -273,7 +273,7 @@ export const LessonCockpitPage: React.FC = () => {
               size="sm"
               type="button"
               onClick={() => setIsQuickPickerOpen(true)}
-              className="text-xs h-7 px-2.5 border-teal-200 text-teal-800 hover:bg-teal-50"
+              className="text-xs h-7 px-2.5 border-primary/20 text-primary hover:bg-surface-tint"
             >
               Change Objective
             </Button>
@@ -289,7 +289,7 @@ export const LessonCockpitPage: React.FC = () => {
             {selectedObjective ? (
               <div className="mt-1 space-y-1">
                 <div className="flex items-center gap-2">
-                  <span className="px-2 py-0.5 font-mono text-xs font-bold rounded-lg bg-teal-50 text-teal-800 border border-teal-200">
+                  <span className="px-2 py-0.5 font-mono text-xs font-bold rounded-lg bg-surface-tint text-primary border border-primary/20">
                     {selectedObjective.code}
                   </span>
                   <span className="font-semibold text-slate-800 text-xs">{selectedObjective.title}</span>
@@ -315,16 +315,16 @@ export const LessonCockpitPage: React.FC = () => {
       </Card>
 
       {/* Phase 5: Before You Teach — Learning Intelligence Briefing */}
-      <Card className="border-teal-200/80 bg-teal-50/20">
+      <Card className="border-border bg-surface-tint/20">
         <CardHeader>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-brand-teal" />
+              <Sparkles className="w-4 h-4 text-primary" />
               <CardTitle className="text-base font-bold text-slate-900">
                 Before You Teach &bull; Learning Intelligence Briefing
               </CardTitle>
             </div>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-teal-100 text-teal-800 border border-teal-200">
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-surface-tint text-primary border border-primary/20">
               Grounded Evidence
             </span>
           </div>
@@ -365,7 +365,7 @@ export const LessonCockpitPage: React.FC = () => {
                       <div className="flex items-center justify-between gap-1">
                         <Link
                           to={`/students/${student.studentId}`}
-                          className="font-bold text-slate-900 hover:text-brand-teal hover:underline truncate"
+                          className="font-bold text-slate-900 hover:text-primary hover:underline truncate"
                         >
                           {student.studentName}
                         </Link>
@@ -387,9 +387,9 @@ export const LessonCockpitPage: React.FC = () => {
 
           {/* Suggested 5-Minute Retrieval Warm-up */}
           {briefing?.suggestedRetrievalFocus && briefing.suggestedRetrievalFocus.length > 0 && (
-            <div className="p-3 rounded-xl bg-white border border-teal-200 space-y-2">
-              <div className="flex items-center gap-1.5 text-brand-teal font-bold text-xs">
-                <Lightbulb className="w-4 h-4 text-brand-teal" />
+            <div className="p-3 rounded-xl bg-white border border-primary/20 space-y-2">
+              <div className="flex items-center gap-1.5 text-primary font-bold text-xs">
+                <Lightbulb className="w-4 h-4 text-primary" />
                 <span>Suggested 5-Minute Retrieval Warm-Up</span>
               </div>
               <div className="space-y-2">
@@ -419,7 +419,7 @@ export const LessonCockpitPage: React.FC = () => {
                     key={opt.value}
                     className={`px-3 py-1.5 text-xs font-semibold rounded-xl border cursor-pointer transition-all ${
                       status === opt.value
-                        ? 'bg-brand-teal text-white border-brand-teal'
+                        ? 'bg-primary text-white border-primary shadow-xs'
                         : 'bg-white text-slate-600 border-slate-300 hover:border-slate-400'
                     }`}
                   >
@@ -446,7 +446,7 @@ export const LessonCockpitPage: React.FC = () => {
                 value={whatWasTaught}
                 onChange={(e) => setWhatWasTaught(e.target.value)}
                 rows={3}
-                className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-teal bg-white"
+                className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50 bg-white"
                 placeholder="e.g. Fractions intro — halves and quarters"
               />
             </div>
@@ -461,7 +461,7 @@ export const LessonCockpitPage: React.FC = () => {
                 onChange={(e) => setVisibleLessonNote(e.target.value)}
                 rows={3}
                 required
-                className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-teal bg-white"
+                className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50 bg-white"
                 placeholder="Shared with school leadership and parents"
               />
             </div>
@@ -475,7 +475,7 @@ export const LessonCockpitPage: React.FC = () => {
                 value={privateReflection}
                 onChange={(e) => setPrivateReflection(e.target.value)}
                 rows={3}
-                className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-brand-teal bg-white"
+                className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50 bg-white"
                 placeholder="Only visible to you, never shared with leadership"
               />
             </div>

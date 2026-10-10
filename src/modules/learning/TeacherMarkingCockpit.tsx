@@ -28,7 +28,7 @@ export const TeacherMarkingCockpitPanels: React.FC<{ cockpit: TeacherLearningCoc
           { label: 'At-risk students', value: stats.atRiskStudents, icon: Users },
         ].map((k) => (
           <div key={k.label} className="rounded-xl border border-slate-100 bg-slate-50/60 px-4 py-3 flex items-center gap-3">
-            <k.icon className="w-4 h-4 text-brand-teal shrink-0" />
+            <k.icon className="w-4 h-4 text-primary shrink-0" />
             <div>
               <p className="text-[11px] uppercase tracking-wide text-slate-400">{k.label}</p>
               <p className="text-lg font-bold text-slate-900">{k.value}</p>
@@ -43,7 +43,7 @@ export const TeacherMarkingCockpitPanels: React.FC<{ cockpit: TeacherLearningCoc
           <div>
             <CardTitle>
               <span className="inline-flex items-center gap-2">
-                <Inbox className="w-4 h-4 text-brand-teal" /> Marking queue
+                <Inbox className="w-4 h-4 text-primary" /> Marking queue
               </span>
             </CardTitle>
             <CardDescription>
@@ -77,7 +77,7 @@ export const TeacherMarkingCockpitPanels: React.FC<{ cockpit: TeacherLearningCoc
                     {m.assignmentId && (
                       <Link
                         to={`/teaching/assignments/${m.assignmentId}`}
-                        className="text-xs font-semibold text-brand-teal hover:underline"
+                        className="text-xs font-semibold text-primary hover:underline"
                       >
                         Open
                       </Link>

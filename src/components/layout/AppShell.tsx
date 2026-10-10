@@ -1,15 +1,20 @@
 import React, { useEffect, useState } from 'react';
-import { Outlet, useNavigate } from 'react-router-dom';
+import { Outlet, useNavigate, useLocation, Navigate } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { TopHeader } from './TopHeader';
 import { CommandPalette } from '../ui/CommandPalette';
 import { ToastProvider } from '../ui/Toast';
 import { UserRole, getRoleLandingRoute } from '../../config/permissions';
 import { useAuth } from '../../lib/authContext';
+import { useSchoolIdentity } from '../../lib/useSchoolIdentity';
+import { canAccessPath } from '../../lib/teacherPrivacy';
 
 export const AppShell: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { role, user, fullName, switchDevRole, signOut } = useAuth();
+  const schoolIdentity = useSchoolIdentity();
+
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
@@ -37,9 +42,19 @@ export const AppShell: React.FC = () => {
     navigate('/login');
   };
 
+  /**
+   * Cross-audit P0: RequireAccess only wraps some routes — direct URLs to
+   * unwrapped staff surfaces (/students, /teaching/*, …) bypassed the
+   * allowlist. Gate EVERY in-shell path here so the sidebar filter and the
+   * route arbiter cannot drift.
+   */
+  if (!canAccessPath(role, location.pathname)) {
+    return <Navigate to={getRoleLandingRoute(role)} replace />;
+  }
+
   return (
     <ToastProvider>
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex">
+    <div className="min-h-screen bg-slate-50 text-ink flex">
       {isMobileNavOpen && (
         <div
           className="fixed inset-0 z-30 bg-slate-900/40 backdrop-blur-sm lg:hidden transition-opacity"
@@ -54,6 +69,9 @@ export const AppShell: React.FC = () => {
           onMobileClose={() => setIsMobileNavOpen(false)}
           isCollapsed={isCollapsed}
           onToggleCollapse={() => setIsCollapsed(!isCollapsed)}
+          schoolName={schoolIdentity.name}
+          schoolCode={schoolIdentity.code}
+          schoolStatus={schoolIdentity.status}
         />
       </div>
 
@@ -69,6 +87,7 @@ export const AppShell: React.FC = () => {
           onRoleChange={handleRoleChange}
           onSignOut={handleSignOut}
           onMobileMenuToggle={() => setIsMobileNavOpen(!isMobileNavOpen)}
+          schoolName={schoolIdentity.name}
         />
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-screen-2xl w-full mx-auto pb-16">

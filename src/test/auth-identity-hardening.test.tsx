@@ -45,7 +45,7 @@ function sessionWithUser(meta: Record<string, unknown> = {}) {
 
 describe('auth identity hardening', () => {
   beforeEach(() => {
-    localStorage.clear();
+    window.localStorage.clear();
     supabaseAuth.getSession.mockResolvedValue(sessionWithUser({ full_name: 'Test Teacher' }));
     supabaseAuth.onAuthStateChange.mockReturnValue({
       data: { subscription: { unsubscribe: vi.fn() } },
@@ -55,7 +55,7 @@ describe('auth identity hardening', () => {
 
   afterEach(() => {
     vi.clearAllMocks();
-    localStorage.clear();
+    window.localStorage.clear();
   });
 
   it('defaults to least-privilege teacher before any server resolve', async () => {
@@ -100,7 +100,7 @@ describe('auth identity hardening', () => {
   });
 
   it('signOut clears somacampus_dev_role and resets role', async () => {
-    localStorage.setItem('somacampus_dev_role', 'principal');
+    window.localStorage.setItem('somacampus_dev_role', 'principal');
     supabaseRpc.mockResolvedValue({
       data: [{ school_id: 'school-1', role_id: 'teacher' }],
       error: null,
@@ -113,7 +113,45 @@ describe('auth identity hardening', () => {
     await waitFor(() => expect(screen.getByTestId('role').textContent).toBe('principal'));
     fireEvent.click(screen.getByRole('button', { name: /log out/i }));
     await waitFor(() => expect(screen.getByTestId('role').textContent).toBe('teacher'));
-    expect(localStorage.getItem('somacampus_dev_role')).toBeNull();
+    expect(window.localStorage.getItem('somacampus_dev_role')).toBeNull();
     expect(screen.getByTestId('school').textContent).toBe('none');
   });
+
+  it('signIn clears stale dev role override before server resolve', async () => {
+    window.localStorage.setItem('somacampus_dev_role', 'parent');
+    supabaseRpc.mockResolvedValue({
+      data: [{ school_id: 'school-1', role_id: 'teacher' }],
+      error: null,
+    });
+    supabaseAuth.signInWithPassword.mockResolvedValue({
+      data: { user: { id: 'u1', email: 'teacher@school.ug', user_metadata: {} } },
+      error: null,
+    });
+
+    function LoginProbe() {
+      const { signIn, role } = useAuth();
+      return (
+        <div>
+          <span data-testid="role">{role}</span>
+          <button
+            onClick={() => {
+              void signIn('teacher@school.ug', 'x');
+            }}
+          >
+            log in
+          </button>
+        </div>
+      );
+    }
+
+    render(
+      <AuthProvider>
+        <LoginProbe />
+      </AuthProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /log in/i }));
+    await waitFor(() => expect(window.localStorage.getItem('somacampus_dev_role')).toBeNull());
+    await waitFor(() => expect(screen.getByTestId('role').textContent).toBe('teacher'));
+  });
+
 });

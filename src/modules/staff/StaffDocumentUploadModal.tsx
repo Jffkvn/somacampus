@@ -14,7 +14,7 @@ interface StaffDocumentUploadModalProps {
 }
 
 const inputClass =
-  'w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-brand-teal/40 focus:border-brand-teal/50 transition-all';
+  'w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50 transition-all';
 const labelClass = 'block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1';
 
 export const StaffDocumentUploadModal: React.FC<StaffDocumentUploadModalProps> = ({
@@ -98,7 +98,7 @@ export const StaffDocumentUploadModal: React.FC<StaffDocumentUploadModalProps> =
 
         <div>
           <label className={labelClass}>Select File (PDF, DOCX, PNG, JPG) *</label>
-          <div className="p-4 border-2 border-dashed border-slate-200 rounded-xl text-center hover:border-brand-teal/50 transition-colors">
+          <div className="p-4 border-2 border-dashed border-slate-200 rounded-xl text-center hover:border-primary/50 transition-colors">
             <input
               type="file"
               id="staff-file-input"
@@ -110,7 +110,7 @@ export const StaffDocumentUploadModal: React.FC<StaffDocumentUploadModalProps> =
               <Upload className="w-6 h-6 text-slate-400 mx-auto" />
               <div className="text-xs text-slate-600 font-medium">
                 {selectedFile ? (
-                  <span className="text-brand-teal font-bold">{selectedFile.name}</span>
+                  <span className="text-primary font-bold">{selectedFile.name}</span>
                 ) : (
                   <span>Click to choose file or drag and drop</span>
                 )}
@@ -126,10 +126,11 @@ export const StaffDocumentUploadModal: React.FC<StaffDocumentUploadModalProps> =
           </Button>
           <Button
             type="submit"
+            variant="primary"
             disabled={isUploading || !selectedFile}
-            className="bg-brand-teal hover:bg-brand-tealDark text-white font-bold"
+            isLoading={isUploading}
           >
-            {isUploading ? 'Uploading...' : 'Upload Document'}
+            Upload Document
           </Button>
         </div>
       </form>

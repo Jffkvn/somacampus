@@ -147,6 +147,7 @@ export const hrService = {
         .eq('leave_year', new Date().getFullYear());
       if (error) throw error;
 
+      const leaveYear = new Date().getFullYear();
       const entitlements: LeaveEntitlement[] = (rows || []).map((r: any) => ({
         id: r.id,
         schoolId: r.school_id,
@@ -154,8 +155,12 @@ export const hrService = {
         leaveTypeId: r.leave_type_id,
         leaveYear: r.leave_year,
         entitledDays: Number(r.entitled_days),
+        usedDays: r.used_days == null ? undefined : Number(r.used_days),
       }));
-      return buildEffectiveLeaveBalances(types, entitlements, requests);
+      // Fail closed: a holiday read failure must not look like "no holidays".
+      const holidays = await this.getSchoolHolidays(schoolId);
+      const holidayDates = holidays.filter((h) => h.isActive).map((h) => h.holidayDate);
+      return buildEffectiveLeaveBalances(types, entitlements, requests, leaveYear, holidayDates);
     } catch (err) {
       throw new Error('Failed to fetch leave entitlements', { cause: err });
     }

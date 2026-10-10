@@ -234,7 +234,7 @@ export const TimetablePolicyPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-5">
         <div>
           <h1 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-3">
-            <Sliders className="w-7 h-7 text-brand-teal" />
+            <Sliders className="w-7 h-7 text-primary" />
             Timetable & Teaching Policies
           </h1>
           <p className="text-sm text-slate-500 mt-1">
@@ -266,7 +266,7 @@ export const TimetablePolicyPage: React.FC = () => {
               onClick={() => setActiveTab(tab.id as any)}
               className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold whitespace-nowrap border-b-2 transition-colors ${
                 isActive
-                  ? 'border-brand-teal text-brand-teal'
+                  ? 'border-primary text-primary'
                   : 'border-transparent text-slate-500 hover:text-slate-800'
               }`}
             >
@@ -307,7 +307,7 @@ export const TimetablePolicyPage: React.FC = () => {
           <Card>
             <CardHeader>
               <CardTitle className="text-base font-bold flex items-center gap-2">
-                <Award className="w-5 h-5 text-brand-teal" />
+                <Award className="w-5 h-5 text-primary" />
                 Staff Teaching Qualifications & Appointed Subjects
               </CardTitle>
             </CardHeader>
@@ -351,14 +351,14 @@ export const TimetablePolicyPage: React.FC = () => {
                                   {assigned.map((a) => (
                                     <span
                                       key={a.id}
-                                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-brand-teal/10 text-brand-teal border border-brand-teal/20"
+                                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-surface-tint text-primary border border-primary/20"
                                     >
                                       {a.subjectName ?? 'Subject'}
                                       <button
                                         type="button"
                                         onClick={() => handleRemoveOfficialSubject(teacher.id, a.subjectId)}
                                         disabled={isUpdatingSubject}
-                                        className="text-brand-teal/60 hover:text-red-600 transition-colors"
+                                        className="text-primary/60 hover:text-red-600 transition-colors"
                                         title="Remove subject qualification"
                                       >
                                         <Trash2 className="w-3 h-3" />
@@ -379,7 +379,7 @@ export const TimetablePolicyPage: React.FC = () => {
                                     }))
                                   }
                                   disabled={isUpdatingSubject || availableToAdd.length === 0}
-                                  className="text-xs p-1.5 border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-brand-teal"
+                                  className="text-xs p-1.5 border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/50"
                                 >
                                   <option value="">
                                     {availableToAdd.length === 0
@@ -423,7 +423,7 @@ export const TimetablePolicyPage: React.FC = () => {
           <Card>
             <CardHeader>
               <CardTitle className="text-base font-bold flex items-center gap-2">
-                <Clock className="w-5 h-5 text-brand-teal" />
+                <Clock className="w-5 h-5 text-primary" />
                 Institutional Workload Limits
               </CardTitle>
             </CardHeader>
@@ -439,7 +439,7 @@ export const TimetablePolicyPage: React.FC = () => {
                     onChange={(e) =>
                       setWorkloadRules((r) => ({ ...r, maxPeriodsPerDay: Number(e.target.value) }))
                     }
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-teal/20 focus:border-brand-teal"
+                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
                   />
                   <p className="text-[11px] text-slate-400">Standard daily physical teaching cap.</p>
                 </div>
@@ -454,7 +454,7 @@ export const TimetablePolicyPage: React.FC = () => {
                     onChange={(e) =>
                       setWorkloadRules((r) => ({ ...r, maxPeriodsPerWeek: Number(e.target.value) }))
                     }
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-teal/20 focus:border-brand-teal"
+                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
                   />
                   <p className="text-[11px] text-slate-400">Cumulative physical teaching periods limit.</p>
                 </div>
@@ -472,7 +472,7 @@ export const TimetablePolicyPage: React.FC = () => {
                         maxConsecutivePeriods: Number(e.target.value),
                       }))
                     }
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-teal/20 focus:border-brand-teal"
+                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
                   />
                   <p className="text-[11px] text-slate-400">Triggers break requirement in solver.</p>
                 </div>
@@ -490,7 +490,7 @@ export const TimetablePolicyPage: React.FC = () => {
                         maxOnlineSessionsPerDay: Number(e.target.value),
                       }))
                     }
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-teal/20 focus:border-brand-teal"
+                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
                   />
                   <p className="text-[11px] text-slate-400">Online Learning Centre evening capacity.</p>
                 </div>
@@ -509,7 +509,7 @@ export const TimetablePolicyPage: React.FC = () => {
                         maxCombinedTeachingHoursPerDay: Number(e.target.value),
                       }))
                     }
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-teal/20 focus:border-brand-teal"
+                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
                   />
                   <p className="text-[11px] text-slate-400">Physical + Online total daily ceiling.</p>
                 </div>
@@ -530,7 +530,7 @@ export const TimetablePolicyPage: React.FC = () => {
         <Card>
           <CardHeader>
             <CardTitle className="text-base font-bold flex items-center gap-2">
-              <BookOpen className="w-5 h-5 text-brand-teal" />
+              <BookOpen className="w-5 h-5 text-primary" />
               Subject Time Window Preferences
             </CardTitle>
           </CardHeader>
@@ -581,7 +581,7 @@ export const TimetablePolicyPage: React.FC = () => {
                             ];
                           });
                         }}
-                        className="text-xs px-2.5 py-1.5 border border-slate-200 rounded-lg focus:outline-none focus:border-brand-teal bg-white"
+                        className="text-xs px-2.5 py-1.5 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/50 bg-white"
                       >
                         <option value="ANY">Any Time</option>
                         <option value="MORNING">Morning (08:00–11:30)</option>
@@ -618,7 +618,7 @@ export const TimetablePolicyPage: React.FC = () => {
         <Card>
           <CardHeader>
             <CardTitle className="text-base font-bold flex items-center gap-2">
-              <Calendar className="w-5 h-5 text-brand-teal" />
+              <Calendar className="w-5 h-5 text-primary" />
               Class Subject Period Quotas
             </CardTitle>
           </CardHeader>
@@ -643,7 +643,7 @@ export const TimetablePolicyPage: React.FC = () => {
         <Card>
           <CardHeader>
             <CardTitle className="text-base font-bold flex items-center gap-2">
-              <History className="w-5 h-5 text-brand-teal" />
+              <History className="w-5 h-5 text-primary" />
               Historical Timetable Intelligence
             </CardTitle>
           </CardHeader>
@@ -687,7 +687,7 @@ export const TimetablePolicyPage: React.FC = () => {
         <Card>
           <CardHeader>
             <CardTitle className="text-base font-bold flex items-center gap-2">
-              <UserCheck className="w-5 h-5 text-brand-teal" />
+              <UserCheck className="w-5 h-5 text-primary" />
               Teacher Workload & Combined Capacity Dashboard
             </CardTitle>
           </CardHeader>

@@ -53,7 +53,45 @@
 
   main {
     padding: 0 !important;
+    margin: 0 !important;
     max-width: none !important;
+    width: 100% !important;
+  }
+
+  /* Reset fixed modal overlay for print so it participates in ordinary paper flow */
+  .payslip-modal-container {
+    position: static !important;
+    inset: auto !important;
+    z-index: auto !important;
+    background: transparent !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+  }
+
+  .payslip-modal-content {
+    margin: 0 !important;
+    max-width: none !important;
+    width: 100% !important;
+    padding: 0 !important;
+  }
+
+  /* Ensure net take-home salary is crisp and readable with background graphics disabled */
+  .payslip-net-box {
+    background-color: #ffffff !important;
+    color: #0f172a !important;
+    border: 2px solid #0f172a !important;
+  }
+
+  .payslip-net-box span {
+    color: #0f172a !important;
+  }
+
+  .payslip-net-box .payslip-net-label {
+    color: #334155 !important;
   }
 
   *,

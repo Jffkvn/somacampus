@@ -632,7 +632,7 @@ export const TimetableWizard: React.FC<{ schoolId: string }> = ({ schoolId }) =>
                           </div>
                         </div>
                       ) : (
-                        <button type="button" className="text-[10px] font-bold text-brand-teal hover:underline" onClick={() => { setEditingSlot(idx); setSlotTeacher(a.teacherId); setSlotError(null); }}>
+                        <button type="button" className="text-[10px] font-bold text-primary hover:underline" onClick={() => { setEditingSlot(idx); setSlotTeacher(a.teacherId); setSlotError(null); }}>
                           Edit
                         </button>
                       )}

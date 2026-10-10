@@ -318,7 +318,7 @@ describe('A3 AssignmentCreatePage identity resolution', () => {
     );
     await waitFor(() =>
       expect(
-        screen.getAllByText(/select.*class.*subject|class.*subject.*required|missing.*context/i).length
+        screen.getAllByText(/Teaching context|select.*class.*subject|Choose class|Choose subject/i).length
       ).toBeGreaterThan(0)
     );
     expect(screen.getByRole('button', { name: /Publish Assignment/i })).toBeDisabled();

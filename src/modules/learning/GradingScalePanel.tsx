@@ -11,6 +11,7 @@ import { AlertCircle, Scale } from 'lucide-react';
 import { gradingService } from './gradingService';
 import {
   DEFAULT_BANDS,
+  CAMBRIDGE_BANDS,
   UG_DIVISION_PRESET,
   buildTermOverall,
   type GradingScale,
@@ -19,7 +20,7 @@ import {
 } from './gradingDomain';
 
 const inputClass =
-  'w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-brand-teal/40';
+  'w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50';
 
 export interface GradingScalePanelProps {
   schoolId: string;
@@ -39,15 +40,19 @@ export const GradingScalePanel: React.FC<GradingScalePanelProps> = ({
   const [scales, setScales] = useState<GradingScale[]>([]);
   const [formula, setFormula] = useState<ResultFormula>('mean');
   const [name, setName] = useState('School grading');
+  const [bandPreset, setBandPreset] = useState<'ug' | 'cambridge'>('ug');
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+
+  const bandsFor = (preset: 'ug' | 'cambridge') =>
+    preset === 'cambridge' ? CAMBRIDGE_BANDS : DEFAULT_BANDS;
 
   const draft: GradingScale = {
     id: 'draft',
     schoolId,
     name,
     formula,
-    bands: DEFAULT_BANDS,
+    bands: bandsFor(bandPreset),
     divisions: UG_DIVISION_PRESET,
     rounding: 'whole',
   };
@@ -72,9 +77,9 @@ export const GradingScalePanel: React.FC<GradingScalePanelProps> = ({
     try {
       await gradingService.createScale({
         schoolId,
-        name,
+        name: name.trim() || (bandPreset === 'cambridge' ? 'Cambridge-style bands' : 'Uganda school bands'),
         formula,
-        bands: DEFAULT_BANDS,
+        bands: bandsFor(bandPreset),
         divisions: UG_DIVISION_PRESET,
         isDefault: scales.length === 0,
       });
@@ -108,7 +113,7 @@ export const GradingScalePanel: React.FC<GradingScalePanelProps> = ({
           <div>
             <CardTitle>
               <span className="inline-flex items-center gap-2">
-                <Scale className="w-4 h-4 text-brand-teal" /> Result formula
+                <Scale className="w-4 h-4 text-primary" /> Result formula
               </span>
             </CardTitle>
             <CardDescription>How the school counts a term (explicit — no hidden rescale).</CardDescription>
@@ -118,6 +123,25 @@ export const GradingScalePanel: React.FC<GradingScalePanelProps> = ({
         <CardContent className="space-y-3">
           <label className="block text-xs font-semibold text-slate-600">Scale name</label>
           <input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} />
+          <label className="block text-xs font-semibold text-slate-600">Band preset (editable after save)</label>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant={bandPreset === 'ug' ? 'primary' : 'outline'}
+              onClick={() => setBandPreset('ug')}
+            >
+              Uganda school (A–E)
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={bandPreset === 'cambridge' ? 'primary' : 'outline'}
+              onClick={() => setBandPreset('cambridge')}
+            >
+              Cambridge-style (A*–U)
+            </Button>
+          </div>
           <label className="block text-xs font-semibold text-slate-600">Formula</label>
           <select
             className={inputClass}
@@ -140,13 +164,26 @@ export const GradingScalePanel: React.FC<GradingScalePanelProps> = ({
             </p>
           </div>
 
-          {canEdit && (
-            <Button type="button" disabled={isSaving} onClick={() => void save()} className="bg-brand-teal text-white">
-              {isSaving ? 'Saving…' : 'Save grading scale'}
-            </Button>
+          <Button type="button" variant="primary" disabled={isSaving || !canEdit} onClick={() => void save()}>
+            {isSaving ? 'Saving…' : 'Save grading scale'}
+          </Button>
+          {!canEdit && (
+            <p className="text-xs text-slate-500">Only admin/principal can change school grading bands.</p>
           )}
         </CardContent>
       </Card>
+
+      {scales.length === 0 && (
+        <Card className="border-dashed">
+          <CardContent className="py-6 text-sm text-slate-600">
+            <p className="font-semibold text-slate-800 mb-1">No grading scale yet</p>
+            <p>
+              Marks cannot become grades or divisions until the school saves a band table.
+              Pick a preset above and click <strong>Save grading scale</strong> — Uganda and Cambridge-style are both optional starting points.
+            </p>
+          </CardContent>
+        </Card>
+      )}
 
       {scales.length > 0 && (
         <Card>

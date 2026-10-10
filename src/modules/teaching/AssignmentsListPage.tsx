@@ -46,6 +46,8 @@ export const AssignmentsListPage: React.FC = () => {
   }, [schoolId]);
 
   const filtered = assignments.filter((a) => {
+    // Hide internal QA leftovers (TEST_*) from the working list unless published.
+    if (a.status !== 'published' && /^TEST[_-]/i.test(a.title ?? '')) return false;
     if (trackFilter === 'all') return true;
     return a.evidenceTrack === trackFilter;
   });
@@ -71,7 +73,7 @@ export const AssignmentsListPage: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-teal-700">
+          <p className="text-xs font-semibold uppercase tracking-wider text-primary">
             Teaching Loop &bull; Academic Evidence
           </p>
           <h1 className="text-2xl font-bold text-slate-900">Homework &amp; Assignments</h1>
@@ -80,7 +82,7 @@ export const AssignmentsListPage: React.FC = () => {
           </p>
         </div>
         <Link to="/teaching/assignments/new">
-          <Button variant="primary" className="bg-teal-700 hover:bg-teal-800 text-white">
+          <Button variant="primary">
             + Create Assignment
           </Button>
         </Link>
@@ -92,7 +94,7 @@ export const AssignmentsListPage: React.FC = () => {
           onClick={() => setTrackFilter('all')}
           className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
             trackFilter === 'all'
-              ? 'bg-teal-700 text-white'
+              ? 'bg-primary text-white shadow-xs'
               : 'text-slate-600 hover:bg-slate-100'
           }`}
         >
@@ -102,7 +104,7 @@ export const AssignmentsListPage: React.FC = () => {
           onClick={() => setTrackFilter('diagnostic_evidence')}
           className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
             trackFilter === 'diagnostic_evidence'
-              ? 'bg-teal-700 text-white'
+              ? 'bg-primary text-white shadow-xs'
               : 'text-slate-600 hover:bg-slate-100'
           }`}
         >
@@ -113,7 +115,7 @@ export const AssignmentsListPage: React.FC = () => {
           onClick={() => setTrackFilter('formal_graded')}
           className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
             trackFilter === 'formal_graded'
-              ? 'bg-indigo-700 text-white'
+              ? 'bg-indigo-700 text-white shadow-xs'
               : 'text-slate-600 hover:bg-slate-100'
           }`}
         >
@@ -154,7 +156,7 @@ export const AssignmentsListPage: React.FC = () => {
                         className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${
                           isFormal
                             ? 'bg-indigo-100 text-indigo-800'
-                            : 'bg-teal-100 text-teal-800'
+                            : 'bg-surface-tint text-primary border border-primary/20'
                         }`}
                       >
                         {isFormal ? 'Formal Graded' : 'Diagnostic Evidence'}

@@ -14,7 +14,7 @@ interface StaffEditModalProps {
 }
 
 const inputClass =
-  'w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-brand-teal/40 focus:border-brand-teal/50 transition-all';
+  'w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50 transition-all';
 const labelClass = 'block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1';
 
 export const StaffEditModal: React.FC<StaffEditModalProps> = ({
@@ -264,7 +264,7 @@ export const StaffEditModal: React.FC<StaffEditModalProps> = ({
               onChange={(e) => setIsTeacher(e.target.checked)}
               className="sr-only peer"
             />
-            <div className="w-9 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-brand-teal"></div>
+            <div className="w-9 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary"></div>
           </label>
         </div>
 
@@ -272,8 +272,8 @@ export const StaffEditModal: React.FC<StaffEditModalProps> = ({
           <Button type="button" variant="outline" onClick={onClose} disabled={isSaving}>
             Cancel
           </Button>
-          <Button type="submit" disabled={isSaving} className="bg-brand-teal hover:bg-brand-tealDark text-white">
-            {isSaving ? 'Saving Changes...' : 'Save Changes'}
+          <Button type="submit" variant="primary" disabled={isSaving} isLoading={isSaving}>
+            Save Changes
           </Button>
         </div>
       </form>

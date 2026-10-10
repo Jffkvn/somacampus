@@ -247,7 +247,7 @@ export const CentreOpsPage: React.FC = () => {
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-brand-teal"
+              className="px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
               aria-label="Centre day date"
             />
             <Button variant="outline" size="sm" onClick={() => { loadDay(); loadEconomics(); }}>
@@ -269,7 +269,7 @@ export const CentreOpsPage: React.FC = () => {
             <StatCard label="Scheduled" value={day.stats.scheduled} subValue={`${day.stats.total} sessions total`} icon={CalendarDays} />
             <StatCard label="Completed" value={day.stats.completed} subValue="Approved terminal state" icon={Video} iconColor="text-emerald-600" />
             <StatCard label="Cancelled" value={day.stats.cancelled} subValue="Never costed" icon={CalendarDays} iconColor="text-slate-400" />
-            <StatCard label="Pending" value={day.stats.pending} subValue="In flight / unresolved" icon={Clock} iconColor="text-amber-600" />
+            <StatCard label="Pending" value={day.stats.pending} subValue="In flight / unresolved" icon={Clock} iconColor="text-pending-text" />
             <StatCard label="Active learners" value={day.stats.activeLearners} subValue="Participants today" icon={Users} />
             <StatCard label="Active teachers" value={day.stats.activeTeachers} subValue="Teaching today" icon={UserCheck} />
             <StatCard label="Teaching hours" value={day.stats.teachingHours} subValue="Completed durations" icon={Clock} iconColor="text-sky-600" />
@@ -279,14 +279,14 @@ export const CentreOpsPage: React.FC = () => {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <StatCard label="Invoiced Charges" value={formatUGX(day.revenue ?? 0)} subValue="Charges from online enrolments" icon={Wallet} iconColor="text-emerald-600" />
               <StatCard label="Teacher Sessional Cost" value={formatUGX(day.cost ?? 0)} subValue="Completed sessions × compensation rates" icon={Coins} iconColor="text-orange-600" />
-              <StatCard label="Gross Contribution" value={formatUGX(day.margin ?? 0)} subValue="Invoiced charges minus teacher cost" icon={Scale} iconColor="text-brand-teal" />
+              <StatCard label="Gross Contribution" value={formatUGX(day.margin ?? 0)} subValue="Invoiced charges minus teacher cost" icon={Scale} iconColor="text-primary" />
             </div>
           )}
 
           <Card>
             <CardHeader>
               <CardTitle className="text-sm font-bold flex items-center gap-2">
-                <Video className="w-4 h-4 text-brand-teal" />
+                <Video className="w-4 h-4 text-primary" />
                 Sessions on {day.date} ({day.sessions.length})
               </CardTitle>
             </CardHeader>
@@ -327,7 +327,7 @@ export const CentreOpsPage: React.FC = () => {
       <Card>
         <CardHeader>
           <CardTitle className="text-sm font-bold flex items-center gap-2">
-            <Scale className="w-4 h-4 text-brand-teal" />
+            <Scale className="w-4 h-4 text-primary" />
             Programme economics
           </CardTitle>
         </CardHeader>
@@ -427,7 +427,7 @@ export const CentreOpsPage: React.FC = () => {
       <Card>
         <CardHeader>
           <CardTitle className="text-sm font-bold flex items-center gap-2">
-            <Layers className="w-4 h-4 text-brand-teal" />
+            <Layers className="w-4 h-4 text-primary" />
             Programme &amp; offering management
           </CardTitle>
         </CardHeader>
@@ -441,7 +441,7 @@ export const CentreOpsPage: React.FC = () => {
                 value={newProgrammeName}
                 onChange={(e) => setNewProgrammeName(e.target.value)}
                 placeholder="e.g. Weekend Robotics"
-                className="px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white"
+                className="px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
                 aria-label="New programme name"
               />
             </label>
@@ -458,7 +458,7 @@ export const CentreOpsPage: React.FC = () => {
                 value={newOfferingTitle}
                 onChange={(e) => setNewOfferingTitle(e.target.value)}
                 placeholder="e.g. Python Basics"
-                className="px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white"
+                className="px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
                 aria-label="New offering title"
               />
             </label>
@@ -467,7 +467,7 @@ export const CentreOpsPage: React.FC = () => {
               <select
                 value={newOfferingFormat}
                 onChange={(e) => setNewOfferingFormat(e.target.value)}
-                className="px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white"
+                className="px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
                 aria-label="New offering format"
               >
                 <option value="one_to_one">One to one</option>

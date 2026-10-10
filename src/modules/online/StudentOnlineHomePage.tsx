@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { onlineStudentService } from './onlineStudentService';
 import type { OnlineHome } from './onlineStudentService';
 import { learningCockpitService, resolveStudentId } from '../learning/learningCockpitService';
@@ -7,6 +8,8 @@ import { StudentLearningCockpitPanels } from '../learning/StudentLearningCockpit
 import { LearningCoachPanel } from '../learning/LearningCoachPanel';
 import { OfficeHoursPanel } from './OfficeHoursPanel';
 import { CatchUpPanel } from './CatchUpPanel';
+import { quizService } from '../learning/quizService';
+import type { QuizAttempt, LearningQuiz } from '../learning/quizService';
 import { useAuth } from '../../lib/authContext';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '../../components/ui/Card';
 import { PageHeader } from '../../components/ui/PageHeader';
@@ -14,7 +17,7 @@ import { StatusPill } from '../../components/ui/StatusPill';
 import type { StatusVariant } from '../../components/ui/StatusPill';
 import { LoadingState } from '../../components/ui/LoadingState';
 import { EmptyState } from '../../components/ui/EmptyState';
-import { Video, BookOpen, MessageSquareText, ExternalLink, CalendarClock } from 'lucide-react';
+import { Video, BookOpen, MessageSquareText, ExternalLink, CalendarClock, HelpCircle, ArrowRight } from 'lucide-react';
 
 /**
  * Phase 9D Task 1 — student online home.
@@ -58,6 +61,16 @@ export const StudentOnlineHomePage: React.FC = () => {
   const [home, setHome] = useState<OnlineHome | null>(null);
   const [cockpit, setCockpit] = useState<StudentLearningCockpit | null>(null);
   const [studentId, setStudentId] = useState<string | null>(null);
+  const [quizzes, setQuizzes] = useState<
+    Array<{
+      quiz: LearningQuiz;
+      contextLabel: string;
+      totalMarks: number;
+      questionCount: number;
+      attempt?: QuizAttempt | null;
+    }>
+  >([]);
+  const [quizLoadError, setQuizLoadError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -66,6 +79,8 @@ export const StudentOnlineHomePage: React.FC = () => {
       if (!schoolId || !studentKey) {
         setHome({ student: null, upcomingSessions: [], assignmentsDue: [], recentFeedback: [] });
         setCockpit(null);
+        setQuizzes([]);
+        setQuizLoadError(null);
         setLoadError(
           !studentKey
             ? 'We could not identify your learner account. Please sign out and sign in again, or contact the school office.'
@@ -77,6 +92,7 @@ export const StudentOnlineHomePage: React.FC = () => {
       try {
         setIsLoading(true);
         setLoadError(null);
+        setQuizLoadError(null);
         const [onlineHome, learning, resolvedStudentId] = await Promise.all([
           onlineStudentService.getOnlineHome(studentKey, schoolId),
           learningCockpitService.getStudentCockpit(studentKey, schoolId).catch((err) => {
@@ -88,6 +104,19 @@ export const StudentOnlineHomePage: React.FC = () => {
         setHome(onlineHome);
         setCockpit(learning);
         setStudentId(resolvedStudentId);
+
+        if (resolvedStudentId) {
+          try {
+            const quizList = await quizService.listLearnerQuizzes(schoolId, resolvedStudentId);
+            setQuizzes(quizList);
+          } catch (err: any) {
+            console.error('Learner quizzes failed to load:', err);
+            setQuizLoadError('Could not load your assigned quizzes. Please try again.');
+            setQuizzes([]);
+          }
+        } else {
+          setQuizzes([]);
+        }
       } catch (err: any) {
         // Engine/permission text (PostgREST codes, RLS messages) must never
         // reach a learner. Log the detail, show a friendly line.
@@ -104,6 +133,7 @@ export const StudentOnlineHomePage: React.FC = () => {
         );
         setHome(null);
         setCockpit(null);
+        setQuizzes([]);
       } finally {
         setIsLoading(false);
       }
@@ -112,7 +142,7 @@ export const StudentOnlineHomePage: React.FC = () => {
   }, [studentKey, schoolId]);
 
   if (isLoading) {
-    return <LoadingState label="Loading your online home..." />;
+    return <LoadingState label="Loading your online home — classes, work and feedback..." />;
   }
 
   const displayName = home?.student?.name ?? fullName ?? 'Learner';
@@ -152,7 +182,7 @@ export const StudentOnlineHomePage: React.FC = () => {
             <div>
               <CardTitle>
                 <span className="inline-flex items-center gap-2">
-                  <Video className="w-4 h-4 text-brand-teal" /> Up next
+                  <Video className="w-4 h-4 text-primary" /> Up next
                 </span>
               </CardTitle>
               <CardDescription>Your next online session — join from the link below.</CardDescription>
@@ -175,7 +205,7 @@ export const StudentOnlineHomePage: React.FC = () => {
                 href={next.joinUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold rounded-xl bg-brand-teal text-white hover:opacity-90"
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold rounded-xl bg-primary text-white hover:bg-primary-hover transition-colors"
               >
                 <ExternalLink className="w-4 h-4" />
                 Join session
@@ -198,7 +228,7 @@ export const StudentOnlineHomePage: React.FC = () => {
             <div>
               <CardTitle>
                 <span className="inline-flex items-center gap-2">
-                  <CalendarClock className="w-4 h-4 text-brand-teal" /> Coming up
+                  <CalendarClock className="w-4 h-4 text-primary" /> Coming up
                 </span>
               </CardTitle>
               <CardDescription>Your other scheduled sessions, soonest first.</CardDescription>
@@ -238,13 +268,106 @@ export const StudentOnlineHomePage: React.FC = () => {
         </Card>
       )}
 
+      {/* Quizzes & Diagnostic Checks */}
+      <Card>
+        <CardHeader>
+          <div>
+            <CardTitle>
+              <span className="inline-flex items-center gap-2">
+                <HelpCircle className="w-4 h-4 text-primary" /> Quizzes & Diagnostics
+              </span>
+            </CardTitle>
+            <CardDescription>Self-paced quizzes and interactive check-ins assigned by your teachers.</CardDescription>
+          </div>
+        </CardHeader>
+        <CardContent className="pt-0">
+          {quizLoadError ? (
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-center justify-between">
+              <span>{quizLoadError}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  if (schoolId && studentId) {
+                    setQuizLoadError(null);
+                    quizService
+                      .listLearnerQuizzes(schoolId, studentId)
+                      .then(setQuizzes)
+                      .catch(() => setQuizLoadError('Could not load your assigned quizzes. Please try again.'));
+                  }
+                }}
+                className="font-bold underline ml-2 text-amber-900 hover:text-amber-950"
+              >
+                Retry
+              </button>
+            </div>
+          ) : quizzes.length === 0 ? (
+            <p className="text-sm text-slate-400">No quizzes assigned right now — check back later.</p>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {quizzes.map((item) => {
+                let statusLabel = 'Not started';
+                let statusVariant: StatusVariant = 'neutral';
+                let actionText = 'Start quiz';
+
+                if (item.attempt) {
+                  if (item.attempt.state === 'scored') {
+                    if (item.attempt.score == null) {
+                      const releaseTimeStr = item.quiz.releaseResultsAt
+                        ? ` — results release ${new Date(item.quiz.releaseResultsAt).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' })}`
+                        : ' — results pending release';
+                      statusLabel = `Submitted${releaseTimeStr}`;
+                      statusVariant = 'info';
+                      actionText = 'View result';
+                    } else {
+                      statusLabel = `Completed: ${item.attempt.score}/${item.attempt.maxScore ?? item.totalMarks}`;
+                      statusVariant = 'success';
+                      actionText = item.quiz.allowRetakes ? 'Retake quiz' : 'View result';
+                    }
+                  } else if (item.attempt.state === 'submitted') {
+                    statusLabel = 'Submitted';
+                    statusVariant = 'info';
+                    actionText = 'View result';
+                  } else if (item.attempt.state === 'draft') {
+                    statusLabel = 'Draft in progress';
+                    statusVariant = 'warning';
+                    actionText = 'Resume quiz';
+                  }
+                }
+
+                return (
+                  <li key={item.quiz.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-slate-800 truncate">{item.quiz.title}</p>
+                      <p className="text-xs text-slate-400">
+                        {item.contextLabel} • {item.questionCount} {item.questionCount === 1 ? 'question' : 'questions'} • {item.totalMarks} {item.totalMarks === 1 ? 'mark' : 'marks'}
+                        {item.quiz.timeLimitSeconds ? ` • ${Math.round(item.quiz.timeLimitSeconds / 60)} mins` : ''}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <StatusPill status={statusVariant} label={statusLabel} />
+                      <Link
+                        to={`/student/quiz/${item.quiz.id}`}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-xl bg-primary text-white hover:bg-primary-hover transition-colors"
+                      >
+                        {actionText}
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </Link>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+
       {/* Assignments due */}
       <Card>
         <CardHeader>
           <div>
             <CardTitle>
               <span className="inline-flex items-center gap-2">
-                <BookOpen className="w-4 h-4 text-brand-teal" /> Assignments due
+                <BookOpen className="w-4 h-4 text-primary" /> Assignments due
               </span>
             </CardTitle>
             <CardDescription>Work waiting for you to hand in.</CardDescription>
@@ -277,7 +400,7 @@ export const StudentOnlineHomePage: React.FC = () => {
           <div>
             <CardTitle>
               <span className="inline-flex items-center gap-2">
-                <MessageSquareText className="w-4 h-4 text-brand-teal" /> Recent feedback
+                <MessageSquareText className="w-4 h-4 text-primary" /> Recent feedback
               </span>
             </CardTitle>
             <CardDescription>Notes from your teachers on sessions and submitted work.</CardDescription>

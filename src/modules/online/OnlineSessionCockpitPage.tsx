@@ -199,7 +199,7 @@ export const OnlineSessionCockpitPage: React.FC = () => {
       <Card>
         <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-xs font-bold uppercase tracking-wider text-brand-teal">
+            <p className="text-xs font-bold uppercase tracking-wider text-primary">
               Online session cockpit
             </p>
             <CardTitle className="text-xl font-extrabold text-slate-900 mt-1 truncate">
@@ -215,7 +215,7 @@ export const OnlineSessionCockpitPage: React.FC = () => {
               href={session.joinUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold rounded-xl bg-brand-teal text-white hover:opacity-90"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold rounded-xl bg-primary text-white hover:bg-primary-hover transition-colors"
             >
               <ExternalLink className="w-4 h-4" />
               Join session
@@ -268,7 +268,7 @@ export const OnlineSessionCockpitPage: React.FC = () => {
         <Card className="border-amber-200/80">
           <CardHeader>
             <CardTitle className="text-sm font-bold flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-brand-teal" />
+              <CheckCircle2 className="w-4 h-4 text-primary" />
               Complete session
             </CardTitle>
           </CardHeader>
@@ -282,7 +282,7 @@ export const OnlineSessionCockpitPage: React.FC = () => {
               onChange={(e) => setNote(e.target.value)}
               rows={3}
               placeholder="What was covered? What should the next session pick up?"
-              className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-brand-teal bg-white"
+              className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50 bg-white"
             />
             <div className="flex justify-end">
               <Button
@@ -333,7 +333,7 @@ export const OnlineSessionCockpitPage: React.FC = () => {
                           onClick={() => handleMark(p.studentId, opt)}
                           className={`px-2.5 py-1 text-xs font-semibold rounded-lg capitalize transition-all disabled:opacity-50 ${
                             p.status === opt
-                              ? 'bg-brand-teal text-white shadow-sm'
+                              ? 'bg-primary text-white shadow-sm'
                               : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                           }`}
                         >
@@ -353,7 +353,7 @@ export const OnlineSessionCockpitPage: React.FC = () => {
       <Card>
         <CardHeader>
           <CardTitle className="text-sm font-bold flex items-center gap-2">
-            <Activity className="w-4 h-4 text-brand-teal" />
+            <Activity className="w-4 h-4 text-primary" />
             Technical signals ({signals.length})
           </CardTitle>
         </CardHeader>
@@ -394,7 +394,7 @@ export const OnlineSessionCockpitPage: React.FC = () => {
       <Card>
         <CardHeader>
           <CardTitle className="text-sm font-bold flex items-center gap-2">
-            <StickyNote className="w-4 h-4 text-brand-teal" />
+            <StickyNote className="w-4 h-4 text-primary" />
             Previous session note
           </CardTitle>
         </CardHeader>

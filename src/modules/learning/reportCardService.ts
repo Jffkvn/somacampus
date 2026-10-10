@@ -112,7 +112,7 @@ export const reportCardService = {
     const { data: results, error: resErr } = await supabase
       .from('learning_results')
       .select(
-        'id, score, max_score, feedback, marked_at, result_source, learning_activity_id, assignment_id, rubric_marks, activity:learning_activities!learning_results_learning_activity_id_fkey(id, title, activity_type), assignment:assignments!learning_results_assignment_id_fkey(id, title, subjects(name))',
+        'id, score, max_score, feedback, marked_at, result_source, learning_activity_id, assignment_id, quiz_id, rubric_marks, activity:learning_activities!learning_results_learning_activity_id_fkey(id, title, activity_type), assignment:assignments!learning_results_assignment_id_fkey(id, title, subjects(name)), quiz:learning_quizzes!learning_results_quiz_id_fkey(id, title, subjects(name))',
       )
       .eq('school_id', input.schoolId)
       .eq('student_id', studentId)
@@ -137,10 +137,12 @@ export const reportCardService = {
     for (const r of rows) {
       const activity = Array.isArray(r.activity) ? r.activity[0] : r.activity;
       const assignment = Array.isArray(r.assignment) ? r.assignment[0] : r.assignment;
+      const quiz = Array.isArray(r.quiz) ? r.quiz[0] : r.quiz;
       const subjectName =
         assignment?.subjects?.name ??
+        quiz?.subjects?.name ??
         (activity?.activity_type ? String(activity.activity_type) : 'General');
-      const title = activity?.title ?? assignment?.title ?? 'Assessment';
+      const title = quiz?.title ?? activity?.title ?? assignment?.title ?? 'Assessment';
       const b = bucketFor(String(subjectName));
 
       b.assessments.push({

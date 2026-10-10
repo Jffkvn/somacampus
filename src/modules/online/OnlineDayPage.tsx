@@ -82,7 +82,7 @@ export const OnlineDayPage: React.FC = () => {
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-brand-teal"
+              className="px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
               aria-label="Teaching day date"
             />
             <Button
@@ -126,7 +126,7 @@ export const OnlineDayPage: React.FC = () => {
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-sm font-bold text-slate-900">{item.entry.className}</span>
                       <span className="text-slate-300">•</span>
-                      <span className="text-sm font-semibold text-brand-teal">{item.entry.subjectName}</span>
+                      <span className="text-sm font-semibold text-primary">{item.entry.subjectName}</span>
                     </div>
                     <p className="text-xs text-slate-500">{item.entry.roomName ?? 'Classroom'}</p>
                   </div>
@@ -173,7 +173,7 @@ export const OnlineDayPage: React.FC = () => {
                     )}
                     <Link
                       to={`/teaching/online/${item.session.id}`}
-                      className="inline-flex items-center px-3 py-1.5 text-xs font-semibold rounded-xl bg-brand-teal text-white hover:opacity-90"
+                      className="inline-flex items-center px-3 py-1.5 text-xs font-semibold rounded-xl bg-primary text-white hover:bg-primary-hover transition-colors"
                     >
                       Open cockpit
                     </Link>
@@ -189,7 +189,7 @@ export const OnlineDayPage: React.FC = () => {
         <Card>
           <CardHeader>
             <CardTitle className="text-sm font-bold flex items-center gap-2">
-              <Video className="w-4 h-4 text-brand-teal" />
+              <Video className="w-4 h-4 text-primary" />
               No online sessions this day
             </CardTitle>
           </CardHeader>

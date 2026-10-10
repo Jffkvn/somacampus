@@ -1,6 +1,6 @@
 # Digital Learning Spine — STATUS / HANDOFF
 
-**Last updated:** 2026-09-22 (P0–P3 + AI Gateway complete · hardening pass)
+**Last updated:** 2026-09-23 (P2 pilot polish + cross-audit fixes)
 
 ## CURRENT STATE (read this first)
 
@@ -11,6 +11,7 @@
 | P2 Advanced platform | **Done** |
 | P3 Assessment & academic records | **Done** (hardening: [`p3-hardening-checklist.md`](./2026-09-22-p3-hardening-checklist.md)) |
 | AI Gateway AI-0…AI-8 | **Done** (server audit, risk tiers) |
+| Cross-audit P0/P1 fixes | **Done** (see [`2026-09-23-cross-audit-p0-p1-fixes.md`](./2026-09-23-cross-audit-p0-p1-fixes.md)) |
 | P4 exam hall | **Customer-funded only** |
 
 **Canonical trackers:** hardening checklist · §8 AI Gateway · §9 P3.  
@@ -68,6 +69,7 @@
 | M4 submissions + storage | `supabase/migrations/20260922000025_learning_submissions_storage.sql`, `src/modules/learning/submissionService.ts` | **Done — pushed live** |
 | M5 rubric + gradebook | `supabase/migrations/20260922000026_learning_results_rubrics.sql`, `src/modules/learning/gradebookService.ts` | **Done — pushed live** |
 | M6 Student/Teacher cockpits | `src/modules/learning/learningCockpitDomain.ts`, `learningCockpitService.ts`, `StudentLearningCockpit.tsx`, `TeacherMarkingCockpit.tsx`, wired into `StudentOnlineHomePage` + `TeacherTodayPage` | **Done** |
+| **2026-09-23 cross-audit P0/P1** | migration `20260923000001_exam_result_source_and_contracts.sql`; `payrollVarianceService.ts` period_start; `teacherPrivacy.ts` staff path locks; `App.tsx` issued/slip multi-role gate; `authContext.tsx` signIn clears dev override; `LoginPage.tsx` DEV-gate personas; `navigation.ts` Assessment & Reporting; `setup.ts` localStorage polyfill | **Done** |
 | M4 photo-submit UI | `src/modules/learning/photoUpload.ts`, `StudentWorkSubmitModal.tsx`, cockpit hand-in buttons | **Done** |
 | P1 Learning Coach | `supabase/migrations/20260922000027_learning_coach.sql`, `learningCoachService.ts`, `LearningCoachPanel.tsx` on student home | **Done — pushed live** |
 | P1 Office hours | `supabase/migrations/20260922000028_office_hours_booking.sql`, `officeHoursService.ts`, `OfficeHoursPanel.tsx` (reuses `online_slot_templates` + `online_bookings`) | **Done — pushed live** |
@@ -139,7 +141,7 @@
 | `npm run verify:contracts` | **PASS** |
 | `npm run verify:migrations` | **PASS** (89 files, 0 errors, 15 pre-existing warnings) |
 | `npm run typecheck` | **PASS** |
-| Full `npm test` | **PASS** (953 passed, 26 skipped) |
+| Full `npm test` | **PASS** (954 passed, 26 skipped) |
 | UI confirmation (browser) | **PASS (signed-in)** — `scripts/verify-learning-ui-authed.mjs` logs in `student@somacampus.ug` + `teacher@somacampus.ug` against live Supabase. Student home: cockpit + Learning Coach + Office hours + catch-up + photo hand-in modal all present. Teacher today: marking queue + at-risk present. Screenshots `learn_*_authed.png` / `learn_login_*.png`. Report `docs/verification/learning-ui-authed-report.json`. Unauthenticated shell pass remains in `learning-ui-report.json` (SMOKE_ONLY). |
 | Write-path E2E (live mutations) | **PASS** — student photo hand-in wrote `learning_submissions` (state submitted); parent coach sign-off wrote `learning_coach_confirmations` (1.5h). Screenshots `e2e_*.png`, report `learning-write-path-report.json`. |
 | Rubric marking UI | **PASS (signed-in teacher)** — `e2e_rubric_marking_panel.png` shows criterion level taps + deterministic total. |
@@ -341,3 +343,25 @@ One gateway · risk-tiered gates · manual marks default · audit every call.
 | AI-8 | OpenAI provider arm | Deferred |
 
 Testing rule: unit tests + **signed-in UI tests with screenshots for every role touched** + STATUS updated in the same PR.
+
+
+### 2026-10-02 — Phase A final review corrections closed
+
+Complete publication validation, numeric pass marks and pupil/editor navigation cancellation are fixed. Forward migrations 20261002000002–03 are live and catalog-verified. Actual component regressions and a rolled-back four-type 6/6 submission pass; verify:all is 994 passed / 26 skipped, build and diff check pass. Existing branch work is preserved; no commit/push or Phase B implementation. Evidence: `docs/verification/preview-workflows/phase-a/phase-a-final-corrections.md`.
+
+### 2026-10-07 — SomaCampus complete rebrand closed
+
+The complete SomaCampus rebrand has been fully implemented across the codebase according to the approved plan (`docs/plans/2026-10-07-somacampus-rebrand-implementation.md`) and the official brand guide (`SomaCampus_brand_guide (1).pdf` / `somacampus_brand_kit (1).zip`).
+- **Assets & Tokens**: Official SVG lockups, badges, app icons, and favicons installed in `public/brand/somacampus/svg/` and `public/`. Standardized semantic CSS variables and Tailwind utilities (`--color-primary: #0F6B6B`, hover `#0B5656`; `--color-accent: #C94A1A`; `--color-surface-tint: #DDF3EC`; 6 semantic status roles).
+- **Core UI & Shell**: `Button`, `StatusPill`, `StatCard`, `PageHeader`, `Toast`, `Modal`, `Sheet`, `CommandPalette`, `SlideToConfirm`, `ModulePlaceholder`, `Sidebar`, `TopHeader`, `AppShell`, and `LoginPage` modernized with official branding.
+- **Module Family Sweep**: 100% of pages and forms swept across all modules (Teacher, Leadership, Finance, Admissions, Staff, Students, HR, Classes, Timetable, Teaching, Learning, Online, Activities, Communication, Intelligence, Expenses).
+- **Documents & School Identity**: Real school identity prioritized on official documents; eliminated fabricated `"SOMACAMPUS INTERNATIONAL SCHOOL"` and fake TIN/address from `PayslipDocument.tsx`. Secondary mono owl platform mark applied.
+- **Typography Decision**: Retained Plus Jakarta Sans for application working screens per established design system standard to ensure high data density, legibility, and numeric tabular alignment across dense tables and financial ledgers, with serif retained for formal academic report headings.
+- **Verification Gate**: Full verification gate passed (`npm run verify:all` — 0 mock rot, 0 contract errors, 0 column drift, 0 migration errors, 0 typecheck errors, 994 tests passed / 26 skipped / 0 failed). Vite production build succeeded in 5.17s (`npm run build`). `git diff --check` passed.
+- **Visual Smoke Evidence**: 11 screenshots captured across 6 required surfaces on desktop and mobile in `docs/verification/rebrand/screenshots/`. Evidence: `docs/verification/rebrand/rebrand-closure.md` and `docs/verification/rebrand/verification.json`. Existing uncommitted work preserved; no git commit, push, or DB migration executed.
+
+### 2026-10-08 — Rebrand correction review closed
+
+The named rebrand defects and final capture-verification blocker are resolved: verified school/employee identity, dynamic payslip period, print isolation without colleagues' payroll data, stale fee request cancellation with pupil/school binding, and working pending CSS utilities. Relevant HTTP 4xx/5xx failures now prevent capture success; independent isolated failure-path checks pass. Both background-disabled sample PDFs are one A4 page; the pupil statement includes the pupil name in the header and keeps its footer on the same sheet.
+
+Final independent verification: `verify:all` exit 0, **1,029 passed / 26 skipped**; `npm run build` exit 0 in **4.08s** (existing bundle-size advisory); `git diff --check` exit 0. Evidence: `docs/verification/rebrand/rebrand-closure.md`, `verification.json`, and `screenshots/13_*` / `screenshots/14_*`. The populated payslip capture is the admin journey; live populated employee self-service and the native OS spooler dialog remain disclosed evidence limits. No application changes, database mutations, commit, push, or deployment were performed by the final review/documentation update.

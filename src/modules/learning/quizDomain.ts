@@ -22,6 +22,7 @@ export interface QuizItem {
 export interface QuizAnswer {
   /** mcq */
   optionId?: string;
+  option_id?: string;
   /** true_false */
   value?: boolean;
   /** short_answer */
@@ -70,12 +71,21 @@ export function scoreQuiz(
     if (q && answer) {
       const key = q.answerKey ?? {};
       if (q.questionType === 'mcq') {
-        correct = Boolean(answer.optionId) && answer.optionId === key.correct_option_id;
+        const sel = answer.optionId ?? answer.option_id;
+        const expected = key.correct_option_id ?? key.correctOptionId;
+        correct = Boolean(sel) && sel === expected;
       } else if (q.questionType === 'true_false') {
+        const expectedBool = key.correct ?? key.correct_value;
         correct =
-          typeof answer.value === 'boolean' && answer.value === Boolean(key.correct);
+          typeof answer.value === 'boolean' && answer.value === Boolean(expectedBool);
       } else if (q.questionType === 'short_answer') {
-        const accepted = Array.isArray(key.accepted) ? (key.accepted as string[]) : [];
+        let accepted = Array.isArray(key.accepted) ? (key.accepted as string[]) : [];
+        if (accepted.length === 0 && key.expected_text) {
+          accepted = [String(key.expected_text)];
+        }
+        if (accepted.length === 0 && Array.isArray(key.acceptable_variants)) {
+          accepted = key.acceptable_variants as string[];
+        }
         const caseSensitive = Boolean(key.case_sensitive);
         const given = normalizeShort(answer.text, caseSensitive);
         correct = accepted.some((a) => normalizeShort(a, caseSensitive) === given && given.length > 0);
@@ -84,10 +94,13 @@ export function scoreQuiz(
           ? (key.correct_pairs as Array<{ left: string; right: string }>)
           : [];
         const givenPairs = answer.pairs ?? [];
+        const uniqueGivenLefts = new Set(givenPairs.map((p) => p.left));
         const match = (l: string, r: string) =>
           correctPairs.some((cp) => cp.left === l && cp.right === r);
         correct =
+          correctPairs.length > 0 &&
           givenPairs.length === correctPairs.length &&
+          uniqueGivenLefts.size === correctPairs.length &&
           givenPairs.every((p) => match(p.left, p.right));
       }
     }
@@ -155,4 +168,203 @@ export function validateQuestionKey(q: {
   if (q.questionType === 'matching' && !(key.correct_pairs as unknown[] | undefined)?.length) {
     throw new Error('quiz: matching requires answerKey.correct_pairs[]');
   }
+}
+
+export interface MCQOption {
+  id: string;
+  text: string;
+}
+
+export interface MatchingPair {
+  left: string;
+  right: string;
+}
+
+export interface QuizQuestionDraft {
+  id?: string;
+  questionType: QuizQuestionType;
+  prompt: string;
+  options: unknown;
+  answerKey: Record<string, unknown>;
+  marks: number;
+}
+
+export function createDefaultQuestion(type: QuizQuestionType): QuizQuestionDraft {
+  switch (type) {
+    case 'mcq':
+      return {
+        questionType: 'mcq',
+        prompt: '',
+        options: [
+          { id: 'opt_1', text: '' },
+          { id: 'opt_2', text: '' },
+        ],
+        answerKey: { correct_option_id: 'opt_1' },
+        marks: 1,
+      };
+    case 'true_false':
+      return {
+        questionType: 'true_false',
+        prompt: '',
+        options: [],
+        answerKey: { correct: true },
+        marks: 1,
+      };
+    case 'matching':
+      return {
+        questionType: 'matching',
+        prompt: '',
+        options: {
+          left: ['', ''],
+          right: ['', ''],
+        },
+        answerKey: {
+          correct_pairs: [
+            { left: '', right: '' },
+            { left: '', right: '' },
+          ],
+        },
+        marks: 2,
+      };
+    case 'short_answer':
+      return {
+        questionType: 'short_answer',
+        prompt: '',
+        options: [],
+        answerKey: { accepted: [''], case_sensitive: false },
+        marks: 1,
+      };
+  }
+}
+
+export function validateQuizDraft(
+  quiz: {
+    title: string;
+    questions: QuizQuestionDraft[];
+    classId?: string | null;
+    subjectId?: string | null;
+    onlineOfferingId?: string | null;
+    teachingSequenceId?: string | null;
+    passMark?: number | null;
+    timeLimitMinutes?: number | null;
+    requireContext?: boolean;
+  },
+  mode: 'draft' | 'publish' = 'publish',
+): string | null {
+  if (!quiz.title.trim()) return 'Quiz title is required.';
+  if (quiz.title.trim().length < 2) return 'Quiz title must be at least 2 characters.';
+
+  if (mode === 'publish' || quiz.requireContext) {
+    if (!quiz.classId && !quiz.onlineOfferingId && !quiz.teachingSequenceId) {
+      return 'Select an academic class or online offering context.';
+    }
+    if (quiz.classId && !quiz.subjectId) {
+      return 'Select a subject for the physical class context.';
+    }
+  }
+
+  if (mode === 'draft') {
+    if (quiz.classId && !quiz.subjectId) {
+      return 'Please select a Subject for your chosen Class.';
+    }
+    for (let i = 0; i < quiz.questions.length; i++) {
+      const q = quiz.questions[i];
+      if (q.marks !== undefined && q.marks < 0) {
+        return `Question ${i + 1}: Marks cannot be negative.`;
+      }
+    }
+    return null;
+  }
+
+  if (!quiz.classId && !quiz.onlineOfferingId && !quiz.teachingSequenceId) {
+    return 'Select an academic class or online offering context.';
+  }
+  if (quiz.classId && !quiz.subjectId) {
+    return 'Select a subject for the physical class context.';
+  }
+  if (quiz.questions.length === 0) {
+    return 'Add at least one question before publishing.';
+  }
+
+  let totalMarks = 0;
+
+  for (let i = 0; i < quiz.questions.length; i++) {
+    const q = quiz.questions[i];
+    const n = i + 1;
+    if (!q.prompt.trim()) {
+      return `Question ${n}: Prompt text is required.`;
+    }
+    if (!q.marks || q.marks <= 0) {
+      return `Question ${n}: Marks must be greater than 0.`;
+    }
+    totalMarks += Number(q.marks);
+
+    if (q.questionType === 'mcq') {
+      const opts = (Array.isArray(q.options) ? q.options : []) as MCQOption[];
+      if (opts.length < 2) {
+        return `Question ${n} (MCQ): Provide at least 2 choices.`;
+      }
+      const optIds = new Set<string>();
+      for (const o of opts) {
+        if (!o.id || !o.id.trim()) {
+          return `Question ${n} (MCQ): Each option must have a valid identifier.`;
+        }
+        if (optIds.has(o.id.trim())) {
+          return `Question ${n} (MCQ): Option identifiers must be unique.`;
+        }
+        optIds.add(o.id.trim());
+        if (!o.text || !o.text.trim()) {
+          return `Question ${n} (MCQ): Fill in text for all options.`;
+        }
+      }
+      const correctId = q.answerKey.correct_option_id as string | undefined;
+      if (!correctId || !optIds.has(correctId)) {
+        return `Question ${n} (MCQ): Select which option is the correct answer.`;
+      }
+    } else if (q.questionType === 'true_false') {
+      if (typeof q.answerKey.correct !== 'boolean') {
+        return `Question ${n} (True/False): Select whether True or False is correct.`;
+      }
+    } else if (q.questionType === 'matching') {
+      const pairs = (q.answerKey.correct_pairs ?? []) as MatchingPair[];
+      if (pairs.length < 2) {
+        return `Question ${n} (Matching): Provide at least 2 pairs to match.`;
+      }
+      const leftSet = new Set<string>();
+      for (const p of pairs) {
+        if (!p.left || !p.left.trim() || !p.right || !p.right.trim()) {
+          return `Question ${n} (Matching): Fill in both left and right terms for all pairs.`;
+        }
+        const normLeft = p.left.trim().toLowerCase();
+        if (leftSet.has(normLeft)) {
+          return `Question ${n} (Matching): Left-hand items must be unique to avoid ambiguous matching.`;
+        }
+        leftSet.add(normLeft);
+      }
+    } else if (q.questionType === 'short_answer') {
+      const accepted = (q.answerKey.accepted ?? []) as string[];
+      if (!Array.isArray(accepted) || accepted.length === 0) {
+        return `Question ${n} (Short Answer): Provide at least one accepted answer.`;
+      }
+      const validAccepted = accepted.filter((a) => a && a.trim().length > 0);
+      if (validAccepted.length === 0) {
+        return `Question ${n} (Short Answer): Provide at least one accepted answer.`;
+      }
+      if (accepted.some((a) => !a || !a.trim())) {
+        return `Question ${n} (Short Answer): Accepted answers list cannot contain blank entries.`;
+      }
+    }
+  }
+
+  if (quiz.passMark != null) {
+    if (quiz.passMark <= 0 || quiz.passMark > totalMarks) {
+      return `Pass mark must be greater than 0 and not exceed total quiz marks (${totalMarks}).`;
+    }
+  }
+
+  if (quiz.timeLimitMinutes != null && quiz.timeLimitMinutes <= 0) {
+    return 'Time limit must be greater than 0 minutes.';
+  }
+
+  return null;
 }

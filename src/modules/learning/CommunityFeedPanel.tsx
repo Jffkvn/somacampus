@@ -108,7 +108,7 @@ export const CommunityFeedPanel: React.FC<CommunityFeedPanelProps> = ({
         <div>
           <CardTitle>
             <span className="inline-flex items-center gap-2">
-              <MessagesSquare className="w-4 h-4 text-brand-teal" /> {community.title}
+              <MessagesSquare className="w-4 h-4 text-primary" /> {community.title}
             </span>
           </CardTitle>
           <CardDescription>
@@ -142,7 +142,7 @@ export const CommunityFeedPanel: React.FC<CommunityFeedPanelProps> = ({
               rows={3}
               maxLength={2000}
               placeholder="Class challenge, show-and-tell, or teacher question…"
-              className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white"
+              className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
             />
             <div className="flex items-center justify-between gap-2">
               <label className="flex items-center gap-2 text-xs text-slate-600">
@@ -150,10 +150,11 @@ export const CommunityFeedPanel: React.FC<CommunityFeedPanelProps> = ({
                   type="checkbox"
                   checked={isPinned}
                   onChange={(e) => setIsPinned(e.target.checked)}
+                  className="rounded border-slate-300 text-primary focus:ring-primary accent-primary"
                 />
                 Pin to top
               </label>
-              <Button type="button" size="sm" disabled={isSaving || !body.trim()} onClick={() => void post()}>
+              <Button type="button" size="sm" variant="primary" disabled={isSaving || !body.trim()} onClick={() => void post()}>
                 {isSaving ? 'Posting…' : 'Post to class'}
               </Button>
             </div>
@@ -164,13 +165,13 @@ export const CommunityFeedPanel: React.FC<CommunityFeedPanelProps> = ({
           {posts.map((p) => (
             <li key={p.id} className="rounded-xl border border-slate-100 px-4 py-3">
               <div className="flex items-center gap-2 mb-1">
-                {p.isPinned && <Pin className="w-3.5 h-3.5 text-brand-teal" />}
+                {p.isPinned && <Pin className="w-3.5 h-3.5 text-primary" />}
                 <span className="text-[11px] text-slate-400">{String(p.createdAt).slice(0, 10)}</span>
                 {canPostAsTeacher && (
                   <span className="ml-auto flex gap-2">
                     <button
                       type="button"
-                      className="text-[11px] font-semibold text-brand-teal hover:underline"
+                      className="text-[11px] font-semibold text-primary hover:underline"
                       onClick={() => void togglePin(p.id, !p.isPinned)}
                     >
                       {p.isPinned ? 'Unpin' : 'Pin'}

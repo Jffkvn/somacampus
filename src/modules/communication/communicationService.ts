@@ -524,11 +524,15 @@ export const communicationService = {
       .eq('school_id', schoolId);
     if (classError) throw classError;
 
+    const todayIso = new Date().toISOString().slice(0, 10);
     const { data: subjectRows, error: subjectError } = await supabase
       .from('subject_teachers')
       .select('class_id')
       .eq('teacher_id', employeeId)
-      .eq('school_id', schoolId);
+      .eq('school_id', schoolId)
+      .is('superseded_at', null)
+      .or(`effective_from.is.null,effective_from.lte.${todayIso}`)
+      .or(`effective_to.is.null,effective_to.gte.${todayIso}`);
     if (subjectError) throw subjectError;
 
     const { data: activities, error: activityError } = await supabase
@@ -627,11 +631,15 @@ export const communicationService = {
       .in('class_id', classIds);
     if (classError) throw classError;
 
+    const todayIso = new Date().toISOString().slice(0, 10);
     const { data: subjectRows, error: subjectError } = await supabase
       .from('subject_teachers')
       .select('teacher_id')
       .eq('school_id', schoolId)
-      .in('class_id', classIds);
+      .in('class_id', classIds)
+      .is('superseded_at', null)
+      .or(`effective_from.is.null,effective_from.lte.${todayIso}`)
+      .or(`effective_to.is.null,effective_to.gte.${todayIso}`);
     if (subjectError) throw subjectError;
 
     const employeeIds = unique([
@@ -660,5 +668,54 @@ export const communicationService = {
       personId: p.id,
       displayName: personDisplayName(p),
     }));
+  },
+
+  /** Parent two-door model: learner list for the signed-in guardian. */
+  async getMyChildrenForMessaging(parentPersonId: string, schoolId: string): Promise<Array<{ studentId: string; name: string }>> {
+    if (!parentPersonId) throw new Error('getMyChildrenForMessaging requires a parent person id.');
+    if (!schoolId) throw new Error('getMyChildrenForMessaging requires a school id.');
+    const { data, error } = await supabase
+      .from('student_guardians')
+      .select('student_id, students(id, people(first_name, last_name), admission_number)')
+      .eq('guardian_person_id', parentPersonId);
+    if (error) throw error;
+    return (data || []).map((row: any) => {
+      const s = Array.isArray(row.students) ? row.students[0] : row.students;
+      const p = Array.isArray(s?.people) ? s.people[0] : s?.people;
+      return {
+        studentId: String(row.student_id),
+        name: `${p?.first_name ?? ''} ${p?.last_name ?? ''}`.trim() || String(row.student_id),
+      };
+    });
+  },
+
+  /**
+   * Open (or reuse) Class Teacher / School Office thread.
+   * Server-side participants: parent + current class teacher(s) or office staff.
+   */
+  async openParentDoorThread(input: {
+    schoolId: string;
+    parentPersonId: string;
+    studentId: string;
+    door: 'class_teacher' | 'school_office';
+    subject?: string | null;
+  }): Promise<string> {
+    const { data, error } = await supabase.rpc('open_parent_door_thread', {
+      p_school_id: input.schoolId,
+      p_parent_person_id: input.parentPersonId,
+      p_student_id: input.studentId,
+      p_door: input.door,
+      p_subject: input.subject ?? null,
+    });
+    if (error) {
+      if (/NO_CLASS_TEACHER/i.test(error.message)) {
+        throw new Error('A class teacher has not been assigned yet. Please contact the School Office.');
+      }
+      if (/NO_OFFICE_STAFF/i.test(error.message)) {
+        throw new Error('No School Office staff are configured for this school.');
+      }
+      throw new Error(`openParentDoorThread: ${error.message}`);
+    }
+    return String(data);
   },
 };

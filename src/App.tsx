@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom';
+import { createBrowserRouter, createRoutesFromElements, RouterProvider, Route, Navigate, useParams } from 'react-router-dom';
 import { AppShell } from './components/layout/AppShell';
 import { TeacherTodayPage } from './modules/teacher/TeacherTodayPage';
 import { TeacherWeekPage } from './modules/teacher/TeacherWeekPage';
@@ -42,8 +42,11 @@ import { StudentAnalyticsPanel } from './modules/learning/StudentAnalyticsPanel'
 import { CommunityPage } from './modules/learning/CommunityPage';
 import { GradingScalePanel } from './modules/learning/GradingScalePanel';
 import { ExamMarkEntryPage } from './modules/learning/ExamMarkEntryPage';
+import { ExamSittingCreatePage } from './modules/learning/ExamSittingCreatePage';
 import { IssuedReportPage } from './modules/learning/IssuedReportPage';
 import { ExamPaperBuilderPage } from './modules/learning/ExamPaperBuilderPage';
+import { TeacherQuizzesPage } from './modules/learning/TeacherQuizzesPage';
+import { QuizEditorPage } from './modules/learning/QuizEditorPage';
 import { ResultsSlipDocument } from './modules/learning/ResultsSlipDocument';
 import { SchoolCalendarPage } from './modules/calendar/SchoolCalendarPage';
 import { ExpensesPage } from './modules/expenses/ExpensesPage';
@@ -58,6 +61,7 @@ import { InventoryPage } from './modules/inventory/InventoryPage';
 import { InventoryRequestPage } from './modules/inventory/InventoryRequestPage';
 import { AdminOverviewPage } from './modules/admin/AdminOverviewPage';
 import { AuthProvider, useAuth } from './lib/authContext';
+import { supabase } from './lib/supabase';
 import { LoadingState } from './components/ui/LoadingState';
 import { canAccessPath } from './lib/teacherPrivacy';
 import { getRoleLandingRoute } from './config/permissions';
@@ -103,21 +107,149 @@ const RoleLanding: React.FC = () => {
   return <Navigate to={getRoleLandingRoute(role)} replace />;
 };
 
-/** P2C-1: report card route reads ?who= (learner email or student id). */
+/**
+ * P2C-1 report cards. ?who= may be a learner email or student id.
+ * Staff without ?who= get a pupil picker — never default to the teacher email.
+ * School name loads from the authenticated school (never hard-coded).
+ */
 const ReportCardRoute: React.FC<{ canComment: boolean }> = ({ canComment }) => {
-  const { schoolId, user } = useAuth();
+  const { schoolId, user, role } = useAuth();
   const params = new URLSearchParams(window.location.search);
-  const who = params.get('who') || user?.email || '';
-  if (!schoolId || !who) {
-    return <LoadingState label="Loading report card..." />;
+  const whoParam = params.get('who') || '';
+  const isStaff = role === 'teacher' || role === 'admin' || role === 'principal';
+  const fallbackWho = isStaff ? '' : (user?.email || '');
+  const who = whoParam || fallbackWho;
+  const [schoolName, setSchoolName] = useState<string | null>(null);
+  const [schoolNameError, setSchoolNameError] = useState<string | null>(null);
+  const [pickerWho, setPickerWho] = useState(who);
+
+  useEffect(() => {
+    if (!schoolId) return;
+    let cancelled = false;
+    (async () => {
+      const { data, error } = await supabase
+        .from('schools')
+        .select('name')
+        .eq('id', schoolId)
+        .maybeSingle();
+      if (cancelled) return;
+      if (error || !data?.name) {
+        setSchoolName(null);
+        setSchoolNameError(error?.message || 'School name unavailable — cannot issue official reports.');
+        return;
+      }
+      setSchoolName(data.name);
+      setSchoolNameError(null);
+    })().catch((e: any) => {
+      if (!cancelled) {
+        setSchoolName(null);
+        setSchoolNameError(e?.message || 'School name unavailable');
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [schoolId]);
+
+  if (!schoolId) return <LoadingState label="Loading report card..." />;
+  if (!schoolName) {
+    return (
+      <div className="p-4 text-sm text-slate-700">
+        {schoolNameError
+          ? `Cannot load official school identity: ${schoolNameError}`
+          : 'Loading school identity…'}
+      </div>
+    );
   }
+
+  if (isStaff && !who) {
+    return (
+      <div className="space-y-4 max-w-2xl">
+        <p className="text-sm text-slate-600">
+          Select a pupil to open their report card. (Direct links may include <code>?who=</code>.)
+        </p>
+        <StaffLearnerPicker
+          schoolId={schoolId}
+          value={pickerWho}
+          onChange={setPickerWho}
+        />
+        {pickerWho && (
+          <ReportCardPage
+            schoolId={schoolId}
+            schoolName={schoolName}
+            studentIdOrEmail={pickerWho}
+            canComment={canComment}
+          />
+        )}
+      </div>
+    );
+  }
+
+  if (!who) return <LoadingState label="Loading report card..." />;
   return (
     <ReportCardPage
       schoolId={schoolId}
-      schoolName="Grace's Cambridge Centre"
+      schoolName={schoolName}
       studentIdOrEmail={who}
       canComment={canComment}
     />
+  );
+};
+
+/** Permission-scoped learner list for staff report flows. */
+const StaffLearnerPicker: React.FC<{
+  schoolId: string;
+  value: string;
+  onChange: (v: string) => void;
+}> = ({ schoolId, value, onChange }) => {
+  const [rows, setRows] = useState<Array<{ id: string; label: string }>>([]);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const { data, error } = await supabase
+        .from('student_enrolments')
+        .select('student_id, students(id, admission_number, people(first_name, last_name))')
+        .eq('school_id', schoolId)
+        .eq('status', 'active')
+        .limit(200);
+      if (cancelled) return;
+      if (error) {
+        setErr(error.message);
+        return;
+      }
+      setRows(
+        (data || []).map((r: any) => {
+          const s = Array.isArray(r.students) ? r.students[0] : r.students;
+          const p = Array.isArray(s?.people) ? s.people[0] : s?.people;
+          return {
+            id: String(s?.id ?? r.student_id),
+            label: `${p?.first_name ?? ''} ${p?.last_name ?? ''} (${s?.admission_number ?? '—'})`.trim(),
+          };
+        }),
+      );
+    })().catch((e: any) => {
+      if (!cancelled) setErr(e?.message ?? 'load failed');
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [schoolId]);
+  if (err) return <p className="text-sm text-rose-700">Could not load pupils: {err}</p>;
+  return (
+    <select
+      className="w-full text-sm border border-slate-200 rounded-lg p-2.5"
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      aria-label="Pupil"
+    >
+      <option value="">— Select pupil —</option>
+      {rows.map((r) => (
+        <option key={r.id} value={r.id}>
+          {r.label}
+        </option>
+      ))}
+    </select>
   );
 };
 
@@ -160,8 +292,16 @@ const LearnerAnalyticsRoute: React.FC = () => {
 const GradingScaleRoute: React.FC = () => {
   const { schoolId, role } = useAuth();
   if (!schoolId) return <LoadingState label="Loading grading..." />;
+  // P2-01: school bands are admin/principal (RLS is_school_staff_role admin|principal).
   const canEdit = role === 'admin' || role === 'principal';
   return <GradingScalePanel schoolId={schoolId} canEdit={canEdit} />;
+};
+
+/** P2-03: create/list exam sittings (teacher/admin/principal). */
+const ExamSittingCreateRoute: React.FC = () => {
+  const { schoolId } = useAuth();
+  if (!schoolId) return <LoadingState label="Loading exams..." />;
+  return <ExamSittingCreatePage schoolId={schoolId} />;
 };
 
 /** P3-B: exam sitting mark entry (teacher). */
@@ -200,11 +340,9 @@ const ResultsSlipRoute: React.FC = () => {
   return <ResultsSlipDocument snapshot={snap as any} />;
 };
 
-export const App: React.FC = () => {
-  return (
-    <AuthProvider>
-      <BrowserRouter>
-        <Routes>
+// Data router preserves the route tree and supports blocking unsaved navigation.
+const appRouter = createBrowserRouter(createRoutesFromElements(
+        <>
           {/* Public Authentication Route */}
           <Route path="/login" element={<LoginPage />} />
 
@@ -270,20 +408,33 @@ export const App: React.FC = () => {
               <ModulePlaceholder
                 title="Worksheets & Accessibility Formats"
                 moduleName="Teaching Loop"
-                description="Curriculum-aligned worksheets with plain-text and audio accessibility outputs."
-                scheduledPhase="Phase 5 (Teaching Acceleration)"
+                description="Worksheet studio is still a preview shell. Assignments and resources are the live paths today."
+                scheduledPhase="Preview — not a full staff journey yet"
               />
             }
           />
           <Route
             path="teaching/quizzes"
             element={
-              <ModulePlaceholder
-                title="Diagnostic Quizzes"
-                moduleName="Teaching Loop"
-                description="Interactive student quizzes feeding the diagnostic learning profile."
-                scheduledPhase="Phase 5 (Teaching Acceleration)"
-              />
+              <RequireAccess path="/teaching/quizzes">
+                <TeacherQuizzesPage />
+              </RequireAccess>
+            }
+          />
+          <Route
+            path="teaching/quizzes/new"
+            element={
+              <RequireAccess path="/teaching/quizzes">
+                <QuizEditorPage />
+              </RequireAccess>
+            }
+          />
+          <Route
+            path="teaching/quizzes/:quizId/edit"
+            element={
+              <RequireAccess path="/teaching/quizzes">
+                <QuizEditorPage />
+              </RequireAccess>
             }
           />
           <Route path="teaching/resources" element={<ResourceLibraryPage />} />
@@ -355,8 +506,8 @@ export const App: React.FC = () => {
               <ModulePlaceholder
                 title="Payment Statement Import & Reconciliation"
                 moduleName="Finance & Reconciliation"
-                description="Excel/CSV statement upload, deterministic admission number matching, and exception resolution."
-                scheduledPhase="Backlog (Phase 6 scope, unbuilt)"
+                description="Statement import is a preview shell. Record payments from the student fee account today."
+                scheduledPhase="Preview — not a full staff journey yet"
               />
               </RequireAccess>
             }
@@ -458,6 +609,15 @@ export const App: React.FC = () => {
               </RequireAccess>
             }
           />
+          {/* P2-03 create/list exam sittings */}
+          <Route
+            path="assessments/exams"
+            element={
+              <RequireAccess path="/assessments/exams">
+                <ExamSittingCreateRoute />
+              </RequireAccess>
+            }
+          />
           {/* P3-B exam sitting mark entry */}
           <Route
             path="assessments/exams/:sittingId"
@@ -471,7 +631,10 @@ export const App: React.FC = () => {
           <Route
             path="reports/issued/:reportId"
             element={
-              <RequireAccess path="/parent/home">
+              /* Cross-audit P1: families AND staff read issued snapshots
+                 (RLS already allows is_school_staff_role). Gate path matches
+                 ROUTE_ROLE_ALLOWLIST /reports/issued. */
+              <RequireAccess path="/reports/issued">
                 <IssuedReportRoute />
               </RequireAccess>
             }
@@ -489,7 +652,8 @@ export const App: React.FC = () => {
           <Route
             path="reports/slip/:reportId"
             element={
-              <RequireAccess path="/parent/home">
+              /* Cross-audit P1: same multi-role gate as issued reports. */
+              <RequireAccess path="/reports/slip">
                 <ResultsSlipRoute />
               </RequireAccess>
             }
@@ -551,8 +715,8 @@ export const App: React.FC = () => {
               <ModulePlaceholder
                 title="System Audit Trail"
                 moduleName="Administration"
-                description="Immutable audit log of all financial, attendance, and administrative modifications."
-                scheduledPhase="Phase 7 (Operational Systems)"
+                description="Audit trail UI is still a preview shell. Server-side AI audit exists; full operational history is not browsable here yet."
+                scheduledPhase="Preview — not a full staff journey yet"
               />
               </RequireAccess>
             }
@@ -561,8 +725,11 @@ export const App: React.FC = () => {
           {/* Fallback 404 handler */}
           <Route path="*" element={<RoleLanding />} />
         </Route>
-        </Routes>
-      </BrowserRouter>
-    </AuthProvider>
-  );
-};
+        </>
+));
+
+export const App: React.FC = () => (
+  <AuthProvider>
+    <RouterProvider router={appRouter} />
+  </AuthProvider>
+);

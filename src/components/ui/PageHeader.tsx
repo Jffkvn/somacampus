@@ -30,11 +30,11 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
     <header className={cn('flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between', className)}>
       <div className="min-w-0 space-y-1.5">
         {eyebrow && (
-          <p className="text-xs font-semibold uppercase tracking-wider text-brand-teal">{eyebrow}</p>
+          <p className="text-xs font-semibold uppercase tracking-wider text-primary">{eyebrow}</p>
         )}
-        <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">{title}</h1>
+        <h1 className="text-2xl sm:text-3xl font-extrabold text-ink tracking-tight">{title}</h1>
         {(description || chips) && (
-          <div className="flex flex-wrap items-center gap-2 text-sm text-slate-500">
+          <div className="flex flex-wrap items-center gap-2 text-sm text-text-muted">
             {description && <p className="m-0">{description}</p>}
             {chips}
           </div>

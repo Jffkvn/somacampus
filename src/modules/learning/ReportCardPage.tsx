@@ -8,8 +8,12 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../..
 import { Button } from '../../components/ui/Button';
 import { StatusPill } from '../../components/ui/StatusPill';
 import { LoadingState } from '../../components/ui/LoadingState';
-import { AlertCircle, Printer } from 'lucide-react';
+import { AlertCircle, Printer, Stamp } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { issuedReportService } from './issuedReportService';
+import { gradingService } from './gradingService';
 import { reportCardService, currentAcademicWindow } from './reportCardService';
+import { resolveStudentId } from './learningCockpitService';
 import type { TermReportCard } from './reportCardDomain';
 import { draftReportComment } from '../../lib/aiGateway';
 import { ReportPackDocument } from './ReportPackDocument';
@@ -34,12 +38,90 @@ export const ReportCardPage: React.FC<ReportCardPageProps> = ({
   studentIdOrEmail,
   canComment = false,
 }) => {
+  const navigate = useNavigate();
   const [card, setCard] = useState<TermReportCard | null>(null);
   const [comment, setComment] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isIssuing, setIsIssuing] = useState(false);
+  const [issuedId, setIssuedId] = useState<string | null>(null);
+  /** Identity the current `card` was built for — issue must match this. */
+  const [loadedFor, setLoadedFor] = useState<{ who: string; schoolName: string } | null>(null);
+  const loadSeq = React.useRef(0);
+
+  const issueReport = async () => {
+    // Bind issuance to the successfully loaded report identity only.
+    if (!card || !loadedFor) return;
+    if (loadedFor.who !== studentIdOrEmail) {
+      setError('Report identity changed — reload before issuing.');
+      return;
+    }
+    if (!schoolName || schoolName === 'School') {
+      setError('School name has not loaded — cannot issue an official report.');
+      return;
+    }
+    setIsIssuing(true);
+    setError(null);
+    try {
+      // Never invent marks or pass an email into a UUID RPC.
+      const missing = card.subjects.filter((s) => s.averagePct == null);
+      const scored = card.subjects.filter((s) => s.averagePct != null);
+      if (scored.length === 0) {
+        throw new Error(
+          'Cannot issue: no scored subjects yet. Record marks first — issuance never freezes empty evidence.',
+        );
+      }
+      if (missing.length > 0) {
+        throw new Error(
+          `Cannot issue: missing averages for ${missing.map((m) => m.subjectName).join(', ')}. Complete those marks first.`,
+        );
+      }
+      const studentId = await resolveStudentId(studentIdOrEmail);
+      const scales = await gradingService.listScales(schoolId);
+      const scale = scales.find((s) => s.isDefault) ?? scales[0];
+      if (!scale) {
+        throw new Error('Create a grading scale before issuing a report (Assessment & Reporting → Grading).');
+      }
+      const marks = card.subjects.map((s) => ({
+        subjectCode: s.subjectName.slice(0, 12),
+        subjectName: s.subjectName,
+        score: s.averagePct as number,
+        maxScore: 100,
+      }));
+      const issued = await issuedReportService.issue({
+        schoolId,
+        studentId,
+        scale,
+        report: {
+          schoolName: card.schoolName,
+          learnerName: card.learnerName,
+          admissionNumber: card.admissionNumber,
+          termLabel: card.termLabel,
+          marks,
+          teacherComment: comment || card.teacherComment,
+          attendance: card.attendance,
+        },
+      });
+      setIssuedId(issued.id);
+    } catch (err: any) {
+      setError(err?.message ?? 'Could not issue report');
+    } finally {
+      setIsIssuing(false);
+    }
+  };
 
   const load = async () => {
+    const seq = ++loadSeq.current;
+    // Clear previous pupil immediately — never leave A's marks for B.
+    setCard(null);
+    setIssuedId(null);
+    setLoadedFor(null);
+    setComment('');
+    if (!schoolName || schoolName === 'School') {
+      setIsLoading(true);
+      setError(null);
+      return;
+    }
     try {
       setIsLoading(true);
       setError(null);
@@ -53,8 +135,11 @@ export const ReportCardPage: React.FC<ReportCardPageProps> = ({
         toIso: w.toIso,
         teacherComment: comment || null,
       });
+      if (seq !== loadSeq.current) return; // stale response for another pupil
       setCard(built);
+      setLoadedFor({ who: studentIdOrEmail, schoolName });
     } catch (err: any) {
+      if (seq !== loadSeq.current) return;
       console.error('Report card failed:', err);
       const raw = String(err?.message ?? '');
       setError(
@@ -63,25 +148,46 @@ export const ReportCardPage: React.FC<ReportCardPageProps> = ({
           : raw || 'Could not build the report card.',
       );
     } finally {
-      setIsLoading(false);
+      if (seq === loadSeq.current) setIsLoading(false);
     }
   };
 
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [schoolId, studentIdOrEmail]);
+  }, [schoolId, studentIdOrEmail, schoolName]);
 
-  if (isLoading) return <LoadingState label="Building report card from the academic record..." />;
+  if (isLoading) {
+    return <LoadingState label="Building report card from the academic record..." />;
+  }
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300 print:space-y-4" id="report-card">
       <PageHeader
         eyebrow="Reporting"
         title="Report card"
-        description="Generated from live gradebook data only. Progress ≠ completion."
+        description="Live preview from the gradebook (Progress ≠ completion). Only an issued report is the official immutable record."
       />
 
+      {issuedId && (
+        <Card className="border-emerald-200 bg-emerald-50/60">
+          <CardContent className="py-3 text-sm text-emerald-900">
+            <p className="font-semibold">Official report issued (immutable snapshot).</p>
+            <button
+              type="button"
+              className="underline"
+              onClick={() => navigate(`/reports/issued/${issuedId}`)}
+            >
+              Open issued report
+            </button>
+          </CardContent>
+        </Card>
+      )}
+      {!issuedId && card && canComment && (
+        <p className="text-xs text-slate-500">
+          <strong>Preview only</strong> — this page rebuilds from live marks. Issue to freeze a historical copy for families.
+        </p>
+      )}
       {error && (
         <Card className="border-rose-200 bg-rose-50/60">
           <CardContent className="py-3 text-sm text-rose-800 flex items-start gap-2">
@@ -221,6 +327,16 @@ export const ReportCardPage: React.FC<ReportCardPageProps> = ({
                       </Button>
                       <Button type="button" size="sm" onClick={() => void load()}>
                         Refresh report with comment
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="primary"
+                        disabled={isIssuing}
+                        onClick={() => void issueReport()}
+                      >
+                        <Stamp className="w-4 h-4 mr-1" />
+                        {isIssuing ? 'Issuing…' : 'Issue term report (immutable)'}
                       </Button>
                     </div>
                   </>

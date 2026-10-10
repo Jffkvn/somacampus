@@ -138,9 +138,20 @@ export const ResultsSlipDocument: React.FC<ResultsSlipDocumentProps> = ({
             <div className="h-10 border-b border-slate-400" />
             <p className="mt-1 uppercase tracking-wider text-[10px] text-slate-400">Date</p>
           </div>
-          <p className="col-span-2 pt-2 text-[10px] text-slate-400 leading-relaxed">
-            {snapshot.footer}
-          </p>
+          <div className="col-span-2 pt-2 flex flex-col sm:flex-row justify-between items-center gap-2 text-[10px] text-slate-400">
+            <p className="leading-relaxed">
+              {snapshot.footer}
+            </p>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <img
+                src="/brand/somacampus/svg/badge/somacampus_badge_mono_teal.svg"
+                alt=""
+                aria-hidden="true"
+                className="w-3.5 h-3.5 object-contain"
+              />
+              <span className="font-medium text-slate-500">Powered by SomaCampus</span>
+            </div>
+          </div>
         </footer>
       </article>
     </div>

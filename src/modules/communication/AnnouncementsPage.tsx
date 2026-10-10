@@ -215,7 +215,7 @@ export const AnnouncementsPage: React.FC = () => {
   };
 
   const handleDeleteAnnouncement = async (id: string) => {
-    if (!window.confirm('Permanently delete this announcement? This cannot be undone. Cancel instead to keep history.')) return;
+    if (!window.confirm('Remove this announcement from feeds? History is retained — this is not a permanent deletion.')) return;
     try {
       setActingId(id);
       await announcementService.deleteAnnouncement(id, role);
@@ -289,7 +289,7 @@ export const AnnouncementsPage: React.FC = () => {
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="e.g. Sports Day moved to Friday"
-                  className="w-full text-sm border border-slate-200 rounded-lg p-2.5 focus:outline-none focus:ring-2 focus:ring-brand-teal/20"
+                  className="w-full text-sm border border-slate-200 rounded-lg p-2.5 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
                 />
               </div>
               <div>
@@ -301,7 +301,7 @@ export const AnnouncementsPage: React.FC = () => {
                   onChange={(e) => setPoints(e.target.value)}
                   rows={2}
                   placeholder="e.g. Friday at the main field&#10;Bring packed lunch"
-                  className="w-full text-sm border border-slate-200 rounded-lg p-2.5 focus:outline-none focus:ring-2 focus:ring-brand-teal/20"
+                  className="w-full text-sm border border-slate-200 rounded-lg p-2.5 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
                 />
               </div>
               <div>
@@ -313,7 +313,7 @@ export const AnnouncementsPage: React.FC = () => {
                   onChange={(e) => setBody(e.target.value)}
                   rows={3}
                   placeholder="Write the announcement..."
-                  className="w-full text-sm border border-slate-200 rounded-lg p-2.5 focus:outline-none focus:ring-2 focus:ring-brand-teal/20"
+                  className="w-full text-sm border border-slate-200 rounded-lg p-2.5 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
                 />
                 {isAiDraft && (
                   <div className="mt-2 flex items-center justify-between gap-2 text-xs bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
@@ -342,7 +342,7 @@ export const AnnouncementsPage: React.FC = () => {
                   <select
                     value={audience}
                     onChange={(e) => setAudience(e.target.value as AnnouncementAudience)}
-                    className="w-full text-sm border border-slate-200 rounded-lg p-2.5 focus:outline-none focus:ring-2 focus:ring-brand-teal/20"
+                    className="w-full text-sm border border-slate-200 rounded-lg p-2.5 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
                   >
                     {AUDIENCES.map((a) => (
                       <option key={a} value={a}>
@@ -358,7 +358,7 @@ export const AnnouncementsPage: React.FC = () => {
                   <select
                     value={priority}
                     onChange={(e) => setPriority(e.target.value as AnnouncementPriority)}
-                    className="w-full text-sm border border-slate-200 rounded-lg p-2.5 focus:outline-none focus:ring-2 focus:ring-brand-teal/20"
+                    className="w-full text-sm border border-slate-200 rounded-lg p-2.5 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
                   >
                     {PRIORITIES.map((p) => (
                       <option key={p} value={p}>
@@ -383,7 +383,7 @@ export const AnnouncementsPage: React.FC = () => {
                             e.target.checked ? [...prev, a] : prev.filter((x) => x !== a)
                           )
                         }
-                        className="w-4 h-4 rounded"
+                        className="w-4 h-4 rounded text-primary focus:ring-primary accent-primary"
                       />
                       {a}
                     </label>
@@ -399,7 +399,7 @@ export const AnnouncementsPage: React.FC = () => {
                     value={targetClassId}
                     onChange={(e) => setTargetClassId(e.target.value)}
                     placeholder="e.g. class UUID for the targeted class"
-                    className="w-full text-sm border border-slate-200 rounded-lg p-2.5 focus:outline-none focus:ring-2 focus:ring-brand-teal/20"
+                    className="w-full text-sm border border-slate-200 rounded-lg p-2.5 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
                   />
                 </div>
               )}
@@ -408,7 +408,7 @@ export const AnnouncementsPage: React.FC = () => {
                   type="checkbox"
                   checked={requiresAck}
                   onChange={(e) => setRequiresAck(e.target.checked)}
-                  className="w-4 h-4 rounded"
+                  className="w-4 h-4 rounded text-primary focus:ring-primary accent-primary"
                 />
                 Requires acknowledgement
               </label>
@@ -536,7 +536,7 @@ export const AnnouncementsPage: React.FC = () => {
                             disabled={actingId === a.id}
                             onClick={() => handleDeleteAnnouncement(a.id)}
                           >
-                            Delete
+                            Remove from feeds
                           </Button>
                         )}
                       </div>

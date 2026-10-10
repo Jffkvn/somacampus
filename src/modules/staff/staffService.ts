@@ -152,11 +152,13 @@ export const staffService = {
       const p = emp.people || {};
       const fName = p.first_name || '';
       const lName = p.last_name || '';
-      const subjects = (emp.teacher_official_subjects || []).map((tos: any) => ({
-        id: tos.id,
-        subjectId: tos.subject_id,
-        subjectName: tos.subjects?.name || 'Unknown Subject',
-      }));
+      const subjects = (emp.teacher_official_subjects || [])
+        .filter((tos: any) => !tos.revoked_at)
+        .map((tos: any) => ({
+          id: tos.id,
+          subjectId: tos.subject_id,
+          subjectName: tos.subjects?.name || 'Unknown Subject',
+        }));
 
       return {
         id: emp.id,
@@ -419,6 +421,7 @@ export const staffService = {
     const { data: tosData } = await supabase
       .from('teacher_official_subjects')
       .select('id, school_id, teacher_id, subject_id, appointed_at, notes, subjects:subject_id(name)')
+      .is('revoked_at', null)
       .eq('teacher_id', employeeId);
 
     const officialSubjects: TeacherOfficialSubject[] = (tosData || []).map((row: any) => ({
@@ -737,10 +740,12 @@ export const staffService = {
       throw new Error('Cannot remove subject in mock environment: live database required.');
     }
 
+    // Archive-Never-Delete: close the appointment; keep historical rows.
     const { error } = await supabase
       .from('teacher_official_subjects')
-      .delete()
-      .eq('id', id);
+      .update({ revoked_at: new Date().toISOString() })
+      .eq('id', id)
+      .is('revoked_at', null);
 
     if (error) throw error;
   },

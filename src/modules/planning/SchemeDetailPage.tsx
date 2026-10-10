@@ -47,7 +47,7 @@ export const SchemeDetailPage: React.FC = () => {
       <Card>
         <CardContent className="py-12 text-center text-xs text-slate-500 space-y-3">
           <p>{loadError ?? 'Scheme of work unavailable.'}</p>
-          <Link to="/planning/schemes" className="text-brand-teal font-bold hover:underline">
+          <Link to="/planning/schemes" className="text-primary font-bold hover:underline">
             &larr; Back to Schemes of Work
           </Link>
         </CardContent>
@@ -63,7 +63,7 @@ export const SchemeDetailPage: React.FC = () => {
       <div>
         <Link
           to="/planning/schemes"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-brand-teal transition-colors mb-2"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-primary transition-colors mb-2"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>Back to Schemes of Work</span>
@@ -71,7 +71,7 @@ export const SchemeDetailPage: React.FC = () => {
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 rounded-md font-bold text-[10px] uppercase tracking-wider bg-teal-100 text-teal-800 border border-teal-200">
+              <span className="px-2 py-0.5 rounded-md font-bold text-[10px] uppercase tracking-wider bg-surface-tint text-primary border border-primary/20">
                 Cambridge Primary
               </span>
               <StatusPill status="success" label={scheme.status} />
@@ -103,7 +103,7 @@ export const SchemeDetailPage: React.FC = () => {
               <div className="bg-slate-50/90 px-6 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-2">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-teal-700 bg-teal-50 px-2 py-0.5 rounded-md border border-teal-200">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-primary bg-surface-tint px-2 py-0.5 rounded-md border border-primary/20">
                       Unit {unit.unitNumber} &bull; Weeks {unit.weekStart}–{unit.weekEnd}
                     </span>
                     <span className="text-xs text-slate-400">
@@ -153,7 +153,7 @@ export const SchemeDetailPage: React.FC = () => {
                           {/* Linked Cambridge Learning Objective */}
                           {primaryObj ? (
                             <div className="pt-2 flex items-start gap-2">
-                              <span className="px-2 py-0.5 font-mono text-[11px] font-bold rounded-lg bg-teal-50 text-teal-800 border border-teal-200 shrink-0">
+                              <span className="px-2 py-0.5 font-mono text-[11px] font-bold rounded-lg bg-surface-tint text-primary border border-primary/20 shrink-0">
                                 {primaryObj.code}
                               </span>
                               <div className="text-xs text-slate-700">

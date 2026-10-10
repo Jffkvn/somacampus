@@ -3,6 +3,7 @@
  * Past paper → structure · teacher brief → BACKEND AI DRAFT · edit/approve · print.
  */
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
@@ -12,7 +13,7 @@ import { paperService } from './paperService';
 import { parsePastPaperStructure, type PaperDraft, type PaperStructure } from './paperDraftDomain';
 
 const inputClass =
-  'w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-brand-teal/40';
+  'w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50';
 const labelClass = 'block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1';
 
 export interface ExamPaperBuilderPageProps {
@@ -28,6 +29,7 @@ export const ExamPaperBuilderPage: React.FC<ExamPaperBuilderPageProps> = ({
   classId,
   createdBy,
 }) => {
+  const navigate = useNavigate();
   const [pastPaperText, setPastPaperText] = useState('');
   const [title, setTitle] = useState('End of Term Examination');
   const [termLabel, setTermLabel] = useState('Term 2, 2026');
@@ -98,6 +100,35 @@ export const ExamPaperBuilderPage: React.FC<ExamPaperBuilderPageProps> = ({
     }
   };
 
+  /** P2-07: never trap the teacher if AI is down — always a manual path. */
+  const createWithoutAi = async () => {
+    setIsBusy(true);
+    setError(null);
+    try {
+      const brief = {
+        title,
+        termLabel,
+        topics: topics.split(',').map((t) => t.trim()).filter(Boolean),
+        instructions,
+      };
+      const st = structure ?? parsePastPaperStructure(pastPaperText || '1. Calculate. [2 marks]');
+      const saved = await paperService.createManualDraft({
+        schoolId,
+        structure: st,
+        brief,
+        subjectId: subjectId ?? null,
+        classId: classId ?? null,
+      });
+      setPaperId(saved.paper.id);
+      setDraft(saved.draft);
+      setApproved(false);
+    } catch (err: any) {
+      setError(err?.message ?? 'Could not create manual paper');
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
   const approve = async () => {
     if (!paperId || !draft) return;
     setIsBusy(true);
@@ -133,7 +164,7 @@ export const ExamPaperBuilderPage: React.FC<ExamPaperBuilderPageProps> = ({
         <CardHeader>
           <CardTitle>
             <span className="inline-flex items-center gap-2">
-              <FileText className="w-4 h-4 text-brand-teal" /> 1 · Past paper & brief
+              <FileText className="w-4 h-4 text-primary" /> 1 · Past paper & brief
             </span>
           </CardTitle>
           <CardDescription>Paste last year’s paper (or section list). You set topics — AI drafts.</CardDescription>
@@ -173,15 +204,27 @@ export const ExamPaperBuilderPage: React.FC<ExamPaperBuilderPageProps> = ({
           <label className={labelClass}>Instructions</label>
           <input className={inputClass} value={instructions} onChange={(e) => setInstructions(e.target.value)} />
 
-          <Button
-            type="button"
-            disabled={isBusy}
-            onClick={() => void generate()}
-            leftIcon={<Sparkles className="w-4 h-4" />}
-            className="bg-brand-teal text-white"
-          >
-            {isBusy ? 'Drafting…' : 'Generate draft (backend AI)'}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              disabled={isBusy}
+              onClick={() => void generate()}
+              leftIcon={<Sparkles className="w-4 h-4" />}
+            >
+              {isBusy ? 'Drafting…' : 'Generate draft (backend AI)'}
+            </Button>
+            <Button
+              type="button"
+              disabled={isBusy}
+              variant="outline"
+              onClick={() => void createWithoutAi()}
+            >
+              Create without AI
+            </Button>
+          </div>
+          <p className="text-xs text-slate-500">
+            AI is optional. If generation fails or is unavailable, use Create without AI — you can still edit and approve the paper.
+          </p>
         </CardContent>
       </Card>
 
@@ -190,7 +233,7 @@ export const ExamPaperBuilderPage: React.FC<ExamPaperBuilderPageProps> = ({
           <CardHeader>
             <CardTitle>
               <span className="inline-flex items-center gap-2">
-                <FileText className="w-4 h-4 text-brand-teal" /> 2 · Review & approve
+                <FileText className="w-4 h-4 text-primary" /> 2 · Review & approve
               </span>
             </CardTitle>
             <CardDescription>
@@ -204,9 +247,18 @@ export const ExamPaperBuilderPage: React.FC<ExamPaperBuilderPageProps> = ({
                 label={draft.header.isDraft ? 'ai draft' : 'approved'}
               />
               {approved && (
-                <Button size="sm" variant="outline" leftIcon={<Printer className="w-4 h-4" />} onClick={() => window.print()}>
-                  Print
-                </Button>
+                <>
+                  <Button size="sm" variant="outline" leftIcon={<Printer className="w-4 h-4" />} onClick={() => window.print()}>
+                    Print
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => navigate(`/assessments/exams?paperId=${paperId}`)}
+                  >
+                    Create sitting & mark entry
+                  </Button>
+                </>
               )}
             </div>
           </CardHeader>
@@ -291,7 +343,7 @@ export const ExamPaperBuilderPage: React.FC<ExamPaperBuilderPageProps> = ({
                         </button>
                         <button
                           type="button"
-                          className="text-[11px] font-semibold text-brand-teal hover:underline print:hidden"
+                          className="text-[11px] font-semibold text-primary hover:underline print:hidden"
                           onClick={async () => {
                             try {
                               const { regenerateExamQuestion } = await import('../../lib/aiGateway');
@@ -327,7 +379,7 @@ export const ExamPaperBuilderPage: React.FC<ExamPaperBuilderPageProps> = ({
                   <li>
                     <button
                       type="button"
-                      className="text-[11px] font-semibold text-brand-teal hover:underline print:hidden"
+                      className="text-[11px] font-semibold text-primary hover:underline print:hidden"
                       onClick={() =>
                         setDraft({
                           ...draft,
@@ -359,10 +411,10 @@ export const ExamPaperBuilderPage: React.FC<ExamPaperBuilderPageProps> = ({
             {draft.header.isDraft && paperId && (
               <Button
                 type="button"
+                variant="primary"
                 disabled={isBusy}
                 onClick={() => void approve()}
                 leftIcon={<CheckCircle2 className="w-4 h-4" />}
-                className="bg-brand-teal text-white"
               >
                 Approve exam paper
               </Button>

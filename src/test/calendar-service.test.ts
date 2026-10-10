@@ -19,8 +19,10 @@ describe('Calendar Service (Phase 8E Task 1)', () => {
   let tableResponses: Record<string, unknown> = {};
   let captured: {
     table: string;
-    filters: Array<[string, unknown]>;
-    inFilters: Array<[string, unknown[]]>;
+    filters?: Array<[string, unknown]>;
+    inFilters?: Array<[string, unknown[]]>;
+    op?: string;
+    fields?: Record<string, unknown>;
   }[] = [];
 
   const builderFor = (table: string) => {
@@ -43,7 +45,13 @@ describe('Calendar Service (Phase 8E Task 1)', () => {
       return b;
     };
     b.gte = () => b;
+    b.is = () => b;
     b.order = () => b;
+    b.update = (fields: Record<string, unknown>) => {
+      captured.push({ op: 'update', table, fields });
+      b.eq = () => b;
+      return b;
+    };
     b.maybeSingle = () => respond();
     b.then = (res: any, rej: any) => respond().then(res, rej);
     return b;
@@ -470,10 +478,10 @@ describe('Calendar Service: update + delete (commissioning UX)', () => {
     ).rejects.toThrow(/require a target class/);
   });
 
-  it('delete issues a scoped delete', async () => {
+  it('delete cancels (archive) rather than hard-deleting', async () => {
     const calls = mockUpdateDelete({ data: null, error: null });
     await calendarService.deleteCalendarEvent(EVT);
-    expect(calls).toContainEqual({ op: 'delete', table: 'calendar_events' });
+    expect(calls.some((c: any) => c.op === 'update' && c.table === 'calendar_events')).toBe(true);
     expect(calls).toContainEqual({ op: 'eq', table: 'calendar_events', col: 'id', val: EVT });
   });
 

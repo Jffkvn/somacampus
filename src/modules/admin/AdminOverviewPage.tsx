@@ -317,9 +317,9 @@ export const AdminOverviewPage: React.FC = () => {
           <CardContent className="p-5">
             <div className="flex items-center justify-between text-slate-500 mb-2">
               <span className="text-xs font-semibold uppercase tracking-wider">Admissions Queue</span>
-              <FileText className="w-4 h-4 text-amber-600" />
+              <FileText className="w-4 h-4 text-pending-text" />
             </div>
-            <div className="text-2xl font-bold text-amber-700">{stats.pendingAdmissions}</div>
+            <div className="text-2xl font-bold text-pending-text">{stats.pendingAdmissions}</div>
             <p className="text-xs text-slate-500 mt-1">Pending leadership review</p>
           </CardContent>
         </Card>

@@ -345,7 +345,7 @@ export const ActivitiesPage: React.FC = () => {
             onClick={() => onTermChange(t.id)}
             className={`px-4 py-2 text-sm font-semibold rounded-full border transition-colors ${
               t.id === selectedTermId
-                ? 'bg-brand-teal text-white border-brand-teal'
+                ? 'bg-primary text-white border-primary'
                 : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
             }`}
           >
@@ -371,7 +371,7 @@ export const ActivitiesPage: React.FC = () => {
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                   placeholder="e.g. Chess Club"
-                  className="w-full text-sm border border-slate-200 rounded-lg p-2.5 focus:outline-none focus:ring-2 focus:ring-brand-teal/30"
+                  className="w-full text-sm border border-slate-200 rounded-lg p-2.5 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
                 />
               </div>
               <div>
@@ -402,7 +402,7 @@ export const ActivitiesPage: React.FC = () => {
                   type="checkbox"
                   checked={newIsPaid}
                   onChange={(e) => setNewIsPaid(e.target.checked)}
-                  className="w-4 h-4 accent-[#1f7693]"
+                  className="w-4 h-4 accent-primary"
                 />
                 <label htmlFor="is-paid" className="text-sm text-slate-700">
                   Paid club — bill each enrolled pupil
@@ -460,7 +460,7 @@ export const ActivitiesPage: React.FC = () => {
                 onClick={() => void onSelectActivity(act.id)}
                 className={`cursor-pointer rounded-xl border p-4 transition-all duration-200 ${
                   isSelected
-                    ? 'border-brand-teal bg-teal-50/50 shadow-sm ring-2 ring-brand-teal/20'
+                    ? 'border-primary bg-surface-tint/50 shadow-sm ring-2 ring-primary/20'
                     : 'border-slate-200 bg-white hover:border-slate-300 hover:shadow-sm'
                 }`}
               >
@@ -469,7 +469,7 @@ export const ActivitiesPage: React.FC = () => {
                     <h3 className="font-bold text-slate-900">{act.name}</h3>
                     <p className="text-xs text-slate-500 mt-0.5 capitalize">{act.category.replace('_', ' ')}</p>
                   </div>
-                  <Trophy className={`w-5 h-5 ${isSelected ? 'text-brand-teal' : 'text-slate-400'}`} />
+                  <Trophy className={`w-5 h-5 ${isSelected ? 'text-primary' : 'text-slate-400'}`} />
                 </div>
 
                 <div className="mt-3 flex items-center justify-between text-xs text-slate-600 border-t border-slate-100 pt-2.5">
@@ -477,7 +477,7 @@ export const ActivitiesPage: React.FC = () => {
                     <Users className="w-3.5 h-3.5 text-slate-400" />
                     {act.enrolledCount ?? 0}{act.capacity ? ` / ${act.capacity}` : ''} Enrolled
                   </span>
-                  <span className={`font-semibold ${act.isPaid ? 'text-brand-teal' : 'text-slate-400'}`}>
+                  <span className={`font-semibold ${act.isPaid ? 'text-primary' : 'text-slate-400'}`}>
                     {act.isPaid ? `Paid • ${formatCurrency(act.feeAmount)}` : 'Free'}
                   </span>
                 </div>
@@ -633,7 +633,7 @@ export const ActivitiesPage: React.FC = () => {
                     value={enrolSearch}
                     onChange={(e) => setEnrolSearch(e.target.value)}
                     placeholder="Search pupil or admission number…"
-                    className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-teal/30"
+                    className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
                   />
                 </div>
                 <select
@@ -661,7 +661,7 @@ export const ActivitiesPage: React.FC = () => {
                       type="checkbox"
                       checked={enrolSelected.has(p.studentId)}
                       onChange={() => toggleEnrolPupil(p.studentId)}
-                      className="w-4 h-4 accent-[#1f7693]"
+                      className="w-4 h-4 accent-primary"
                     />
                     <span className="text-sm font-semibold text-slate-800">{p.fullName}</span>
                     <span className="text-xs text-slate-400 ml-auto">{p.admissionNumber} • {p.className}</span>
@@ -673,7 +673,7 @@ export const ActivitiesPage: React.FC = () => {
               </div>
 
               {enrolTarget.isPaid && enrolSelected.size > 0 && (
-                <div className="p-3 rounded-xl bg-teal-50 border border-teal-200 text-sm text-teal-900">
+                <div className="p-3 rounded-xl bg-surface-tint/50 border border-primary/20 text-sm text-primary">
                   <strong>{enrolSelected.size} pupil{enrolSelected.size === 1 ? '' : 's'}</strong> ×{' '}
                   {formatCurrency(enrolTarget.feeAmount)} ={' '}
                   <strong>{formatCurrency(enrolTarget.feeAmount * enrolSelected.size)}</strong> will be added to their
@@ -727,7 +727,7 @@ export const ActivitiesPage: React.FC = () => {
                 <select
                   value={newStatus}
                   onChange={(e) => setNewStatus(e.target.value as ClearanceStatus)}
-                  className="w-full text-sm border border-slate-200 rounded-lg p-2.5 focus:outline-none focus:ring-2 focus:ring-brand-teal/20"
+                  className="w-full text-sm border border-slate-200 rounded-lg p-2.5 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
                 >
                   <option value="cleared">Cleared (Authorized to Participate)</option>
                   <option value="pending_review">Pending Review</option>

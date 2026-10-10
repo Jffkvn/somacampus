@@ -30,6 +30,9 @@ jobs:
       - name: Stage 2 - Database Contract Alignment Audit
         run: npm run verify:contracts
 
+      - name: Service Column Drift Audit
+        run: npm run verify:columns
+
       - name: Stage 3 - Migration Sync & Safety Audit
         run: npm run verify:migrations
 
