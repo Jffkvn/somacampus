@@ -1,0 +1,65 @@
+{
+  "timestamp": "2026-10-02T05:25:22.841585+00:00",
+  "scope": "Final three Phase A review findings",
+  "status": "CLOSED",
+  "worktree": "/Users/jeffadhaya/.config/superpowers/worktrees/somacampus/digital-learning-spine",
+  "branch": "feat/digital-learning-spine-p0",
+  "database": "vhivioulpbdyaynkqpja",
+  "migrations": [
+    "20261002000002_phase_a_final_publication_contract.sql",
+    "20261002000003_phase_a_validator_permissions.sql"
+  ],
+  "catalog": {
+    "baseline": {
+      "status": "published",
+      "active_items": 4
+    },
+    "numeric_pass_mark": true,
+    "migration_recorded": true,
+    "new_validator_anon": false,
+    "test_result_remaining": false,
+    "test_quizzes_remaining": 0,
+    "save_uses_shared_contract": true,
+    "new_validator_authenticated": true,
+    "publish_uses_shared_contract": true,
+    "foreign_question_guard_preserved": true,
+    "permissions_migration_recorded": true
+  },
+  "navigation": {
+    "componentTests": 6,
+    "cancelBackForwardAndSidebar": "PASS for pupil and editor",
+    "confirmDeparture": "PASS, one warning",
+    "successfulSaveNavigation": "PASS without discard warning",
+    "completedReview": "PASS, zero start calls"
+  },
+  "databaseRegression": {
+    "metadataDenials": 6,
+    "unchangedPublishedState": "PASS",
+    "decimalDraftPublishUpdate": "PASS",
+    "fourTypePersistedScore": 6,
+    "fourTypeMaxScore": 6,
+    "submissionRetry": "same result ID",
+    "fixtures": {
+      "quiz": "4717e228-21de-4333-ae1e-4d560c4c6cc3",
+      "attempt": "20d0078e-0c0f-4777-872c-7b2c693b58a2",
+      "result": "d9dc9704-e22c-46bb-9ee8-ac28bfa44e3a"
+    },
+    "transaction": "ROLLBACK",
+    "fixturesRemaining": 0
+  },
+  "localGate": {
+    "verifyAllExit": 0,
+    "testsPassed": 994,
+    "testsSkipped": 26,
+    "testFilesPassed": 122,
+    "testFilesSkipped": 5,
+    "focusedPassed": 32,
+    "buildExit": 0,
+    "diffCheckExit": 0
+  },
+  "limits": [
+    "No full browser walkthrough repeated.",
+    "No unrelated workflows, commit or push.",
+    "Existing 26 skipped tests and existing bundle-size warning remain."
+  ]
+}

@@ -363,6 +363,7 @@ export const timetablePolicyService = {
     let query = supabase
       .from('teacher_official_subjects')
       .select('*, employees(id, person_id, people(first_name, last_name)), subjects(id, name, code)')
+      .is('revoked_at', null)
       .eq('school_id', schoolId);
 
     if (teacherId) {
@@ -451,7 +452,11 @@ export const timetablePolicyService = {
     teacherId?: string,
     subjectId?: string,
   ): Promise<void> {
-    let query = supabase.from('teacher_official_subjects').delete();
+    // Archive-Never-Delete: revoke current appointment; retain history.
+    let query = supabase
+      .from('teacher_official_subjects')
+      .update({ revoked_at: new Date().toISOString() })
+      .is('revoked_at', null);
     if (teacherId && subjectId) {
       query = query
         .eq('school_id', idOrSchoolId)
@@ -541,6 +546,7 @@ export const timetablePolicyService = {
     const { data: officialSub, error: subErr } = await supabase
       .from('teacher_official_subjects')
       .select('id')
+      .is('revoked_at', null)
       .eq('school_id', input.schoolId)
       .eq('teacher_id', input.teacherId)
       .eq('subject_id', input.subjectId)

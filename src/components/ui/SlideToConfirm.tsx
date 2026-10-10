@@ -88,14 +88,14 @@ export const SlideToConfirm: React.FC<SlideToConfirmProps> = ({
       className={cn(
         'relative overflow-hidden select-none touch-none',
         'inline-flex items-center justify-center min-h-[40px] px-4 rounded-xl font-medium text-sm',
-        'bg-emerald-700 text-white shadow-sm',
+        'bg-primary text-white shadow-sm',
         'disabled:opacity-50 disabled:cursor-not-allowed',
-        'focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2',
+        'focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2',
         className
       )}
     >
       <span
-        className="absolute inset-y-0 left-0 bg-emerald-800/80 pointer-events-none"
+        className="absolute inset-y-0 left-0 bg-primary-hover pointer-events-none"
         style={{ width: `${progress * 100}%`, transition: progress === 0 ? 'width 120ms ease' : 'none' }}
         aria-hidden
       />

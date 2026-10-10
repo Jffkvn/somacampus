@@ -1,48 +1,147 @@
 :root {
-  /* Brand Identity */
-  --brand-teal: #006c8b;
-  --brand-teal-light: #008bb3;
-  --brand-teal-dark: #004f66;
+  /* Brand Palette Master Values */
+  --soma-teal: #0F6B6B;
+  --soma-teal-rgb: 15 107 107;
+  --sunshine: #FFC83D;
+  --sunshine-rgb: 255 200 61;
+  --chalk-coral: #F26B3A;
+  --chalk-coral-rgb: 242 107 58;
+  --deep-coral: #C94A1A;
+  --deep-coral-rgb: 201 74 26;
+  --mint: #DDF3EC;
+  --mint-rgb: 221 243 236;
+  --ink: #14323B;
+  --ink-rgb: 20 50 59;
+  --grass: #3DBE8B;
+  --grass-rgb: 61 190 139;
 
-  /* Navigation System (Dark Teal) */
-  --nav-rail: #003847;
-  --nav-deep: #002732;
-  --nav-surface: #004658;
+  /* Semantic UI Tokens (Components consume these) */
+  --color-primary: #0F6B6B;
+  --color-primary-rgb: 15 107 107;
+  --color-on-primary: #FFFFFF;
+  --color-on-primary-rgb: 255 255 255;
+  --color-primary-hover: #0B5656;
+  --color-primary-hover-rgb: 11 86 86;
+
+  --color-accent: #C94A1A;
+  --color-accent-rgb: 201 74 26;
+  --color-on-accent: #FFFFFF;
+  --color-on-accent-rgb: 255 255 255;
+  --color-accent-hover: #B04015;
+  --color-accent-hover-rgb: 176 64 21;
+
+  --color-highlight: #FFC83D;
+  --color-highlight-rgb: 255 200 61;
+  --color-on-highlight: #14323B;
+  --color-on-highlight-rgb: 20 50 59;
+
+  --color-surface: #FFFFFF;
+  --color-surface-rgb: 255 255 255;
+  --color-surface-tint: #DDF3EC;
+  --color-surface-tint-rgb: 221 243 236;
+
+  --color-text: #14323B;
+  --color-text-rgb: 20 50 59;
+  --color-text-muted: #3F5A5A;
+  --color-text-muted-rgb: 63 90 90;
+
+  --color-border: #CFE8DF;
+  --color-border-rgb: 207 232 223;
+  --color-field-border: #6F8787;
+  --color-field-border-rgb: 111 135 135;
+
+  /* Navigation System Tokens (Ink & Teal Theme) */
+  --nav-rail: #14323B;
+  --nav-rail-rgb: 20 50 59;
+  --nav-deep: #102930;
+  --nav-deep-rgb: 16 41 48;
+  --nav-surface: #20444D;
+  --nav-surface-rgb: 32 68 77;
+  --nav-active: #0B5656;
+  --nav-active-rgb: 11 86 86;
+  --nav-active-marker: #FFC83D;
   --nav-hover: rgba(255, 255, 255, 0.08);
-  --nav-active: rgba(0, 108, 139, 0.35);
-  --nav-text: #f8fafc;
-  --nav-muted: #94a3b8;
+  --nav-text: #FFFFFF;
+  --nav-text-rgb: 255 255 255;
+  --nav-muted: #BDD7D3;
+  --nav-muted-rgb: 189 215 211;
 
-  /* Semantic Status Tokens */
-  --status-success: #10b981;
-  --status-success-bg: #ecfdf5;
-  --status-success-border: #a7f3d0;
+  /* Status Tokens (6 roles: Success, Warning, Error/Critical, Pending, Info, Neutral) */
+  --status-success: #3DBE8B;
+  --status-success-rgb: 61 190 139;
+  --status-on-success: #14323B;
+  --status-success-text: #1B7A52;
+  --status-success-text-rgb: 27 122 82;
+  --status-success-bg: #E3F6EE;
+  --status-success-tint: #E3F6EE;
+  --status-success-tint-rgb: 227 246 238;
+  --status-success-border: #B6ECCF;
 
-  --status-pending: #f59e0b;
-  --status-pending-bg: #fffbeb;
-  --status-pending-border: #fde68a;
+  --status-warning: #F2A900;
+  --status-warning-rgb: 242 169 0;
+  --status-on-warning: #14323B;
+  --status-warning-text: #8A5600;
+  --status-warning-text-rgb: 138 86 0;
+  --status-warning-bg: #FFF3D6;
+  --status-warning-tint: #FFF3D6;
+  --status-warning-tint-rgb: 255 243 214;
+  --status-warning-border: #FFE39B;
 
-  --status-warning: #f97316;
-  --status-warning-bg: #fff7ed;
-  --status-warning-border: #fed7aa;
+  --status-critical: #C62828;
+  --status-critical-rgb: 198 40 40;
+  --status-error: #C62828;
+  --status-error-rgb: 198 40 40;
+  --status-on-error: #FFFFFF;
+  --status-error-text: #B3261E;
+  --status-error-text-rgb: 179 38 30;
+  --status-critical-text: #B3261E;
+  --status-error-bg: #FDECEA;
+  --status-critical-bg: #FDECEA;
+  --status-error-tint: #FDECEA;
+  --status-error-tint-rgb: 253 236 234;
+  --status-critical-border: #F9C0BA;
+  --status-error-border: #F9C0BA;
 
-  --status-critical: #ef4444;
-  --status-critical-bg: #fef2f2;
-  --status-critical-border: #fecaca;
+  --status-pending: #5A6B73;
+  --status-pending-rgb: 90 107 115;
+  --status-on-pending: #FFFFFF;
+  --status-pending-text: #4A5A62;
+  --status-pending-text-rgb: 74 90 98;
+  --status-pending-bg: #EEF2F3;
+  --status-pending-tint: #EEF2F3;
+  --status-pending-tint-rgb: 238 242 243;
+  --status-pending-border: #D4DEE2;
 
-  --status-info: #0284c7;
-  --status-info-bg: #f0f9ff;
-  --status-info-border: #bae6fd;
+  --status-info: #0284C7;
+  --status-info-rgb: 2 132 199;
+  --status-on-info: #FFFFFF;
+  --status-info-text: #075985;
+  --status-info-text-rgb: 7 89 133;
+  --status-info-bg: #F0F9FF;
+  --status-info-tint: #F0F9FF;
+  --status-info-tint-rgb: 240 249 255;
+  --status-info-border: #BAE6FD;
 
-  --status-neutral: #64748b;
-  --status-neutral-bg: #f8fafc;
-  --status-neutral-border: #e2e8f0;
+  --status-neutral: #64748B;
+  --status-neutral-rgb: 100 116 139;
+  --status-on-neutral: #FFFFFF;
+  --status-neutral-text: #475569;
+  --status-neutral-text-rgb: 71 85 105;
+  --status-neutral-bg: #F1F5F9;
+  --status-neutral-tint: #F1F5F9;
+  --status-neutral-tint-rgb: 241 245 249;
+  --status-neutral-border: #E2E8F0;
+
+  /* Legacy brand aliases for compatibility during phased rollout */
+  --brand-teal: var(--color-primary);
+  --brand-teal-light: #128282;
+  --brand-teal-dark: var(--color-primary-hover);
 
   /* Glassmorphism System */
-  --glass-bg: rgba(255, 255, 255, 0.82);
-  --glass-border: rgba(255, 255, 255, 0.5);
+  --glass-bg: rgba(255, 255, 255, 0.85);
+  --glass-border: rgba(207, 232, 223, 0.6);
   --glass-backdrop-blur: 16px;
-  --glass-shadow: 0 10px 30px 0 rgba(0, 0, 0, 0.04);
+  --glass-shadow: 0 10px 30px 0 rgba(20, 50, 59, 0.04);
 
   /* P1 — concentric geometry (content outer → control inner → pill) */
   --radius-content: 1rem;
@@ -50,9 +149,9 @@
   --radius-pill: 9999px;
 
   /* P1 — elevation */
-  --elev-1: 0 1px 2px 0 rgba(15, 23, 42, 0.04);
-  --elev-2: 0 4px 12px -2px rgba(15, 23, 42, 0.08);
-  --elev-3: 0 12px 32px -8px rgba(15, 23, 42, 0.16);
+  --elev-1: 0 1px 2px 0 rgba(20, 50, 59, 0.04);
+  --elev-2: 0 4px 12px -2px rgba(20, 50, 59, 0.08);
+  --elev-3: 0 12px 32px -8px rgba(20, 50, 59, 0.16);
 
   /* P1 — motion */
   --motion-fast: 150ms;
@@ -71,6 +170,6 @@
 
 .glass-nav-item-active {
   background: var(--nav-active);
-  border-left: 3px solid var(--brand-teal-light);
+  border-left: 3px solid var(--nav-active-marker);
   color: #ffffff;
 }

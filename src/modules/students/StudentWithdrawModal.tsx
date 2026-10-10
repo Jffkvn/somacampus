@@ -81,7 +81,7 @@ export const StudentWithdrawModal: React.FC<StudentWithdrawModalProps> = ({
           <select
             value={finalStatus}
             onChange={(e) => setFinalStatus(e.target.value as any)}
-            className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-brand-teal/40 focus:outline-none bg-white"
+            className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/40 focus:border-primary/50 focus:outline-none bg-white"
           >
             <option value="withdrawn">Withdraw Student (Transferred / Left School)</option>
             <option value="graduated">Graduate Student (Completed Primary Cycle)</option>
@@ -98,7 +98,7 @@ export const StudentWithdrawModal: React.FC<StudentWithdrawModalProps> = ({
               required
               value={effectiveDate}
               onChange={(e) => setEffectiveDate(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-brand-teal/40 focus:outline-none"
+              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/40 focus:border-primary/50 focus:outline-none"
             />
           </div>
           <div>
@@ -108,7 +108,7 @@ export const StudentWithdrawModal: React.FC<StudentWithdrawModalProps> = ({
             <select
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-brand-teal/40 focus:outline-none bg-white"
+              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/40 focus:border-primary/50 focus:outline-none bg-white"
             >
               <option value="transferred_school">Transferred to another school</option>
               <option value="family_relocated">Family relocated / moved abroad</option>
@@ -129,7 +129,7 @@ export const StudentWithdrawModal: React.FC<StudentWithdrawModalProps> = ({
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             placeholder="e.g. Relocated to Entebbe, admitted to St. Mary's"
-            className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-brand-teal/40 focus:outline-none"
+            className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/40 focus:border-primary/50 focus:outline-none"
           />
         </div>
 

@@ -14,7 +14,7 @@ interface StaffSubjectAppointModalProps {
 }
 
 const inputClass =
-  'w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-brand-teal/40 focus:border-brand-teal/50 transition-all';
+  'w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50 transition-all';
 const labelClass = 'block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1';
 
 export const StaffSubjectAppointModal: React.FC<StaffSubjectAppointModalProps> = ({
@@ -139,10 +139,11 @@ export const StaffSubjectAppointModal: React.FC<StaffSubjectAppointModalProps> =
           </Button>
           <Button
             type="submit"
+            variant="primary"
             disabled={isSubmitting || availableSubjects.length === 0}
-            className="bg-brand-teal hover:bg-brand-tealDark text-white font-bold"
+            isLoading={isSubmitting}
           >
-            {isSubmitting ? 'Appointing...' : 'Appoint Subject'}
+            Appoint Subject
           </Button>
         </div>
       </form>

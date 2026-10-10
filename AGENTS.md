@@ -2,6 +2,15 @@
 
 Welcome to SomaCampus. All AI agents, subagents, and automated review bots operating in this repository MUST strictly adhere to the rules and skills defined herein.
 
+## Canonical project location
+
+The owner has selected one active checkout:
+`/Users/jeffadhaya/Documents/Anti gravity Projects/School Management/SomaCampus`.
+
+Work in this directory. Keep source, migrations, assets, plans and review documents here. GitHub `Jffkvn/somacampus`, branch `main`, is the shared source of truth after verified changes are committed and pushed. Old worktrees under `.config/superpowers/worktrees/somacampus` are historical; do not resume development there or create another checkout unless the owner explicitly requests it. Feature branches can use this same directory.
+
+Read [the project location and document index](docs/PROJECT-SOURCE-OF-TRUTH.md) before continuing older handoffs. `.local-archive/` contains preserved private drafts, credentials and QA captures; keep it out of commits. Store new credentials in ignored environment files and new raw captures in ignored locations. Commit safe summaries and supported verification scripts.
+
 ---
 
 ## 1. Production Trust Gate & Core Engineering Rules

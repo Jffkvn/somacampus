@@ -67,7 +67,7 @@ export const SchoolDashboardPage: React.FC = () => {
         <p className="text-sm text-slate-500">Could not retrieve school operations data. Please try refreshing.</p>
         <button
           onClick={() => window.location.reload()}
-          className="px-4 py-2 bg-brand-teal text-white rounded-lg font-semibold text-sm hover:bg-brand-tealDark"
+          className="px-4 py-2 bg-primary text-white rounded-xl font-semibold text-sm hover:bg-primary-hover focus:ring-2 focus:ring-primary shadow-sm"
         >
           Refresh Cockpit
         </button>
@@ -182,7 +182,7 @@ export const SchoolDashboardPage: React.FC = () => {
               </div>
               <button
                 onClick={() => navigate('/teaching/lessons')}
-                className="text-xs font-semibold text-brand-teal hover:text-brand-tealDark flex items-center gap-1"
+                className="text-xs font-semibold text-primary hover:text-primary-hover flex items-center gap-1"
               >
                 <span>View all lessons</span>
                 <ExternalLink className="w-3.5 h-3.5" />
@@ -229,7 +229,7 @@ export const SchoolDashboardPage: React.FC = () => {
         <div className="space-y-6">
           {/* Institutional Cash Movement Card — P2 header hierarchy fix */}
           {moneyPicture && (
-            <Card className="border-teal-100 bg-gradient-to-b from-teal-50/30 to-white">
+            <Card className="border-line/70 bg-gradient-to-b from-surface-tint/30 to-white">
               <CardHeader className="pb-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
@@ -240,7 +240,7 @@ export const SchoolDashboardPage: React.FC = () => {
                       {moneyPicture.termName} · In vs out for the term
                     </CardDescription>
                   </div>
-                  <DollarSign className="w-4 h-4 text-teal-700 shrink-0 mt-0.5" aria-hidden />
+                  <DollarSign className="w-4 h-4 text-primary shrink-0 mt-0.5" aria-hidden />
                 </div>
               </CardHeader>
               <CardContent className="pt-0 space-y-4">
@@ -300,21 +300,21 @@ export const SchoolDashboardPage: React.FC = () => {
                 <div className="pt-2 flex items-center justify-between border-t border-slate-100 text-xs">
                   <button
                     onClick={() => navigate('/fees')}
-                    className="text-brand-teal font-semibold hover:underline flex items-center gap-0.5"
+                    className="text-primary font-semibold hover:underline flex items-center gap-0.5"
                   >
                     <span>Fees Ledger</span>
                     <ArrowUpRight className="w-3 h-3" />
                   </button>
                   <button
                     onClick={() => navigate('/expenses')}
-                    className="text-brand-teal font-semibold hover:underline flex items-center gap-0.5"
+                    className="text-primary font-semibold hover:underline flex items-center gap-0.5"
                   >
                     <span>Expenses</span>
                     <ArrowUpRight className="w-3 h-3" />
                   </button>
                   <button
                     onClick={() => navigate('/payroll')}
-                    className="text-brand-teal font-semibold hover:underline flex items-center gap-0.5"
+                    className="text-primary font-semibold hover:underline flex items-center gap-0.5"
                   >
                     <span>Payroll</span>
                     <ArrowUpRight className="w-3 h-3" />
@@ -353,7 +353,7 @@ export const SchoolDashboardPage: React.FC = () => {
                   {alert.actionRoute && (
                     <button
                       onClick={() => navigate(alert.actionRoute!)}
-                      className="text-brand-teal font-semibold flex items-center gap-1 hover:underline pt-1"
+                      className="text-primary font-semibold flex items-center gap-1 hover:underline pt-1"
                     >
                       <span>Resolve in module</span>
                       <ArrowRight className="w-3.5 h-3.5" />

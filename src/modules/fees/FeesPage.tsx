@@ -35,16 +35,17 @@ export const FeesPage: React.FC = () => {
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [activeStatement, setActiveStatement] = useState<StudentFeeStatement | null>(null);
   const [lastReceipt, setLastReceipt] = useState<FeePayment | null>(null);
-  const [unallocatedCredit, setUnallocatedCredit] = useState(0);
+  const [unallocatedCredit, setUnallocatedCredit] = useState<number | null>(null);
 
   // Form state for rapid intake
   const [selectedStudentId, setSelectedStudentId] = useState('');
-  const [amount, setAmount] = useState('800000');
+  const [paymentDate, setPaymentDate] = useState('');
+  const [amount, setAmount] = useState('');
   const [channel, setChannel] = useState<FeePayment['paymentChannel']>('bank_deposit');
   const [reference, setReference] = useState('');
-  const [payerName, setPayerName] = useState('Joseph Namukasa');
-  const [payerPhone, setPayerPhone] = useState('+256782334455');
-  const [notes, setNotes] = useState('Term 1 tuition payment');
+  const [payerName, setPayerName] = useState('');
+  const [payerPhone, setPayerPhone] = useState('');
+  const [notes, setNotes] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [paymentError, setPaymentError] = useState<string | null>(null);
 
@@ -72,7 +73,8 @@ export const FeesPage: React.FC = () => {
         className: d.className,
       }));
       setPupils(opts);
-      setSelectedStudentId((prev) => (opts.some((o) => o.id === prev) ? prev : opts[0]?.id ?? ''));
+      // Never auto-pick a pupil — operator must choose every payment.
+      setSelectedStudentId((prev) => (opts.some((o) => o.id === prev) ? prev : ''));
     } catch (err) {
       console.error('Failed to load fee accounts', err);
       setPageError('Could not load fee accounts. Please retry.');
@@ -88,7 +90,7 @@ export const FeesPage: React.FC = () => {
 
   const totalAssessed = accounts.reduce((sum, a) => sum + a.assessedAmount, 0);
   const totalCollected = accounts.reduce((sum, a) => sum + a.paidAmount, 0);
-  const totalCashReceived = totalCollected + unallocatedCredit;
+  const totalCashReceived = unallocatedCredit == null ? null : totalCollected + unallocatedCredit;
   const totalOutstanding = accounts.reduce((sum, a) => sum + a.balance, 0);
   const clearancePercentage = totalAssessed > 0 ? ((totalCollected / totalAssessed) * 100).toFixed(1) : '0';
 
@@ -99,13 +101,19 @@ export const FeesPage: React.FC = () => {
       setPaymentError(null);
       if (!schoolId) throw new Error('No school selected. Sign in before recording payments.');
       if (!selectedStudentId) throw new Error('Select an enrolled pupil before recording payments.');
+      if (!paymentDate) throw new Error('Enter the bank / mobile-money transaction date.');
+      if (!amount || Number(amount) <= 0) throw new Error('Enter the payment amount.');
+      const needsProviderRef = channel !== 'cash';
+      if (needsProviderRef && !reference.trim()) {
+        throw new Error('Enter the bank / mobile-money slip or transaction reference.');
+      }
       const pmt = await financeService.recordPayment({
         schoolId,
         studentId: selectedStudentId,
         amount: parseFloat(amount) || 0,
-        paymentDate: new Date().toISOString().split('T')[0],
+        paymentDate,
         paymentChannel: channel,
-        paymentReference: reference || `REF-${Date.now().toString().slice(-6)}`,
+        paymentReference: reference.trim() || undefined,
         payerName,
         payerPhone,
         notes,
@@ -113,6 +121,14 @@ export const FeesPage: React.FC = () => {
 
       setLastReceipt(pmt);
       setShowPaymentModal(false);
+      // Never reuse the previous slip on the next entry.
+      setAmount('');
+      setReference('');
+      setPayerName('');
+      setPayerPhone('');
+      setNotes('');
+      setPaymentDate('');
+      setSelectedStudentId('');
       await loadData();
       toast.success(
         'Payment recorded',
@@ -156,7 +172,7 @@ export const FeesPage: React.FC = () => {
         actions={
           <>
             <Button
-              variant="primary"
+              variant="accent"
               leftIcon={<PlusCircle className="w-4 h-4" />}
               onClick={() => {
                 setLastReceipt(null);
@@ -202,15 +218,15 @@ export const FeesPage: React.FC = () => {
       {/* P2 — financial truth hierarchy: cash in hand first, then allocation split */}
       <section aria-label="Cash and allocation summary" className="space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="sm:col-span-1 rounded-2xl border border-brand-teal/25 bg-brand-teal/5 p-5 shadow-[var(--elev-1)]">
+          <div className="sm:col-span-1 rounded-2xl border border-line-decorative bg-surface-tint p-5 shadow-[var(--elev-1)]">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-brand-tealDark">
+              <span className="text-xs font-semibold uppercase tracking-wider text-primary">
                 Cash Received
               </span>
-              <Wallet className="w-4 h-4 text-brand-teal" />
+              <Wallet className="w-4 h-4 text-primary" />
             </div>
             <p className="mt-2 text-3xl font-bold tracking-tight tabular-nums text-slate-900">
-              {formatCurrency(totalCashReceived)}
+              {totalCashReceived == null ? 'Unknown (credit load failed)' : formatCurrency(totalCashReceived)}
             </p>
             <p className="mt-1 text-xs text-slate-500">Bank &amp; mobile money · includes unallocated credit</p>
           </div>
@@ -223,7 +239,7 @@ export const FeesPage: React.FC = () => {
           />
           <StatCard
             label="Unallocated credit"
-            value={formatCurrency(unallocatedCredit)}
+            value={unallocatedCredit == null ? 'Unknown' : formatCurrency(unallocatedCredit)}
             subValue="Pupil advance · allocate or refund"
             icon={Receipt}
             iconColor="text-amber-600"
@@ -247,7 +263,7 @@ export const FeesPage: React.FC = () => {
       </section>
 
       {/* Unallocated credit: money received but not matched to any bill line */}
-      {unallocatedCredit > 0 && (
+      {unallocatedCredit != null && unallocatedCredit > 0 && (
         <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-sm text-amber-900 flex items-start gap-2">
           <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
           <span>
@@ -275,7 +291,7 @@ export const FeesPage: React.FC = () => {
               placeholder="Search student, class, admission..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-teal/20 focus:border-brand-teal"
+              className="w-full pl-9 pr-4 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
             />
           </div>
         </CardHeader>
@@ -302,7 +318,7 @@ export const FeesPage: React.FC = () => {
                       <td className="py-3.5 px-4">
                         <Link
                           to={`/fees/${acc.studentId}`}
-                          className="font-semibold text-brand-teal hover:underline block"
+                          className="font-semibold text-primary hover:underline block"
                         >
                           {s?.name || 'Student'}
                         </Link>
@@ -351,7 +367,7 @@ export const FeesPage: React.FC = () => {
                       <td className="py-3.5 px-4 text-center">
                         <button
                           onClick={() => handleOpenStatement(acc.studentId)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:text-brand-teal bg-slate-100 hover:bg-slate-200 rounded-md transition-colors"
+                          className="inline-flex items-center gap-1 min-h-[32px] px-3 py-1.5 text-xs font-semibold text-slate-700 hover:text-primary bg-slate-100 hover:bg-slate-200 rounded-md transition-colors"
                         >
                           <FileText className="w-3.5 h-3.5" /> Statement
                         </button>
@@ -371,7 +387,7 @@ export const FeesPage: React.FC = () => {
           <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full p-6 space-y-5">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2">
-                <Receipt className="w-5 h-5 text-brand-teal" />
+                <Receipt className="w-5 h-5 text-primary" />
                 <h3 className="text-lg font-bold text-slate-900">Record Fee Payment</h3>
               </div>
               <button
@@ -393,10 +409,12 @@ export const FeesPage: React.FC = () => {
                     </p>
                   ) : (
                   <select
+                    required
                     value={selectedStudentId}
                     onChange={(e) => setSelectedStudentId(e.target.value)}
-                    className="w-full text-sm border border-slate-200 rounded-lg p-2.5 bg-slate-50 focus:bg-white"
+                    className="w-full text-sm border border-line-field rounded-lg p-2.5 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary"
                   >
+                    <option value="">— Select pupil —</option>
                     {pupils.map((s) => (
                       <option key={s.id} value={s.id}>
                         {s.name} ({s.admissionNumber} — {s.className})
@@ -418,7 +436,7 @@ export const FeesPage: React.FC = () => {
                     required
                     value={amount}
                     onChange={(e) => setAmount(e.target.value)}
-                    className="w-full text-sm font-semibold border border-slate-200 rounded-lg p-2.5"
+                    className="w-full text-sm font-semibold border border-line-field bg-white rounded-lg p-2.5 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary"
                   />
                 </div>
                 <div>
@@ -428,7 +446,7 @@ export const FeesPage: React.FC = () => {
                   <select
                     value={channel}
                     onChange={(e) => setChannel(e.target.value as any)}
-                    className="w-full text-sm border border-slate-200 rounded-lg p-2.5 bg-slate-50 focus:bg-white"
+                    className="w-full text-sm border border-line-field rounded-lg p-2.5 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary"
                   >
                     <option value="bank_deposit">Bank Deposit</option>
                     <option value="mobile_money">MTN / Airtel Mobile Money</option>
@@ -440,6 +458,19 @@ export const FeesPage: React.FC = () => {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                  Transaction date
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={paymentDate}
+                  onChange={(e) => setPaymentDate(e.target.value)}
+                  className="w-full text-sm border border-line-field bg-white rounded-lg p-2.5 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
                   Reference / Slip / TxID
                 </label>
                 <input
@@ -447,7 +478,7 @@ export const FeesPage: React.FC = () => {
                   placeholder="e.g. BNK-123498 or MM-881920"
                   value={reference}
                   onChange={(e) => setReference(e.target.value)}
-                  className="w-full text-sm border border-slate-200 rounded-lg p-2.5"
+                  className="w-full text-sm border border-line-field bg-white rounded-lg p-2.5 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary"
                 />
               </div>
 
@@ -460,7 +491,7 @@ export const FeesPage: React.FC = () => {
                     type="text"
                     value={payerName}
                     onChange={(e) => setPayerName(e.target.value)}
-                    className="w-full text-sm border border-slate-200 rounded-lg p-2.5"
+                    className="w-full text-sm border border-line-field bg-white rounded-lg p-2.5 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary"
                   />
                 </div>
                 <div>
@@ -471,7 +502,7 @@ export const FeesPage: React.FC = () => {
                     type="tel"
                     value={payerPhone}
                     onChange={(e) => setPayerPhone(e.target.value)}
-                    className="w-full text-sm border border-slate-200 rounded-lg p-2.5"
+                    className="w-full text-sm border border-line-field bg-white rounded-lg p-2.5 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary"
                   />
                 </div>
               </div>
@@ -485,7 +516,7 @@ export const FeesPage: React.FC = () => {
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="e.g. Term 1 tuition payment"
-                  className="w-full text-sm border border-slate-200 rounded-lg p-2.5"
+                  className="w-full text-sm border border-line-field bg-white rounded-lg p-2.5 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary"
                 />
               </div>
 
@@ -524,7 +555,7 @@ export const FeesPage: React.FC = () => {
                 </p>
                 <Link
                   to={`/fees/${activeStatement.studentId}`}
-                  className="text-xs font-semibold text-brand-teal hover:underline"
+                  className="text-xs font-semibold text-primary hover:underline"
                 >
                   Open full fee profile →
                 </Link>

@@ -39,6 +39,8 @@ describe('Communication Service — parent-teacher messaging (Phase 8D Task 2)',
       inFilters.push([col, vals]);
       return log('in');
     };
+    b.is = () => log('is');
+    b.or = () => log('or');
     b.order = () => log('order');
     b.limit = () => log('limit');
     b.update = (payload: any) => {

@@ -22,28 +22,28 @@ export const ModulePlaceholder: React.FC<ModulePlaceholderProps> = ({
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
-      <div className="flex items-center justify-between pb-4 border-b border-slate-200/80">
+      <div className="flex items-center justify-between pb-4 border-b border-line/70">
         <div>
-          <span className="text-xs font-semibold uppercase tracking-wider text-brand-teal">
+          <span className="text-xs font-semibold uppercase tracking-wider text-primary">
             {moduleName}
           </span>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight mt-1">{title}</h1>
-          <p className="text-sm text-slate-500 mt-1">{description}</p>
+          <h1 className="text-2xl font-bold text-ink tracking-tight mt-1">{title}</h1>
+          <p className="text-sm text-text-muted mt-1">{description}</p>
         </div>
         <StatusPill status="info" label={`Scheduled: ${scheduledPhase}`} />
       </div>
 
       <Card className="max-w-2xl">
         <CardHeader>
-          <CardTitle className="text-sm font-bold flex items-center gap-2">
-            <Clock className="w-4 h-4 text-brand-teal" />
+          <CardTitle className="text-sm font-bold flex items-center gap-2 text-ink">
+            <Clock className="w-4 h-4 text-primary" />
             <span>Architecture & Data Contract Established</span>
           </CardTitle>
           <CardDescription>
             This module boundary is strictly defined in `SOMACAMPUS_v1_7.md` and `REUSE_REGISTER.md`.
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4 text-xs text-slate-600 leading-relaxed">
+        <CardContent className="space-y-4 text-xs text-text-muted leading-relaxed">
           <p>
             The domain models, database schema, and security RLS boundaries for this module are established.
             Per the approved phased implementation plan, active UI workflows will be implemented in subsequent vertical slices after the Teacher Daily Loop (Phase 2) and Leadership Monitoring (Phase 3) are complete.

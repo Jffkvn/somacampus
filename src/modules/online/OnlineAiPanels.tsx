@@ -102,7 +102,7 @@ export const MatchingPanel: React.FC<{
     <Card>
       <CardHeader className="flex flex-row items-center justify-between pb-2">
         <CardTitle className="text-sm font-bold flex items-center gap-2">
-          <Users className="w-4 h-4 text-brand-teal" />
+          <Users className="w-4 h-4 text-primary" />
           Teacher match suggestions
         </CardTitle>
         <AiBadge variant="SUGGESTION" label="Allocation Recommendation" />
@@ -192,7 +192,7 @@ export const PrepSummaryPanel: React.FC<{
     <Card>
       <CardHeader className="flex flex-row items-center justify-between pb-2">
         <CardTitle className="text-sm font-bold flex items-center gap-2">
-          <StickyNote className="w-4 h-4 text-brand-teal" />
+          <StickyNote className="w-4 h-4 text-primary" />
           Pre-session preparation
         </CardTitle>
         <AiBadge variant={approved ? 'APPROVED' : 'SUGGESTION'} label={approved ? 'Reviewed' : 'Advisory Briefing'} />
@@ -271,12 +271,12 @@ export const TeacherBriefingPanel: React.FC<TeacherBriefingInput> = (props) => {
             </div>
 
             {briefing.suggestedQuestions.length > 0 && (
-              <div className="p-3 bg-teal-50/40 rounded-lg border border-teal-200/60 space-y-1">
-                <span className="font-semibold text-teal-900 uppercase tracking-wider text-[10px] flex items-center gap-1">
-                  <HelpCircle className="w-3 h-3 text-teal-600" />
+              <div className="p-3 bg-surface-tint/40 rounded-lg border border-primary/20 space-y-1">
+                <span className="font-semibold text-primary uppercase tracking-wider text-[10px] flex items-center gap-1">
+                  <HelpCircle className="w-3 h-3 text-primary" />
                   Suggested Retrieval Questions:
                 </span>
-                <ul className="list-disc pl-4 space-y-1 text-teal-950">
+                <ul className="list-disc pl-4 space-y-1 text-ink">
                   {briefing.suggestedQuestions.map((q, i) => (
                     <li key={i}>{q}</li>
                   ))}
@@ -336,7 +336,7 @@ export const SessionSummaryPanel: React.FC<{
     <Card>
       <CardHeader className="flex flex-row items-center justify-between pb-2">
         <CardTitle className="text-sm font-bold flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 text-brand-teal" />
+          <CheckCircle2 className="w-4 h-4 text-primary" />
           Session completion summary
         </CardTitle>
         <AiBadge
@@ -385,17 +385,17 @@ export const NextStepsPanel: React.FC<NextStepInput> = (props) => {
   if (dismissed) return null;
 
   return (
-    <Card className="border-teal-100 bg-teal-50/20">
+    <Card className="border-primary/20 bg-surface-tint/20">
       <CardHeader className="flex flex-row items-center justify-between pb-2">
-        <CardTitle className="text-sm font-bold flex items-center gap-2 text-teal-950">
-          <Sparkles className="w-4 h-4 text-teal-600" />
+        <CardTitle className="text-sm font-bold flex items-center gap-2 text-ink">
+          <Sparkles className="w-4 h-4 text-primary" />
           Recommended Pedagogical Follow-ups
         </CardTitle>
         <AiBadge variant="SUGGESTION" label="Advisory Next-Steps" />
       </CardHeader>
       <CardContent className="pt-0 space-y-2 text-xs">
         <div className="space-y-1">
-          <span className="font-semibold text-teal-900 uppercase tracking-wider text-[10px]">
+          <span className="font-semibold text-primary uppercase tracking-wider text-[10px]">
             Consolidation Exercises:
           </span>
           <ul className="list-disc pl-4 space-y-0.5 text-slate-700">
@@ -405,7 +405,7 @@ export const NextStepsPanel: React.FC<NextStepInput> = (props) => {
           </ul>
         </div>
         <div className="pt-1">
-          <span className="font-semibold text-teal-900 uppercase tracking-wider text-[10px]">
+          <span className="font-semibold text-primary uppercase tracking-wider text-[10px]">
             Pacing Recommendation:
           </span>
           <p className="text-slate-600 italic mt-0.5">{rec.pacingAdvice}</p>
@@ -502,9 +502,9 @@ export const ParentAiSummary: React.FC<{
   );
 
   return (
-    <div className="rounded-xl border border-teal-100 bg-teal-50/60 px-4 py-3">
+    <div className="rounded-xl border border-primary/20 bg-surface-tint/40 px-4 py-3">
       <div className="flex items-center justify-between mb-1">
-        <p className="text-[11px] font-bold text-brand-teal uppercase">
+        <p className="text-[11px] font-bold text-primary uppercase">
           Advisory summary (from teacher feedback above)
         </p>
         <AiBadge variant="SUGGESTION" label="Parent Overview" />

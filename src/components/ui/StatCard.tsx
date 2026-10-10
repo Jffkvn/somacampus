@@ -25,7 +25,7 @@ export const StatCard: React.FC<StatCardProps> = ({
   subValue,
   trend,
   icon: Icon,
-  iconColor = 'text-brand-teal',
+  iconColor = 'text-primary',
   href,
   className,
 }) => {
@@ -36,25 +36,25 @@ export const StatCard: React.FC<StatCardProps> = ({
   const content = (
     <div
       className={cn(
-        'p-5 bg-white rounded-2xl border border-slate-200/80 transition-all duration-150',
-        'shadow-[var(--elev-1,0_1px_2px_0_rgba(15,23,42,0.04))]',
-        href && 'hover:shadow-[var(--elev-2,0_4px_12px_-2px_rgba(15,23,42,0.08))] hover:border-slate-300 group cursor-pointer',
+        'p-5 bg-white rounded-2xl border border-line/70 transition-all duration-150',
+        'shadow-[var(--elev-1,0_1px_2px_0_rgba(20,50,59,0.04))]',
+        href && 'hover:shadow-[var(--elev-2,0_4px_12px_-2px_rgba(20,50,59,0.08))] hover:border-slate-300 group cursor-pointer',
         className
       )}
     >
       <div className="flex items-center justify-between">
-        <span className="text-xs font-medium uppercase tracking-wider text-slate-500">
+        <span className="text-xs font-medium uppercase tracking-wider text-text-muted">
           {label}
         </span>
         {Icon && (
-          <div className="w-9 h-9 rounded-xl bg-slate-50 flex items-center justify-center border border-slate-100">
+          <div className="w-9 h-9 rounded-xl bg-surface-tint/50 flex items-center justify-center border border-line/60">
             <Icon className={cn('w-4 h-4', iconColor)} />
           </div>
         )}
       </div>
 
       <div className="mt-3 flex items-baseline justify-between">
-        <div className="text-2xl font-bold text-slate-900 tracking-tight tabular-nums">
+        <div className="text-2xl font-bold text-ink tracking-tight tabular-nums">
           {display}
         </div>
         {trend && (
@@ -63,13 +63,13 @@ export const StatCard: React.FC<StatCardProps> = ({
               'flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full',
               trend.direction === 'up'
                 ? trend.isPositive !== false
-                  ? 'text-emerald-700 bg-emerald-50'
-                  : 'text-red-700 bg-red-50'
+                  ? 'text-success-text bg-success-tint'
+                  : 'text-critical-text bg-critical-tint'
                 : trend.direction === 'down'
                 ? trend.isPositive !== false
-                  ? 'text-emerald-700 bg-emerald-50'
-                  : 'text-red-700 bg-red-50'
-                : 'text-slate-600 bg-slate-100'
+                  ? 'text-success-text bg-success-tint'
+                  : 'text-critical-text bg-critical-tint'
+                : 'text-neutral-text bg-neutral-tint'
             )}
           >
             {trend.direction === 'up' && <TrendingUp className="w-3 h-3" />}
@@ -81,7 +81,7 @@ export const StatCard: React.FC<StatCardProps> = ({
       </div>
 
       {subValue && (
-        <p className="mt-1 text-xs text-slate-500">
+        <p className="mt-1 text-xs text-text-muted">
           {subValue}
         </p>
       )}

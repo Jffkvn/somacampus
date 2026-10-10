@@ -1,3 +1,4 @@
+node_modules
 node_modules/
 dist/
 playwright-report/
@@ -12,6 +13,12 @@ supabase/.temp/
 .DS_Store
 .supabase_home/
 .reference_repos/
+.local-archive/
 
 # PDF report page renders (regenerable from the PDF)
 pdf_report/pages/
+
+# Local QA captures and logs can contain personal/financial data.
+docs/verification/**/screenshots/
+docs/verification/**/*.log
+docs/verification/**/initial-git-status.txt

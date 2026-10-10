@@ -906,7 +906,7 @@ export const TimetableDraftPage: React.FC<TimetableDraftPageProps> = ({ initialV
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <Calendar className="w-3.5 h-3.5 text-brand-teal" />
+            <Calendar className="w-3.5 h-3.5 text-primary" />
             Master Schedule
             <span className="px-1.5 py-0.5 rounded-full text-[10px] bg-emerald-100 text-emerald-800 font-bold">
               {assignments.length}
@@ -920,7 +920,7 @@ export const TimetableDraftPage: React.FC<TimetableDraftPageProps> = ({ initialV
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <Users className="w-3.5 h-3.5 text-brand-teal" />
+            <Users className="w-3.5 h-3.5 text-primary" />
             Step 1: Teaching Allocations
             {isAllocationComplete ? (
               <span className="w-2 h-2 rounded-full bg-emerald-500" />
@@ -936,7 +936,7 @@ export const TimetableDraftPage: React.FC<TimetableDraftPageProps> = ({ initialV
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <Sparkles className="w-3.5 h-3.5 text-brand-teal" />
+            <Sparkles className="w-3.5 h-3.5 text-primary" />
             Step 2: Timetable Solver
           </button>
         </div>
@@ -956,7 +956,7 @@ export const TimetableDraftPage: React.FC<TimetableDraftPageProps> = ({ initialV
                 <select
                   value={filterClassId}
                   onChange={(e) => setFilterClassId(e.target.value)}
-                  className="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-800 focus:ring-2 focus:ring-brand-teal focus:outline-none"
+                  className="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-800 focus:ring-2 focus:ring-primary/40 focus:border-primary/50 focus:outline-none"
                 >
                   <option value="all">All Classes</option>
                   {classes.map((cls) => (
@@ -973,7 +973,7 @@ export const TimetableDraftPage: React.FC<TimetableDraftPageProps> = ({ initialV
                 <select
                   value={filterTeacherId}
                   onChange={(e) => setFilterTeacherId(e.target.value)}
-                  className="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-800 focus:ring-2 focus:ring-brand-teal focus:outline-none"
+                  className="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-800 focus:ring-2 focus:ring-primary/40 focus:border-primary/50 focus:outline-none"
                 >
                   <option value="all">All Teachers</option>
                   {teachers.map((t) => (
@@ -1010,7 +1010,7 @@ export const TimetableDraftPage: React.FC<TimetableDraftPageProps> = ({ initialV
             <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-100 gap-3">
               <div>
                 <CardTitle className="text-sm font-bold flex items-center gap-2">
-                  <Calendar className="w-4 h-4 text-brand-teal" />
+                  <Calendar className="w-4 h-4 text-primary" />
                   Primary Master Timetable Schedule
                 </CardTitle>
                 <CardDescription>
@@ -1029,7 +1029,7 @@ export const TimetableDraftPage: React.FC<TimetableDraftPageProps> = ({ initialV
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
-                    <LayoutGrid className="w-3.5 h-3.5 text-brand-teal" />
+                    <LayoutGrid className="w-3.5 h-3.5 text-primary" />
                     Wall Matrix
                   </button>
                   <button
@@ -1139,10 +1139,10 @@ export const TimetableDraftPage: React.FC<TimetableDraftPageProps> = ({ initialV
               <p className="text-2xl font-black text-emerald-800">{approvedCount}</p>
               <p className="text-[11px] text-emerald-600">Authoritative and ready</p>
             </div>
-            <div className="p-4 bg-amber-50/50 border border-amber-200 rounded-xl space-y-1">
-              <span className="text-xs font-medium text-amber-700">Pending / AI Draft</span>
-              <p className="text-2xl font-black text-amber-800">{pendingCount}</p>
-              <p className="text-[11px] text-amber-600">Requires leadership approval</p>
+            <div className="p-4 bg-pending-tint/60 border border-pending-border rounded-xl space-y-1">
+              <span className="text-xs font-medium text-pending-text">Pending / AI Draft</span>
+              <p className="text-2xl font-black text-pending-text">{pendingCount}</p>
+              <p className="text-[11px] text-pending-text/80">Requires leadership approval</p>
             </div>
             <div className="p-4 bg-rose-50/50 border border-rose-200 rounded-xl space-y-1">
               <span className="text-xs font-medium text-rose-700">Unassigned Pairs</span>
@@ -1233,7 +1233,7 @@ export const TimetableDraftPage: React.FC<TimetableDraftPageProps> = ({ initialV
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle className="text-sm font-bold flex items-center gap-2">
-                <UserCheck className="w-4 h-4 text-brand-teal" />
+                <UserCheck className="w-4 h-4 text-primary" />
                 Teaching Allocations Register ({allocations.length} Active Records)
               </CardTitle>
               {isAllocationComplete && (
@@ -1338,7 +1338,7 @@ export const TimetableDraftPage: React.FC<TimetableDraftPageProps> = ({ initialV
 
             <div className="flex items-center gap-2.5">
               <Button variant="outline" size="sm" onClick={handleRunSolver} disabled={isSolving}>
-                <Play className="w-3.5 h-3.5 mr-1 text-brand-teal" />
+                <Play className="w-3.5 h-3.5 mr-1 text-primary" />
                 {isSolving ? 'Solving...' : 'Run Constraint Solver'}
               </Button>
 
@@ -1406,7 +1406,7 @@ export const TimetableDraftPage: React.FC<TimetableDraftPageProps> = ({ initialV
           <Card>
             <CardHeader>
               <CardTitle className="text-sm font-bold flex items-center gap-2">
-                <History className="w-4 h-4 text-brand-teal" />
+                <History className="w-4 h-4 text-primary" />
                 Historical Baseline & Enforced Hierarchy
               </CardTitle>
             </CardHeader>
@@ -1531,7 +1531,7 @@ export const TimetableDraftPage: React.FC<TimetableDraftPageProps> = ({ initialV
             <Card>
               <CardHeader>
                 <CardTitle className="text-sm font-bold flex items-center gap-2">
-                  <Calendar className="w-4 h-4 text-brand-teal" />
+                  <Calendar className="w-4 h-4 text-primary" />
                   Generated 5-Day Teaching Grid ({assignments.length} Scheduled Periods)
                 </CardTitle>
               </CardHeader>
@@ -1594,7 +1594,7 @@ export const TimetableDraftPage: React.FC<TimetableDraftPageProps> = ({ initialV
           <div className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-5 shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                <Users className="w-5 h-5 text-brand-teal" />
+                <Users className="w-5 h-5 text-primary" />
                 Record Teaching Allocation
               </h3>
               <button

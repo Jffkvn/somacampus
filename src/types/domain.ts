@@ -1083,6 +1083,9 @@ export interface SchoolPayrollItem {
   // Finalized reads render this stored snapshot — never live profiles/config.
   calculationSnapshot?: Record<string, any> | null;
   createdAt: string;
+  runStatus?: string;
+  periodLabel?: string;
+  periodMonth?: string;
 }
 
 // --- Staff HR Domain ---

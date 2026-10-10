@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
-import { CheckCircle2, AlertCircle, X } from 'lucide-react';
+import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
 export type ToastTone = 'success' | 'error' | 'info';
@@ -38,13 +38,13 @@ export function useToast(): ToastContextValue {
 const TONE_ICON = {
   success: CheckCircle2,
   error: AlertCircle,
-  info: AlertCircle,
+  info: Info,
 } as const;
 
 const TONE_CLASS = {
-  success: 'border-emerald-200 bg-emerald-50 text-emerald-900',
-  error: 'border-rose-200 bg-rose-50 text-rose-900',
-  info: 'border-sky-200 bg-sky-50 text-sky-900',
+  success: 'border-[var(--status-success-border)] bg-success-tint text-success-text shadow-sm',
+  error: 'border-[var(--status-error-border)] bg-critical-tint text-critical-text shadow-sm',
+  info: 'border-[var(--status-info-border)] bg-info-tint text-info-text shadow-sm',
 } as const;
 
 export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -58,55 +58,65 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     (t: Omit<ToastItem, 'id'>) => {
       const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       setItems((prev) => [...prev.slice(-3), { ...t, id }]);
-      window.setTimeout(() => dismiss(id), 4500);
+      window.setTimeout(() => dismiss(id), 4200);
     },
     [dismiss]
   );
 
-  const value = useMemo<ToastContextValue>(
-    () => ({
-      toast,
-      success: (title, description) => toast({ title, description, tone: 'success' }),
-      error: (title, description) => toast({ title, description, tone: 'error' }),
-      info: (title, description) => toast({ title, description, tone: 'info' }),
-    }),
+  const success = useCallback(
+    (title: string, description?: string) => toast({ title, description, tone: 'success' }),
     [toast]
+  );
+
+  const error = useCallback(
+    (title: string, description?: string) => toast({ title, description, tone: 'error' }),
+    [toast]
+  );
+
+  const info = useCallback(
+    (title: string, description?: string) => toast({ title, description, tone: 'info' }),
+    [toast]
+  );
+
+  const value = useMemo(
+    () => ({ toast, success, error, info }),
+    [toast, success, error, info]
   );
 
   return (
     <ToastContext.Provider value={value}>
       {children}
       <div
-        className="fixed bottom-4 right-4 z-[70] flex flex-col gap-2 w-[min(22rem,calc(100vw-2rem))] print:hidden"
-        data-print="hide"
         aria-live="polite"
-        aria-atomic="false"
+        aria-atomic="true"
+        className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none p-2"
       >
-        {items.map((t) => {
-          const Icon = TONE_ICON[t.tone];
+        {items.map((item) => {
+          const Icon = TONE_ICON[item.tone];
           return (
             <div
-              key={t.id}
-              role="status"
+              key={item.id}
+              role="alert"
               className={cn(
-                'pointer-events-auto flex items-start gap-2.5 rounded-2xl border px-3.5 py-3 shadow-[var(--elev-2)] animate-in fade-in slide-in-from-bottom-2 duration-200',
-                TONE_CLASS[t.tone]
+                'pointer-events-auto flex items-start gap-3 p-4 rounded-2xl border shadow-lg backdrop-blur-sm',
+                'animate-in slide-in-from-bottom-2 fade-in duration-200',
+                TONE_CLASS[item.tone]
               )}
             >
-              <Icon className="w-4 h-4 mt-0.5 flex-shrink-0" />
+              <Icon className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-semibold leading-tight">{t.title}</p>
-                {t.description && (
-                  <p className="text-xs opacity-80 mt-0.5 break-words">{t.description}</p>
+                <p className="text-sm font-semibold leading-tight">{item.title}</p>
+                {item.description && (
+                  <p className="text-xs opacity-90 mt-1 leading-relaxed">{item.description}</p>
                 )}
               </div>
               <button
                 type="button"
-                onClick={() => dismiss(t.id)}
+                onClick={() => dismiss(item.id)}
                 aria-label="Dismiss notification"
-                className="p-0.5 rounded-lg opacity-60 hover:opacity-100"
+                className="p-1 rounded-lg hover:bg-black/5 opacity-70 hover:opacity-100 transition-opacity"
               >
-                <X className="w-3.5 h-3.5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
           );

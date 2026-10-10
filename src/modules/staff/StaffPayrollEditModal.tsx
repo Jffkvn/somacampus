@@ -14,7 +14,7 @@ interface StaffPayrollEditModalProps {
 }
 
 const inputClass =
-  'w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-brand-teal/40 focus:border-brand-teal/50 transition-all';
+  'w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50 transition-all';
 const labelClass = 'block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1';
 
 export const StaffPayrollEditModal: React.FC<StaffPayrollEditModalProps> = ({
@@ -245,7 +245,7 @@ export const StaffPayrollEditModal: React.FC<StaffPayrollEditModalProps> = ({
                 type="checkbox"
                 checked={nssfApplicable}
                 onChange={(e) => setNssfApplicable(e.target.checked)}
-                className="rounded border-slate-300 text-brand-teal focus:ring-brand-teal h-4 w-4"
+                className="rounded border-slate-300 text-primary focus:ring-primary h-4 w-4"
               />
               <span className="text-xs font-medium text-slate-700">
                 Subject to 10% Employer & 5% Employee NSSF

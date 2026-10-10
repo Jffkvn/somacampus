@@ -1,0 +1,1488 @@
+import React, { useEffect, useState, useMemo } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { useUnsavedChangesGuard } from '../../lib/useUnsavedChangesGuard';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../../components/ui/Card';
+import { Button } from '../../components/ui/Button';
+import { LoadingState } from '../../components/ui/LoadingState';
+import { useAuth } from '../../lib/authContext';
+import { supabase } from '../../lib/supabase';
+import { resolveMyEmployeeId } from '../auth/identity';
+import {
+  createDefaultQuestion,
+  validateQuizDraft,
+  scoreQuiz,
+  type QuizQuestionType,
+  type QuizQuestionDraft,
+  type QuizQuestion,
+  type QuizAnswers,
+  type MCQOption,
+  type MatchingPair,
+} from './quizDomain';
+import { quizService } from './quizService';
+import {
+  ArrowLeft,
+  Plus,
+  Trash2,
+  ChevronUp,
+  ChevronDown,
+  CheckCircle2,
+  AlertCircle,
+  Eye,
+  Save,
+} from 'lucide-react';
+
+interface ClassOption {
+  id: string;
+  name: string;
+}
+
+interface SubjectOption {
+  id: string;
+  name: string;
+}
+
+interface StreamOption {
+  id: string;
+  name: string;
+}
+
+interface OfferingOption {
+  id: string;
+  title: string;
+}
+
+interface AllocPair {
+  classId: string;
+  subjectId: string;
+  className: string;
+  subjectName: string;
+}
+
+function isoToLocalDateTimeInput(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function localDateTimeInputToIso(val: string): string | null {
+  if (!val) return null;
+  const d = new Date(val);
+  return isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+export const QuizEditorPage: React.FC = () => {
+  const navigate = useNavigate();
+  const { quizId } = useParams<{ quizId: string }>();
+  const { schoolId, role } = useAuth();
+  const isLeadership = role === 'admin' || role === 'principal';
+
+  const isEditing = Boolean(quizId);
+
+  // Form State
+  const [title, setTitle] = useState('');
+  const [instructions, setInstructions] = useState('');
+  const [contextType, setContextType] = useState<'class' | 'online'>('class');
+  const [classId, setClassId] = useState('');
+  const [subjectId, setSubjectId] = useState('');
+  const [streamId, setStreamId] = useState('');
+  const [onlineOfferingId, setOnlineOfferingId] = useState('');
+  const [passMark, setPassMark] = useState<number | ''>('');
+  const [timeLimitMinutes, setTimeLimitMinutes] = useState<number | ''>('');
+  const [maxAttempts, setMaxAttempts] = useState(1);
+  const [allowRetakes, setAllowRetakes] = useState(true);
+  const [shuffleQuestions, setShuffleQuestions] = useState(false);
+  const [shuffleOptions, setShuffleOptions] = useState(false);
+  const [releaseResultsAt, setReleaseResultsAt] = useState<string>('');
+  const [questions, setQuestions] = useState<QuizQuestionDraft[]>([]);
+  const [isPublished, setIsPublished] = useState(false);
+  const [hasScoredAttempts, setHasScoredAttempts] = useState(false);
+  const [isDirty, setIsDirty] = useState(false);
+
+  // Reference options & scoping
+  const [classes, setClasses] = useState<ClassOption[]>([]);
+  const [subjects, setSubjects] = useState<SubjectOption[]>([]);
+  const [streams, setStreams] = useState<StreamOption[]>([]);
+  const [offerings, setOfferings] = useState<OfferingOption[]>([]);
+  const [allocations, setAllocations] = useState<AllocPair[]>([]);
+
+  // UI state
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [showPreviewModal, setShowPreviewModal] = useState(false);
+  const [previewAnswers, setPreviewAnswers] = useState<QuizAnswers>({});
+  const [showPreviewKeys, setShowPreviewKeys] = useState(false);
+
+  const markNavigationClean = useUnsavedChangesGuard(isDirty, 'You have unsaved quiz changes. Discard and leave?');
+
+  // Load reference data & teacher allocations
+  useEffect(() => {
+    async function loadData() {
+      if (!schoolId) return;
+      try {
+        setIsLoading(true);
+        setError(null);
+
+        // Load online offerings
+        const offRes = await supabase
+          .from('online_offerings')
+          .select('id, title')
+          .eq('school_id', schoolId)
+          .order('title');
+        setOfferings((offRes.data ?? []) as OfferingOption[]);
+
+        // Scope classes & subjects based on role
+        if (isLeadership) {
+          const [clsRes, subRes] = await Promise.all([
+            supabase.from('classes').select('id, name').eq('school_id', schoolId).order('name'),
+            supabase.from('subjects').select('id, name').eq('school_id', schoolId).order('name'),
+          ]);
+          setClasses((clsRes.data ?? []) as ClassOption[]);
+          setSubjects((subRes.data ?? []) as SubjectOption[]);
+        } else {
+          // Teacher role: scope strictly to approved allocations
+          try {
+            const empId = await resolveMyEmployeeId(schoolId);
+            if (!empId) {
+              setError('Could not resolve your staff employee record in this school. Please contact an administrator.');
+              return;
+            }
+            const today = new Date().toISOString().slice(0, 10);
+            const { data: allocRows, error: allocErr } = await supabase
+              .from('teaching_allocations')
+              .select('class_id, subject_id, classes(id, name), subjects(id, name)')
+              .eq('school_id', schoolId)
+              .eq('teacher_id', empId)
+              .in('status', ['approved', 'active'])
+              .or(`effective_from.is.null,effective_from.lte.${today}`)
+              .or(`effective_to.is.null,effective_to.gte.${today}`);
+
+            if (allocErr) throw new Error(allocErr.message);
+
+            const pairs: AllocPair[] = [];
+            for (const row of (allocRows ?? []) as any[]) {
+              const c = Array.isArray(row.classes) ? row.classes[0] : row.classes;
+              const s = Array.isArray(row.subjects) ? row.subjects[0] : row.subjects;
+              if (row.class_id && row.subject_id) {
+                pairs.push({
+                  classId: String(row.class_id),
+                  subjectId: String(row.subject_id),
+                  className: String(c?.name ?? row.class_id),
+                  subjectName: String(s?.name ?? row.subject_id),
+                });
+              }
+            }
+
+            if (pairs.length === 0) {
+              setError('No active teaching allocations found for your account. You must be allocated to a class and subject to author quizzes.');
+              return;
+            }
+
+            setAllocations(pairs);
+            const uniqueClasses = Array.from(
+              new Map(pairs.map((p) => [p.classId, { id: p.classId, name: p.className }])).values(),
+            ).sort((a, b) => a.name.localeCompare(b.name));
+
+            setClasses(uniqueClasses);
+          } catch (scopeErr: any) {
+            console.error('Teacher allocation scoping error:', scopeErr);
+            setError(scopeErr?.message ?? 'Could not load your assigned classes and subjects. Please check with your school administrator.');
+            return;
+          }
+        }
+
+        // If editing existing quiz, load quiz details
+        if (quizId) {
+          const loaded = await quizService.getStaffQuizDetails(quizId);
+          if (!loaded) {
+            setError('Quiz not found or unauthorized.');
+            return;
+          }
+          const q = loaded.quiz;
+          setTitle(q.title);
+          setInstructions(q.instructions ?? '');
+          if (q.onlineOfferingId) {
+            setContextType('online');
+            setOnlineOfferingId(q.onlineOfferingId);
+          } else {
+            setContextType('class');
+            setClassId(q.classId ?? '');
+            setSubjectId(q.subjectId ?? '');
+            setStreamId(q.streamId ?? '');
+          }
+          setPassMark(q.passMark ?? '');
+          setTimeLimitMinutes(q.timeLimitSeconds ? Math.round(q.timeLimitSeconds / 60) : '');
+          setMaxAttempts(q.maxAttempts || 1);
+          setAllowRetakes(q.allowRetakes !== false);
+          setShuffleQuestions(Boolean(q.shuffleQuestions));
+          setShuffleOptions(Boolean(q.shuffleOptions));
+          setReleaseResultsAt(isoToLocalDateTimeInput(q.releaseResultsAt));
+          setIsPublished(Boolean(q.isPublished));
+
+          // Check if ANY attempt exists (draft or scored) to freeze questions
+          const { count, error: countErr } = await supabase
+            .from('learning_quiz_attempts')
+            .select('id', { count: 'exact', head: true })
+            .eq('quiz_id', quizId);
+          if (countErr) {
+            throw new Error(`Failed to verify attempt status for this quiz: ${countErr.message}`);
+          }
+          setHasScoredAttempts((count ?? 0) > 0);
+
+          // Map items to question drafts
+          const mappedQuestions: QuizQuestionDraft[] = loaded.items.map((item) => ({
+            id: item.question.id,
+            questionType: item.question.questionType,
+            prompt: item.question.prompt,
+            options: item.question.options,
+            answerKey: item.question.answerKey,
+            marks: item.marks,
+          }));
+          setQuestions(mappedQuestions);
+        } else {
+          setQuestions([createDefaultQuestion('mcq')]);
+        }
+      } catch (err: any) {
+        console.error('Quiz editor load failed:', err);
+        setError(err?.message ?? 'Could not load quiz setup.');
+      } finally {
+        setIsLoading(false);
+      }
+    }
+
+    void loadData();
+  }, [schoolId, quizId, isLeadership]);
+
+  // Load streams when classId changes with race condition protection
+  useEffect(() => {
+    let active = true;
+    if (!classId || !schoolId) {
+      setStreams([]);
+      return;
+    }
+    supabase
+      .from('streams')
+      .select('id, name')
+      .eq('class_id', classId)
+      .eq('school_id', schoolId)
+      .order('name')
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error) {
+          console.error('Failed to load streams:', error);
+          setStreams([]);
+          setError(`Failed to load streams for the selected class: ${error.message}`);
+        } else {
+          setStreams((data ?? []) as StreamOption[]);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [classId, schoolId]);
+
+
+  // Scoped subjects for selected class
+  const availableSubjects = useMemo(() => {
+    if (isLeadership || allocations.length === 0) {
+      return subjects;
+    }
+    if (!classId) return [];
+    return allocations
+      .filter((a) => a.classId === classId)
+      .map((a) => ({ id: a.subjectId, name: a.subjectName }));
+  }, [isLeadership, allocations, subjects, classId]);
+
+  const addQuestion = (type: QuizQuestionType) => {
+    setQuestions((prev) => [...prev, createDefaultQuestion(type)]);
+    setIsDirty(true);
+  };
+
+  const removeQuestion = (index: number) => {
+    if (questions.length <= 1) {
+      alert('A quiz must have at least one question.');
+      return;
+    }
+    setQuestions((prev) => prev.filter((_, i) => i !== index));
+    setIsDirty(true);
+  };
+
+  const moveQuestion = (index: number, direction: 'up' | 'down') => {
+    const targetIndex = direction === 'up' ? index - 1 : index + 1;
+    if (targetIndex < 0 || targetIndex >= questions.length) return;
+    setQuestions((prev) => {
+      const copy = [...prev];
+      const temp = copy[index];
+      copy[index] = copy[targetIndex];
+      copy[targetIndex] = temp;
+      return copy;
+    });
+    setIsDirty(true);
+  };
+
+  const updateQuestion = (index: number, patch: Partial<QuizQuestionDraft>) => {
+    setQuestions((prev) => {
+      const copy = [...prev];
+      copy[index] = { ...copy[index], ...patch };
+      return copy;
+    });
+    setIsDirty(true);
+  };
+
+  const handleCancel = () => {
+    navigate('/teaching/quizzes');
+  };
+
+  const handleSave = async (publishImmediate = false) => {
+    if (!schoolId) return;
+    setError(null);
+    setSuccessMsg(null);
+
+    const timeLimitSeconds = timeLimitMinutes ? Number(timeLimitMinutes) * 60 : null;
+
+    const effectiveMode = publishImmediate || isPublished ? 'publish' : 'draft';
+    const validation = validateQuizDraft(
+      {
+        title,
+        questions,
+        classId: contextType === 'class' ? classId : null,
+        subjectId: contextType === 'class' ? subjectId : null,
+        onlineOfferingId: contextType === 'online' ? onlineOfferingId : null,
+        passMark: passMark !== '' ? Number(passMark) : null,
+        timeLimitMinutes: timeLimitMinutes !== '' ? Number(timeLimitMinutes) : null,
+        requireContext: true,
+      },
+      effectiveMode,
+    );
+
+    if (validation) {
+      setError(validation);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    try {
+      setIsSaving(true);
+      const isoRelease = releaseResultsAt ? localDateTimeInputToIso(releaseResultsAt) : null;
+
+      if (publishImmediate) {
+        const savedId = await quizService.saveAndPublishQuiz({
+          id: quizId,
+          schoolId,
+          title,
+          instructions: instructions.trim() || null,
+          classId: contextType === 'class' ? classId : null,
+          subjectId: contextType === 'class' ? subjectId : null,
+          streamId: contextType === 'class' && streamId ? streamId : null,
+          onlineOfferingId: contextType === 'online' ? onlineOfferingId : null,
+          passMark: passMark !== '' ? Number(passMark) : null,
+          maxAttempts: Number(maxAttempts) || 1,
+          timeLimitSeconds,
+          shuffleQuestions,
+          shuffleOptions,
+          allowRetakes,
+          releaseResultsAt: isoRelease,
+          isPublished: true,
+          questions,
+        });
+        setIsPublished(true);
+        setSuccessMsg(
+          'Quiz validated and published successfully! Eligible enrolled learners can now view and attempt it.',
+        );
+        markNavigationClean();
+        setIsDirty(false);
+        if (!quizId) {
+          navigate(`/teaching/quizzes/${savedId}/edit`, { replace: true });
+        }
+      } else {
+        const savedId = await quizService.saveQuizDraft({
+          id: quizId,
+          schoolId,
+          title,
+          instructions: instructions.trim() || null,
+          classId: contextType === 'class' ? classId : null,
+          subjectId: contextType === 'class' ? subjectId : null,
+          streamId: contextType === 'class' && streamId ? streamId : null,
+          onlineOfferingId: contextType === 'online' ? onlineOfferingId : null,
+          passMark: passMark !== '' ? Number(passMark) : null,
+          maxAttempts: Number(maxAttempts) || 1,
+          timeLimitSeconds,
+          shuffleQuestions,
+          shuffleOptions,
+          allowRetakes,
+          releaseResultsAt: isoRelease,
+          isPublished,
+          questions,
+        });
+        setSuccessMsg(isPublished ? 'Quiz updates saved.' : 'Quiz draft saved successfully.');
+        markNavigationClean();
+        setIsDirty(false);
+        if (!quizId) {
+          navigate(`/teaching/quizzes/${savedId}/edit`, { replace: true });
+        }
+      }
+    } catch (err: any) {
+      console.error('Quiz save failed:', err);
+      setError(err?.message ?? 'Could not save quiz.');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  if (isLoading) {
+    return <LoadingState label="Loading quiz editor…" />;
+  }
+
+  const totalMarks = questions.reduce((sum, q) => sum + (Number(q.marks) || 0), 0);
+
+  return (
+    <div className="space-y-6 max-w-4xl mx-auto pb-16 animate-in fade-in duration-300">
+      {/* Top back navigation */}
+      <div className="flex items-center justify-between">
+        <button
+          type="button"
+          onClick={handleCancel}
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
+        >
+          <ArrowLeft className="w-4 h-4" /> Back to Quizzes
+        </button>
+
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            leftIcon={<Eye className="w-4 h-4" />}
+            onClick={() => setShowPreviewModal(true)}
+          >
+            Preview
+          </Button>
+          {!isPublished && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              leftIcon={<Save className="w-4 h-4" />}
+              disabled={isSaving}
+              onClick={() => handleSave(false)}
+            >
+              {isSaving ? 'Saving…' : 'Save Draft'}
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            disabled={isSaving}
+            onClick={() => handleSave(true)}
+          >
+            {isPublished ? 'Save & Update' : 'Publish Quiz'}
+          </Button>
+        </div>
+      </div>
+
+      <PageHeader
+        eyebrow="Diagnostic Assessment"
+        title={isEditing ? `Edit Quiz` : 'Create New Quiz'}
+        description="Author curriculum-aligned quizzes with automatic deterministic scoring."
+      />
+
+      {error && (
+        <Card className="border-rose-200 bg-rose-50/60">
+          <CardContent className="py-3 text-sm text-rose-800 flex items-start gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+            <span>{error}</span>
+          </CardContent>
+        </Card>
+      )}
+
+      {successMsg && (
+        <Card className="border-emerald-200 bg-emerald-50/60">
+          <CardContent className="py-3 text-sm text-emerald-800 flex items-start gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
+            <span>{successMsg}</span>
+          </CardContent>
+        </Card>
+      )}
+
+      {hasScoredAttempts && (
+        <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
+          <div>
+            <span className="font-semibold">Learner submissions already exist for this quiz.</span>{' '}
+            To protect gradebook immutability, existing question stems and correct answers cannot be
+            altered. If you need to make changes, please duplicate or create a new quiz.
+          </div>
+        </div>
+      )}
+
+      {/* Basic Setup Card */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Quiz Details & Academic Context</CardTitle>
+          <CardDescription>
+            Target this quiz to a physical school class and subject, or an online learning offering.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div>
+            <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+              Quiz Title <span className="text-rose-500">*</span>
+            </label>
+            <input
+              type="text"
+              className="w-full text-sm border border-slate-200 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
+              placeholder="e.g. Fractions & Decimals Review Quiz"
+              value={title}
+              onChange={(e) => {
+                setTitle(e.target.value);
+                setIsDirty(true);
+              }}
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+              Instructions for Learners
+            </label>
+            <textarea
+              className="w-full text-sm border border-slate-200 rounded-xl p-3 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
+              rows={2}
+              placeholder="e.g. Read each question carefully. You may use scrap paper for working out."
+              value={instructions}
+              onChange={(e) => {
+                setInstructions(e.target.value);
+                setIsDirty(true);
+              }}
+            />
+          </div>
+
+          <div className="pt-2 border-t border-slate-100">
+            <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+              Academic Context
+            </label>
+            <p className="text-xs text-slate-500 mb-2">
+              Select your Class and Subject, or Online Offering, to save or publish this quiz.
+            </p>
+            <div className="flex gap-2 mb-3">
+              <button
+                type="button"
+                className={`px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors ${
+                  contextType === 'class'
+                    ? 'border-primary bg-surface-tint text-primary font-bold'
+                    : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                }`}
+                onClick={() => setContextType('class')}
+              >
+                Physical Class
+              </button>
+              <button
+                type="button"
+                className={`px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors ${
+                  contextType === 'online'
+                    ? 'border-primary bg-surface-tint text-primary font-bold'
+                    : 'border-slate-200 text-slate-600 hover:bg-slate-50'
+                }`}
+                onClick={() => setContextType('online')}
+              >
+                Online Offering
+              </button>
+            </div>
+
+            {contextType === 'class' ? (
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    Class <span className="text-rose-500">*</span>
+                  </label>
+                  <select
+                    className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 bg-white"
+                    value={classId}
+                    onChange={(e) => {
+                      setClassId(e.target.value);
+                      setSubjectId('');
+                      setStreamId('');
+                      setIsDirty(true);
+                    }}
+                  >
+                    <option value="">— Select Class —</option>
+                    {classes.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    Subject <span className="text-rose-500">*</span>
+                  </label>
+                  <select
+                    className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 bg-white"
+                    value={subjectId}
+                    disabled={!classId}
+                    onChange={(e) => {
+                      setSubjectId(e.target.value);
+                      setIsDirty(true);
+                    }}
+                  >
+                    <option value="">
+                      {!classId ? '— Select Class First —' : '— Select Subject —'}
+                    </option>
+                    {availableSubjects.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    Stream (Optional)
+                  </label>
+                  <select
+                    className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 bg-white"
+                    value={streamId}
+                    disabled={!classId || streams.length === 0}
+                    onChange={(e) => {
+                      setStreamId(e.target.value);
+                      setIsDirty(true);
+                    }}
+                  >
+                    <option value="">All Streams / Whole Class</option>
+                    {streams.map((st) => (
+                      <option key={st.id} value={st.id}>
+                        {st.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            ) : (
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  Online Offering <span className="text-rose-500">*</span>
+                </label>
+                <select
+                  className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 bg-white"
+                  value={onlineOfferingId}
+                  onChange={(e) => {
+                    setOnlineOfferingId(e.target.value);
+                    setIsDirty(true);
+                  }}
+                >
+                  <option value="">— Select Online Offering —</option>
+                  {offerings.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Rules & Settings Card */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Rules & Scoring Settings</CardTitle>
+          <CardDescription>
+            Configure optional time limits, retakes, pass thresholds, and result release timing.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">
+                Pass Mark (out of {totalMarks})
+              </label>
+              <input
+                type="number"
+                min="0"
+                max={totalMarks || 100}
+                className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2"
+                placeholder="e.g. 8"
+                value={passMark}
+                onChange={(e) => {
+                  setPassMark(e.target.value ? Number(e.target.value) : '');
+                  setIsDirty(true);
+                }}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">
+                Time Limit (mins)
+              </label>
+              <input
+                type="number"
+                min="1"
+                className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2"
+                placeholder="Untimed"
+                value={timeLimitMinutes}
+                onChange={(e) => {
+                  setTimeLimitMinutes(e.target.value ? Number(e.target.value) : '');
+                  setIsDirty(true);
+                }}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">
+                Max Attempts
+              </label>
+              <input
+                type="number"
+                min="1"
+                max="10"
+                className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2"
+                value={maxAttempts}
+                onChange={(e) => {
+                  setMaxAttempts(Number(e.target.value) || 1);
+                  setIsDirty(true);
+                }}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 mb-1">
+                Release Results At
+              </label>
+              <input
+                type="datetime-local"
+                className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2"
+                value={releaseResultsAt}
+                onChange={(e) => {
+                  setReleaseResultsAt(e.target.value);
+                  setIsDirty(true);
+                }}
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-3 pt-2">
+            <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-700 font-medium">
+              <input
+                type="checkbox"
+                checked={allowRetakes}
+                onChange={(e) => setAllowRetakes(e.target.checked)}
+                className="rounded border-slate-300 text-primary focus:ring-primary"
+              />
+              Allow Retakes
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-700 font-medium">
+              <input
+                type="checkbox"
+                checked={shuffleQuestions}
+                onChange={(e) => setShuffleQuestions(e.target.checked)}
+                className="rounded border-slate-300 text-primary focus:ring-primary"
+              />
+              Shuffle Questions Order
+            </label>
+            <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-700 font-medium">
+              <input
+                type="checkbox"
+                checked={shuffleOptions}
+                onChange={(e) => setShuffleOptions(e.target.checked)}
+                className="rounded border-slate-300 text-primary focus:ring-primary"
+              />
+              Shuffle Choices (MCQ)
+            </label>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Questions Section */}
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="text-base font-bold text-slate-900">
+              Questions ({questions.length})
+            </h3>
+            <p className="text-xs text-slate-500">
+              Total Points: <span className="font-bold text-slate-800">{totalMarks} marks</span>
+            </p>
+          </div>
+        </div>
+
+        {questions.map((q, idx) => (
+          <Card key={idx} className="relative border-slate-200 shadow-sm">
+            <CardHeader className="py-3 bg-slate-50/70 border-b border-slate-100 flex flex-row items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="w-6 h-6 rounded-full bg-slate-900 text-white text-xs font-bold flex items-center justify-center">
+                  {idx + 1}
+                </span>
+                <span className="text-xs font-bold uppercase text-slate-700 tracking-wider">
+                  {q.questionType === 'mcq'
+                    ? 'Multiple Choice'
+                    : q.questionType === 'true_false'
+                      ? 'True / False'
+                      : q.questionType === 'matching'
+                        ? 'Matching Pairs'
+                        : 'Short Answer'}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1">
+                  <label className="text-xs text-slate-500 font-medium">Marks:</label>
+                  <input
+                    type="number"
+                    min="1"
+                    disabled={hasScoredAttempts}
+                    value={q.marks}
+                    onChange={(e) => updateQuestion(idx, { marks: Number(e.target.value) || 1 })}
+                    className="w-16 px-2 py-1 text-xs border border-slate-200 rounded-lg text-center bg-white"
+                  />
+                </div>
+                <div className="flex items-center gap-0.5 border-l border-slate-200 pl-2">
+                  <button
+                    type="button"
+                    disabled={idx === 0 || hasScoredAttempts}
+                    onClick={() => moveQuestion(idx, 'up')}
+                    className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30"
+                    title="Move up"
+                  >
+                    <ChevronUp className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={idx === questions.length - 1 || hasScoredAttempts}
+                    onClick={() => moveQuestion(idx, 'down')}
+                    className="p-1 text-slate-400 hover:text-slate-700 disabled:opacity-30"
+                    title="Move down"
+                  >
+                    <ChevronDown className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={hasScoredAttempts}
+                    onClick={() => removeQuestion(idx)}
+                    className="p-1 text-slate-400 hover:text-rose-600 disabled:opacity-30 ml-1"
+                    title="Delete question"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            </CardHeader>
+
+            <CardContent className="pt-4 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">
+                  Question Prompt <span className="text-rose-500">*</span>
+                </label>
+                <textarea
+                  className="w-full text-sm border border-slate-200 rounded-xl p-3 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
+                  rows={2}
+                  disabled={hasScoredAttempts}
+                  placeholder="Enter the question or problem statement…"
+                  value={q.prompt}
+                  onChange={(e) => updateQuestion(idx, { prompt: e.target.value })}
+                />
+              </div>
+
+              {/* MCQ Options */}
+              {q.questionType === 'mcq' && (
+                <div className="space-y-2">
+                  <label className="block text-xs font-semibold text-slate-600">
+                    Choices (select radio button for correct answer)
+                  </label>
+                  {((q.options as MCQOption[]) || []).map((opt, optIdx) => (
+                    <div key={opt.id} className="flex items-center gap-2">
+                      <input
+                        type="radio"
+                        name={`correct_mcq_${idx}`}
+                        disabled={hasScoredAttempts}
+                        checked={q.answerKey.correct_option_id === opt.id}
+                        onChange={() =>
+                          updateQuestion(idx, {
+                            answerKey: { ...q.answerKey, correct_option_id: opt.id },
+                          })
+                        }
+                        className="w-4 h-4 text-primary focus:ring-primary cursor-pointer"
+                        title="Mark as correct answer"
+                      />
+                      <input
+                        type="text"
+                        disabled={hasScoredAttempts}
+                        className="flex-1 text-sm border border-slate-200 rounded-xl px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
+                        placeholder={`Option ${optIdx + 1}`}
+                        value={opt.text}
+                        onChange={(e) => {
+                          const newOpts = [...(q.options as MCQOption[])];
+                          newOpts[optIdx] = { ...newOpts[optIdx], text: e.target.value };
+                          updateQuestion(idx, { options: newOpts });
+                        }}
+                      />
+                      {((q.options as MCQOption[]) || []).length > 2 && !hasScoredAttempts && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const newOpts = ((q.options as MCQOption[]) || []).filter(
+                              (_, oIdx) => oIdx !== optIdx,
+                            );
+                            updateQuestion(idx, { options: newOpts });
+                          }}
+                          className="p-1 text-slate-400 hover:text-rose-600"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                  {!hasScoredAttempts && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      leftIcon={<Plus className="w-3.5 h-3.5" />}
+                      onClick={() => {
+                        const newId = `opt_${Date.now()}`;
+                        const newOpts = [
+                          ...((q.options as MCQOption[]) || []),
+                          { id: newId, text: '' },
+                        ];
+                        updateQuestion(idx, { options: newOpts });
+                      }}
+                    >
+                      Add Option
+                    </Button>
+                  )}
+                </div>
+              )}
+
+              {/* True / False */}
+              {q.questionType === 'true_false' && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-2">
+                    Correct Statement Answer:
+                  </label>
+                  <div className="flex gap-4">
+                    <label className="inline-flex items-center gap-2 text-sm font-semibold cursor-pointer">
+                      <input
+                        type="radio"
+                        name={`tf_${idx}`}
+                        disabled={hasScoredAttempts}
+                        checked={q.answerKey.correct === true}
+                        onChange={() =>
+                          updateQuestion(idx, { answerKey: { ...q.answerKey, correct: true } })
+                        }
+                        className="w-4 h-4 text-primary focus:ring-primary"
+                      />
+                      True
+                    </label>
+                    <label className="inline-flex items-center gap-2 text-sm font-semibold cursor-pointer">
+                      <input
+                        type="radio"
+                        name={`tf_${idx}`}
+                        disabled={hasScoredAttempts}
+                        checked={q.answerKey.correct === false}
+                        onChange={() =>
+                          updateQuestion(idx, { answerKey: { ...q.answerKey, correct: false } })
+                        }
+                        className="w-4 h-4 text-primary focus:ring-primary"
+                      />
+                      False
+                    </label>
+                  </div>
+                </div>
+              )}
+
+              {/* Matching */}
+              {q.questionType === 'matching' && (
+                <div className="space-y-2">
+                  <label className="block text-xs font-semibold text-slate-600">
+                    Matching Pairs (Left matches Right):
+                  </label>
+                  {((q.answerKey.correct_pairs as MatchingPair[]) || []).map((pair, pIdx) => (
+                    <div key={pIdx} className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        disabled={hasScoredAttempts}
+                        className="flex-1 text-sm border border-slate-200 rounded-xl px-3 py-1.5"
+                        placeholder="Left item (e.g. Herbivore)"
+                        value={pair.left}
+                        onChange={(e) => {
+                          const newPairs = [...(q.answerKey.correct_pairs as MatchingPair[])];
+                          newPairs[pIdx] = { ...newPairs[pIdx], left: e.target.value };
+                          updateQuestion(idx, {
+                            answerKey: { ...q.answerKey, correct_pairs: newPairs },
+                          });
+                        }}
+                      />
+                      <span className="text-slate-400 font-bold">↔</span>
+                      <input
+                        type="text"
+                        disabled={hasScoredAttempts}
+                        className="flex-1 text-sm border border-slate-200 rounded-xl px-3 py-1.5"
+                        placeholder="Right item (e.g. Eats plants only)"
+                        value={pair.right}
+                        onChange={(e) => {
+                          const newPairs = [...(q.answerKey.correct_pairs as MatchingPair[])];
+                          newPairs[pIdx] = { ...newPairs[pIdx], right: e.target.value };
+                          updateQuestion(idx, {
+                            answerKey: { ...q.answerKey, correct_pairs: newPairs },
+                          });
+                        }}
+                      />
+                      {((q.answerKey.correct_pairs as MatchingPair[]) || []).length > 2 &&
+                        !hasScoredAttempts && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const newPairs = (
+                                q.answerKey.correct_pairs as MatchingPair[]
+                              ).filter((_, oIdx) => oIdx !== pIdx);
+                              updateQuestion(idx, {
+                                answerKey: { ...q.answerKey, correct_pairs: newPairs },
+                              });
+                            }}
+                            className="p-1 text-slate-400 hover:text-rose-600"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                    </div>
+                  ))}
+                  {!hasScoredAttempts && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      leftIcon={<Plus className="w-3.5 h-3.5" />}
+                      onClick={() => {
+                        const newPairs = [
+                          ...((q.answerKey.correct_pairs as MatchingPair[]) || []),
+                          { left: '', right: '' },
+                        ];
+                        updateQuestion(idx, {
+                          answerKey: { ...q.answerKey, correct_pairs: newPairs },
+                        });
+                      }}
+                    >
+                      Add Pair
+                    </Button>
+                  )}
+                </div>
+              )}
+
+              {/* Short Answer */}
+              {q.questionType === 'short_answer' && (
+                <div className="space-y-2">
+                  <label className="block text-xs font-semibold text-slate-600">
+                    Accepted Correct Answers (one per input):
+                  </label>
+                  {((q.answerKey.accepted as string[]) || []).map((ans, aIdx) => (
+                    <div key={aIdx} className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        disabled={hasScoredAttempts}
+                        className="flex-1 text-sm border border-slate-200 rounded-xl px-3 py-1.5"
+                        placeholder="e.g. 56 or fifty-six"
+                        value={ans}
+                        onChange={(e) => {
+                          const newAns = [...(q.answerKey.accepted as string[])];
+                          newAns[aIdx] = e.target.value;
+                          updateQuestion(idx, {
+                            answerKey: { ...q.answerKey, accepted: newAns },
+                          });
+                        }}
+                      />
+                      {((q.answerKey.accepted as string[]) || []).length > 1 && !hasScoredAttempts && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const newAns = (q.answerKey.accepted as string[]).filter(
+                              (_, oIdx) => oIdx !== aIdx,
+                            );
+                            updateQuestion(idx, {
+                              answerKey: { ...q.answerKey, accepted: newAns },
+                            });
+                          }}
+                          className="p-1 text-slate-400 hover:text-rose-600"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                  <div className="flex items-center justify-between pt-1">
+                    {!hasScoredAttempts && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        leftIcon={<Plus className="w-3.5 h-3.5" />}
+                        onClick={() => {
+                          const newAns = [...((q.answerKey.accepted as string[]) || []), ''];
+                          updateQuestion(idx, {
+                            answerKey: { ...q.answerKey, accepted: newAns },
+                          });
+                        }}
+                      >
+                        Add Alternate Answer
+                      </Button>
+                    )}
+                    <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        disabled={hasScoredAttempts}
+                        checked={Boolean(q.answerKey.case_sensitive)}
+                        onChange={(e) =>
+                          updateQuestion(idx, {
+                            answerKey: { ...q.answerKey, case_sensitive: e.target.checked },
+                          })
+                        }
+                        className="rounded border-slate-300 text-primary focus:ring-primary"
+                      />
+                      Case sensitive
+                    </label>
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        ))}
+
+        {/* Add question toolbar */}
+        {!hasScoredAttempts && (
+          <div className="flex flex-wrap items-center gap-2 p-3 bg-slate-50 border border-dashed border-slate-300 rounded-2xl justify-center">
+            <span className="text-xs font-bold text-slate-500 mr-2 uppercase tracking-wide">
+              Add Question:
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              leftIcon={<Plus className="w-3.5 h-3.5" />}
+              onClick={() => addQuestion('mcq')}
+            >
+              Multiple Choice
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              leftIcon={<Plus className="w-3.5 h-3.5" />}
+              onClick={() => addQuestion('true_false')}
+            >
+              True / False
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              leftIcon={<Plus className="w-3.5 h-3.5" />}
+              onClick={() => addQuestion('matching')}
+            >
+              Matching Pairs
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              leftIcon={<Plus className="w-3.5 h-3.5" />}
+              onClick={() => addQuestion('short_answer')}
+            >
+              Short Answer
+            </Button>
+          </div>
+        )}
+      </div>
+
+      {/* Bottom action bar */}
+      <div className="flex items-center justify-between pt-4 border-t border-slate-200">
+        <button
+          type="button"
+          onClick={handleCancel}
+          className="text-sm font-semibold text-slate-600 hover:underline cursor-pointer"
+        >
+          Cancel
+        </button>
+        <div className="flex items-center gap-2">
+          {!isPublished && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isSaving}
+              onClick={() => handleSave(false)}
+            >
+              Save Draft
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="primary"
+            disabled={isSaving}
+            onClick={() => handleSave(true)}
+          >
+            {isPublished ? 'Save & Update' : 'Publish Quiz'}
+          </Button>
+        </div>
+      </div>
+
+      {/* Interactive Practice Preview Modal */}
+      {showPreviewModal && (() => {
+        const quizItems = questions.map((q, idx) => ({
+          questionId: q.id || `temp_q_${idx}`,
+          marks: Number(q.marks) || 1,
+        }));
+        const quizQuestions: QuizQuestion[] = questions.map((q, idx) => ({
+          id: q.id || `temp_q_${idx}`,
+          questionType: q.questionType,
+          prompt: q.prompt,
+          options: q.options,
+          answerKey: q.answerKey,
+          defaultMarks: Number(q.marks) || 1,
+        }));
+        const liveScore = scoreQuiz(quizQuestions, quizItems, previewAnswers);
+
+        return (
+          <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+            <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl p-6 space-y-4">
+              <div className="flex items-center justify-between border-b pb-3">
+                <div>
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="px-2 py-0.5 text-[11px] font-bold rounded-full bg-amber-100 text-amber-900 border border-amber-300">
+                      Teacher Practice Mode — No grades recorded
+                    </span>
+                  </div>
+                  <h3 className="text-lg font-bold text-slate-900">{title || 'Untitled Quiz'}</h3>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setShowPreviewModal(false)}
+                >
+                  Close Preview
+                </Button>
+              </div>
+
+              {/* Live scoring bar */}
+              <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between">
+                <div>
+                  <span className="text-xs text-slate-500 font-medium">Practice Score:</span>
+                  <span className="ml-1.5 text-sm font-bold text-slate-900">
+                    {liveScore.score} / {liveScore.maxScore} marks
+                  </span>
+                  <span className="ml-2 text-xs font-semibold text-primary">
+                    ({Math.round((liveScore.score / (liveScore.maxScore || 1)) * 100)}%)
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setShowPreviewKeys((v) => !v)}
+                  >
+                    {showPreviewKeys ? 'Hide Answer Keys' : 'Reveal Answer Keys'}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setPreviewAnswers({})}
+                  >
+                    Reset Answers
+                  </Button>
+                </div>
+              </div>
+
+              <p className="text-xs text-slate-500">
+                {instructions || 'Read each question and answer according to the directions.'}
+              </p>
+
+              <div className="space-y-4 py-2">
+                {questions.map((q, idx) => {
+                  const qid = q.id || `temp_q_${idx}`;
+                  const ans = previewAnswers[qid] ?? {};
+                  const itemResult = liveScore.breakdown[qid];
+
+                  return (
+                    <div
+                      key={idx}
+                      className={`p-4 rounded-xl border space-y-2.5 transition-colors ${
+                        itemResult?.correct
+                          ? 'border-emerald-200 bg-emerald-50/20'
+                          : 'border-slate-200'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="text-sm font-semibold text-slate-800">
+                          {idx + 1}. {q.prompt || 'Untitled prompt'}
+                          <span className="ml-2 text-xs font-normal text-slate-400">
+                            ({q.marks} {q.marks === 1 ? 'mark' : 'marks'})
+                          </span>
+                        </p>
+                        {itemResult && (
+                          <span
+                            className={`text-xs font-bold px-2 py-0.5 rounded-full ${
+                              itemResult.correct
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : 'bg-slate-100 text-slate-600'
+                            }`}
+                          >
+                            {itemResult.points}/{itemResult.maxPoints}
+                          </span>
+                        )}
+                      </div>
+
+                      {/* MCQ in Practice */}
+                      {q.questionType === 'mcq' && (
+                        <div className="space-y-1.5 pl-2">
+                          {((q.options as MCQOption[]) || []).map((opt) => (
+                            <label
+                              key={opt.id}
+                              className="text-xs text-slate-700 flex items-center gap-2 cursor-pointer p-1 rounded hover:bg-slate-50"
+                            >
+                              <input
+                                type="radio"
+                                name={`preview_${qid}`}
+                                checked={ans.optionId === opt.id || ans.option_id === opt.id}
+                                onChange={() =>
+                                  setPreviewAnswers((prev) => ({
+                                    ...prev,
+                                    [qid]: { optionId: opt.id, option_id: opt.id },
+                                  }))
+                                }
+                              />
+                              <span>{opt.text || 'Empty option'}</span>
+                              {showPreviewKeys && opt.id === q.answerKey.correct_option_id && (
+                                <span className="text-[10px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-bold">
+                                  Key
+                                </span>
+                              )}
+                            </label>
+                          ))}
+                        </div>
+                      )}
+
+                      {/* True / False in Practice */}
+                      {q.questionType === 'true_false' && (
+                        <div className="flex items-center gap-4 pl-2 text-xs text-slate-700">
+                          {[true, false].map((val) => (
+                            <label
+                              key={String(val)}
+                              className="flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <input
+                                type="radio"
+                                name={`preview_${qid}`}
+                                checked={ans.value === val}
+                                onChange={() =>
+                                  setPreviewAnswers((prev) => ({
+                                    ...prev,
+                                    [qid]: { value: val },
+                                  }))
+                                }
+                              />
+                              <span>{val ? 'True' : 'False'}</span>
+                              {showPreviewKeys && q.answerKey.correct === val && (
+                                <span className="text-[10px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-bold">
+                                  Key
+                                </span>
+                              )}
+                            </label>
+                          ))}
+                        </div>
+                      )}
+
+                      {/* Matching in Practice */}
+                      {q.questionType === 'matching' && (() => {
+                        const pairs = (q.answerKey.correct_pairs as MatchingPair[]) || [];
+                        const leftItems = pairs.map((p) => p.left).filter(Boolean);
+                        const rightItems = pairs.map((p) => p.right).filter(Boolean);
+
+                        return (
+                          <div className="space-y-2 pl-2">
+                            {leftItems.map((leftTerm, lIdx) => {
+                              const cur =
+                                (ans.pairs ?? []).find((x) => x.left === leftTerm)?.right ?? '';
+                              return (
+                                <div
+                                  key={lIdx}
+                                  className="flex items-center gap-2 text-xs text-slate-700"
+                                >
+                                  <span className="w-1/3 font-semibold truncate">{leftTerm}</span>
+                                  <select
+                                    className="flex-1 text-xs border border-slate-200 rounded-lg p-1.5 bg-white"
+                                    value={cur}
+                                    onChange={(e) => {
+                                      const r = e.target.value;
+                                      const pList = [
+                                        ...(ans.pairs ?? []).filter((x) => x.left !== leftTerm),
+                                      ];
+                                      if (r) pList.push({ left: leftTerm, right: r });
+                                      setPreviewAnswers((prev) => ({
+                                        ...prev,
+                                        [qid]: { pairs: pList },
+                                      }));
+                                    }}
+                                  >
+                                    <option value="">— Select match —</option>
+                                    {rightItems.map((rOpt, rIdx) => (
+                                      <option key={rIdx} value={rOpt}>
+                                        {rOpt}
+                                      </option>
+                                    ))}
+                                  </select>
+                                  {showPreviewKeys && (
+                                    <span className="text-[10px] text-emerald-700 font-semibold truncate">
+                                      Key: {pairs.find((p) => p.left === leftTerm)?.right}
+                                    </span>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        );
+                      })()}
+
+                      {/* Short Answer in Practice */}
+                      {q.questionType === 'short_answer' && (
+                        <div className="space-y-1.5 pl-2">
+                          <input
+                            type="text"
+                            className="w-full text-xs border border-slate-200 rounded-lg p-2"
+                            placeholder="Type test answer…"
+                            value={ans.text ?? ''}
+                            onChange={(e) =>
+                              setPreviewAnswers((prev) => ({
+                                ...prev,
+                                [qid]: { text: e.target.value },
+                              }))
+                            }
+                          />
+                          {showPreviewKeys && (
+                            <p className="text-[10px] text-emerald-700 font-medium">
+                              Accepted answers:{' '}
+                              {((q.answerKey.accepted as string[]) || []).filter(Boolean).join(', ')}
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="pt-3 border-t flex justify-end">
+                <Button type="button" onClick={() => setShowPreviewModal(false)}>
+                  Done Practice Preview
+                </Button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+    </div>
+  );
+};

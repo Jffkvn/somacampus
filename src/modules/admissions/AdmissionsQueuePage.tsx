@@ -162,7 +162,7 @@ export const AdmissionsQueuePage: React.FC = () => {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by pupil or guardian name..."
-            className="w-full pl-10 pr-4 py-2.5 text-sm rounded-2xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-brand-teal/40 focus:border-brand-teal/50"
+            className="w-full pl-10 pr-4 py-2.5 text-sm rounded-2xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
           />
         </div>
         <div className="flex gap-2">
@@ -197,13 +197,13 @@ export const AdmissionsQueuePage: React.FC = () => {
                     key={r.id}
                     type="button"
                     onClick={() => { setSelectedId(r.id); setApprovedStudentId(null); setActionError(null); }}
-                    className={`w-full flex items-center justify-between gap-4 px-6 py-4 text-left transition-colors hover:bg-teal-50/40 ${
-                      selectedId === r.id ? 'bg-teal-50/60' : ''
+                    className={`w-full flex items-center justify-between gap-4 px-6 py-4 text-left transition-colors hover:bg-surface-tint/40 ${
+                      selectedId === r.id ? 'bg-surface-tint/60 border-l-4 border-primary' : ''
                     }`}
                   >
                     <div className="flex items-center gap-4 min-w-0">
-                      <div className="w-10 h-10 rounded-2xl bg-teal-50 border border-teal-100 flex items-center justify-center shrink-0">
-                        <span className="text-sm font-bold text-brand-teal">
+                      <div className="w-10 h-10 rounded-2xl bg-surface-tint border border-line-decorative flex items-center justify-center shrink-0">
+                        <span className="text-sm font-bold text-primary">
                           {r.pupilName.charAt(0).toUpperCase()}
                         </span>
                       </div>
@@ -240,7 +240,7 @@ export const AdmissionsQueuePage: React.FC = () => {
               <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[90vh] overflow-y-auto">
                 <div className="sticky top-0 bg-white/95 backdrop-blur px-6 pt-5 pb-4 border-b border-slate-100 flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-wider text-brand-teal">Admission decision</p>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-primary">Admission decision</p>
                     <h2 className="text-xl font-extrabold text-slate-900">{selected.pupilName}</h2>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
@@ -284,7 +284,7 @@ export const AdmissionsQueuePage: React.FC = () => {
                   {selected.approvedStudentId && selected.status === 'approved' && !approvedStudentId && (
                     <Link
                       to={`/students/${selected.approvedStudentId}`}
-                      className="inline-flex items-center gap-1 text-sm font-semibold text-brand-teal hover:text-teal-700"
+                      className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:text-primary-hover"
                     >
                       Open student profile <ArrowRight className="w-4 h-4" />
                     </Link>
@@ -354,7 +354,7 @@ export const AdmissionsQueuePage: React.FC = () => {
                             </label>
                             <select
                               id="assign-class"
-                              className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-teal/40 focus:border-brand-teal/50"
+                              className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
                               value={assignedClassId}
                               onChange={(e) => {
                                 setAssignedClassId(e.target.value);
@@ -375,7 +375,7 @@ export const AdmissionsQueuePage: React.FC = () => {
                             </label>
                             <select
                               id="assign-stream"
-                              className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-teal/40 focus:border-brand-teal/50 disabled:bg-slate-100 disabled:text-slate-400"
+                              className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50 disabled:bg-slate-100 disabled:text-slate-400"
                               value={assignedStreamId}
                               onChange={(e) => setAssignedStreamId(e.target.value)}
                               disabled={!assignedClassId || filteredStreams.length === 0}
@@ -420,7 +420,7 @@ export const AdmissionsQueuePage: React.FC = () => {
                         </label>
                         <textarea
                           id="reject-reason"
-                          className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-brand-teal/40 focus:border-brand-teal/50"
+                          className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
                           rows={2}
                           value={rejectReason}
                           onChange={(e) => setRejectReason(e.target.value)}

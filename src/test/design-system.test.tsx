@@ -24,11 +24,17 @@ describe('SomaCampus Design System & Tokens', () => {
     });
   });
 
-  it('renders primary brand teal button with loading state', () => {
+  it('renders primary button with semantic tokens, darker hover, and loading state', () => {
     const { rerender } = render(<Button variant="primary">Confirm Lesson</Button>);
     const button = screen.getByRole('button', { name: /confirm lesson/i });
     expect(button).toBeInTheDocument();
-    expect(button).toHaveClass('bg-brand-teal');
+    expect(button).toHaveClass('bg-primary');
+    expect(button).toHaveClass('hover:bg-primary-hover');
+
+    rerender(<Button variant="accent">Pay Fees</Button>);
+    const accentBtn = screen.getByRole('button', { name: /pay fees/i });
+    expect(accentBtn).toHaveClass('bg-accent');
+    expect(accentBtn).toHaveClass('hover:bg-accent-hover');
 
     rerender(<Button variant="primary" isLoading>Confirm Lesson</Button>);
     expect(button).toBeDisabled();

@@ -80,7 +80,7 @@ export const StudentEditModal: React.FC<StudentEditModalProps> = ({
               required
               value={firstName}
               onChange={(e) => setFirstName(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-brand-teal/40 focus:outline-none"
+              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/40 focus:border-primary/50 focus:outline-none"
             />
           </div>
           <div>
@@ -92,7 +92,7 @@ export const StudentEditModal: React.FC<StudentEditModalProps> = ({
               required
               value={lastName}
               onChange={(e) => setLastName(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-brand-teal/40 focus:outline-none"
+              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/40 focus:border-primary/50 focus:outline-none"
             />
           </div>
         </div>
@@ -106,7 +106,7 @@ export const StudentEditModal: React.FC<StudentEditModalProps> = ({
               type="date"
               value={dateOfBirth}
               onChange={(e) => setDateOfBirth(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-brand-teal/40 focus:outline-none"
+              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/40 focus:border-primary/50 focus:outline-none"
             />
           </div>
           <div>
@@ -116,7 +116,7 @@ export const StudentEditModal: React.FC<StudentEditModalProps> = ({
             <select
               value={gender}
               onChange={(e) => setGender(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-brand-teal/40 focus:outline-none bg-white"
+              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/40 focus:border-primary/50 focus:outline-none bg-white"
             >
               <option value="male">Male</option>
               <option value="female">Female</option>
@@ -135,7 +135,7 @@ export const StudentEditModal: React.FC<StudentEditModalProps> = ({
               value={nationality}
               onChange={(e) => setNationality(e.target.value)}
               placeholder="e.g. Ugandan"
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-brand-teal/40 focus:outline-none"
+              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/40 focus:border-primary/50 focus:outline-none"
             />
           </div>
           <div>
@@ -147,7 +147,7 @@ export const StudentEditModal: React.FC<StudentEditModalProps> = ({
               value={nationalId}
               onChange={(e) => setNationalId(e.target.value)}
               placeholder="e.g. CM160412345"
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-brand-teal/40 focus:outline-none"
+              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/40 focus:border-primary/50 focus:outline-none"
             />
           </div>
         </div>
@@ -161,7 +161,7 @@ export const StudentEditModal: React.FC<StudentEditModalProps> = ({
             value={address}
             onChange={(e) => setAddress(e.target.value)}
             placeholder="e.g. Plot 42 Kololo, Kampala"
-            className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-brand-teal/40 focus:outline-none"
+            className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/40 focus:border-primary/50 focus:outline-none"
           />
         </div>
 

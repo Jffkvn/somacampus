@@ -94,6 +94,7 @@ describe('Official Teaching Subjects & Teaching Allocation Architecture', () => 
           const chain: any = {};
           chain.select = vi.fn().mockReturnValue(chain);
           chain.eq = vi.fn().mockReturnValue(chain);
+          chain.is = vi.fn().mockReturnValue(chain);
           chain.maybeSingle = vi.fn().mockResolvedValue({
             data: { id: 'tos-1' },
             error: null,
@@ -106,6 +107,7 @@ describe('Official Teaching Subjects & Teaching Allocation Architecture', () => 
           chain.update = vi.fn().mockReturnValue(chain);
           chain.select = vi.fn().mockReturnValue(chain);
           chain.eq = vi.fn().mockReturnValue(chain);
+          chain.is = vi.fn().mockReturnValue(chain);
           chain.neq = vi.fn().mockReturnValue(chain);
           chain.order = vi.fn().mockReturnValue(chain);
           chain.limit = vi.fn().mockReturnValue(chain);
@@ -153,6 +155,7 @@ describe('Official Teaching Subjects & Teaching Allocation Architecture', () => 
           const chain: any = {};
           chain.select = vi.fn().mockReturnValue(chain);
           chain.eq = vi.fn().mockReturnValue(chain);
+          chain.is = vi.fn().mockReturnValue(chain);
           chain.maybeSingle = vi.fn().mockResolvedValue({
             data: null, // Empty -> not qualified
             error: null,

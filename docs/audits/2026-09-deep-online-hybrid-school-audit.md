@@ -1,9 +1,11 @@
 # SomaCampus — Deep Online / Hybrid School Product Audit & Architectural Gap Analysis
 
-**Document Version:** 1.0.0  
-**Date:** 22 September 2026  
-**Auditor:** Senior Product Architect & Systems Engineer  
-**Repository Target:** `https://github.com/Jffkvn/somacampus` (HEAD: `84b9ffe` on `main`)  
+> Historical assessment/plan from the original local checkout, preserved on 10 October 2026. The current learning implementation and reviewed release supersede its description of missing features. Start with [the project index](../PROJECT-SOURCE-OF-TRUTH.md) before using this document for new work.
+
+**Document Version:** 1.0.0
+**Date:** 22 September 2026
+**Auditor:** Senior Product Architect & Systems Engineer
+**Repository Target:** `https://github.com/Jffkvn/somacampus` (HEAD: `84b9ffe` on `main`)
 **Scope:** Greenfield Online Learning Centre (Phase 9), Teaching Loop (Phases 1–6), Academic Model, Parent/Student Portals (Phase 8), and Live Video Architecture.
 
 ---
@@ -38,7 +40,7 @@ To evaluate SomaCampus objectively, we must distinguish between five fundamental
 
 ```mermaid
 flowchart LR
-    SMS[1. School Management System<br/>SIS / Fees / Payroll / HR] 
+    SMS[1. School Management System<br/>SIS / Fees / Payroll / HR]
     LMS[2. Learning Management System<br/>Modules / Quizzes / Gradebook]
     VC[3. Virtual Classroom<br/>Live Video / Chat / Whiteboard]
     CP[4. Course Platform<br/>Self-Paced Videos / Paywall]
@@ -178,7 +180,7 @@ The repository currently uses **Option A (External Link Model)**:
 >
 > **The Optimal Strategy: Adopt a Hybrid of Option A & Option B:**
 > 1. **Phase 1 (Immediate)**: Retain **Option A** as a zero-cost baseline, but automate Zoom/Google Meet link generation via OAuth/REST APIs rather than requiring teachers to manually paste links.
-> 2. **Phase 2 (Target Architecture)**: Implement **Option B using the Zoom Video SDK or LiveKit React Components** embedded directly inside `OnlineSessionCockpitPage.tsx`. 
+> 2. **Phase 2 (Target Architecture)**: Implement **Option B using the Zoom Video SDK or LiveKit React Components** embedded directly inside `OnlineSessionCockpitPage.tsx`.
 >    - When a student or teacher opens the session, the video window renders *inside* the cockpit.
 >    - The participant roster on the right updates in real-time as WebRTC peer connections open.
 >    - Session recordings automatically dump to an S3/Supabase bucket via webhook upon session completion.
@@ -191,7 +193,7 @@ In a viable online school, asynchronous learning is the primary vehicle of instr
 
 ### 1. Can a teacher publish an asynchronous assignment?
 - **In Physical School**: YES. Teacher goes to `/teaching/assignments/new`, selects Class and Subject, sets instructions and due date, and publishes.
-- **In Online School**: **NO, NOT WITHOUT A LIVE SESSION.** 
+- **In Online School**: **NO, NOT WITHOUT A LIVE SESSION.**
   - Database constraint `assignments_origin_check` rejects any assignment where `class_id IS NULL` unless `online_session_id IS NOT NULL`.
   - There is no `online_offering_id` or `online_programme_id` column on `assignments`.
   - If a teacher wants to assign a 2-week reading project for "Year 5 English Online", they are forced to attach it to a specific 45-minute live session on the calendar.
@@ -580,7 +582,7 @@ gantt
 | **Administration Can Manage** | **PARTIAL** | Admins can create programmes, schedule slots, bill fees, and pay teachers sessionally. But they cannot monitor student academic pacing or manage course syllabi. |
 
 ### What Prevents a True "YES":
-SomaCampus built the **administrative shell** and the **sessional financial bridge** before building the **student learning loop**. 
+SomaCampus built the **administrative shell** and the **sessional financial bridge** before building the **student learning loop**.
 
 The moment we:
 1. Allow students to view assignments and upload digital work,

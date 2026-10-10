@@ -193,7 +193,7 @@ export const HRApprovalsPage: React.FC = () => {
           onClick={() => setActiveTab('leave')}
           className={`px-4 py-2.5 text-sm font-bold border-b-2 transition-colors flex items-center gap-2 ${
             activeTab === 'leave'
-              ? 'border-brand-teal text-teal-800'
+              ? 'border-primary text-primary'
               : 'border-transparent text-slate-500 hover:text-slate-900'
           }`}
         >
@@ -208,7 +208,7 @@ export const HRApprovalsPage: React.FC = () => {
           onClick={() => setActiveTab('advances')}
           className={`px-4 py-2.5 text-sm font-bold border-b-2 transition-colors flex items-center gap-2 ${
             activeTab === 'advances'
-              ? 'border-brand-teal text-teal-800'
+              ? 'border-primary text-primary'
               : 'border-transparent text-slate-500 hover:text-slate-900'
           }`}
         >
@@ -223,7 +223,7 @@ export const HRApprovalsPage: React.FC = () => {
           onClick={() => setActiveTab('policies')}
           className={`px-4 py-2.5 text-sm font-bold border-b-2 transition-colors flex items-center gap-2 ${
             activeTab === 'policies'
-              ? 'border-brand-teal text-teal-800'
+              ? 'border-primary text-primary'
               : 'border-transparent text-slate-500 hover:text-slate-900'
           }`}
         >
@@ -235,7 +235,7 @@ export const HRApprovalsPage: React.FC = () => {
           onClick={() => setActiveTab('profiles')}
           className={`px-4 py-2.5 text-sm font-bold border-b-2 transition-colors flex items-center gap-2 ${
             activeTab === 'profiles'
-              ? 'border-brand-teal text-teal-800'
+              ? 'border-primary text-primary'
               : 'border-transparent text-slate-500 hover:text-slate-900'
           }`}
         >

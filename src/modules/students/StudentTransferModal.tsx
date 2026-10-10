@@ -111,7 +111,7 @@ export const StudentTransferModal: React.FC<StudentTransferModalProps> = ({
 
         <div className="p-3 bg-slate-50 border border-slate-200/80 rounded-xl text-xs space-y-1">
           <p className="font-bold text-slate-800">
-            Current Enrolment: <span className="text-brand-teal">{dossier.currentClass}</span>
+            Current Enrolment: <span className="text-primary">{dossier.currentClass}</span>
           </p>
           <p className="text-slate-500">
             Transferring will close the active enrolment and open a new enrolment period while preserving full historical attendance and grade records.
@@ -130,7 +130,7 @@ export const StudentTransferModal: React.FC<StudentTransferModalProps> = ({
               setSelectedClassId(e.target.value);
               setSelectedStreamId('');
             }}
-            className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-brand-teal/40 focus:outline-none bg-white"
+            className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/40 focus:border-primary/50 focus:outline-none bg-white"
           >
             <option value="">-- Select Class --</option>
             {classes.map((c) => (
@@ -149,7 +149,7 @@ export const StudentTransferModal: React.FC<StudentTransferModalProps> = ({
             <select
               value={selectedStreamId}
               onChange={(e) => setSelectedStreamId(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-brand-teal/40 focus:outline-none bg-white"
+              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/40 focus:border-primary/50 focus:outline-none bg-white"
             >
               <option value="">-- No specific stream / All --</option>
               {filteredStreams.map((s) => (
@@ -171,7 +171,7 @@ export const StudentTransferModal: React.FC<StudentTransferModalProps> = ({
               required
               value={effectiveDate}
               onChange={(e) => setEffectiveDate(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-brand-teal/40 focus:outline-none"
+              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/40 focus:border-primary/50 focus:outline-none"
             />
           </div>
           <div>
@@ -181,7 +181,7 @@ export const StudentTransferModal: React.FC<StudentTransferModalProps> = ({
             <select
               value={reason}
               onChange={(e) => setReason(e.target.value as any)}
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-brand-teal/40 focus:outline-none bg-white"
+              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/40 focus:border-primary/50 focus:outline-none bg-white"
             >
               <option value="transferred_class">Transferred Class</option>
               <option value="transferred_stream">Transferred Stream</option>

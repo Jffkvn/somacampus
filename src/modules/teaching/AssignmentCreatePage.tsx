@@ -28,18 +28,50 @@ import {
 export const AssignmentCreatePage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { schoolId, fullName } = useAuth();
+  const { schoolId, fullName, role } = useAuth();
+  const isLeadership = role === 'admin' || role === 'principal';
 
   // Teaching context is derived from the linking timetable/lesson context
   // (LessonCockpit links here with ?lessonId=&classId=&streamId=&subjectId=&topic=).
   // No silent demo prefill: a missing class/subject blocks writes with an
   // explicit notice instead of falling back to demo UUIDs.
-  const prefillLessonId = searchParams.get('lessonId') || undefined;
-  const prefillClassId = searchParams.get('classId') || '';
-  const prefillStreamId = searchParams.get('streamId') || '';
-  const prefillSubjectId = searchParams.get('subjectId') || '';
+  // URL params seed the form; teacher can also pick class/subject here
+  // (main "Create Assignment" button has no query string).
+  const [prefillClassId, setPrefillClassId] = useState(searchParams.get('classId') || '');
+  // Cleared when class/subject changes — URL lesson/stream must not leak across context.
+  const [prefillStreamId, setPrefillStreamId] = useState(searchParams.get('streamId') || '');
+  const [prefillSubjectId, setPrefillSubjectId] = useState(searchParams.get('subjectId') || '');
+  const [prefillLessonId, setPrefillLessonId] = useState<string | undefined>(
+    searchParams.get('lessonId') || undefined,
+  );
   const prefillTopic = searchParams.get('topic') || '';
   const hasTeachingContext = Boolean(prefillClassId && prefillSubjectId);
+  type AllocPair = { classId: string; subjectId: string; className: string; subjectName: string };
+  const [allocPairs, setAllocPairs] = useState<AllocPair[]>([]);
+  const [usingSchoolWide, setUsingSchoolWide] = useState(false);
+  const [classLoadError, setClassLoadError] = useState<string | null>(null);
+
+  const clearCrossContext = () => {
+    setPrefillStreamId('');
+    setPrefillLessonId(undefined);
+  };
+
+  const classOptions = React.useMemo(() => {
+    const rows = allocPairs.map((p) => ({ id: p.classId, name: p.className }));
+    return Array.from(new Map(rows.map((r) => [r.id, r])).values()).sort((a, b) =>
+      a.name.localeCompare(b.name),
+    );
+  }, [allocPairs]);
+
+  const subjectOptions = React.useMemo(() => {
+    const scoped = prefillClassId
+      ? allocPairs.filter((p) => p.classId === prefillClassId)
+      : allocPairs;
+    const rows = scoped.map((p) => ({ id: p.subjectId, name: p.subjectName }));
+    return Array.from(new Map(rows.map((r) => [r.id, r])).values()).sort((a, b) =>
+      a.name.localeCompare(b.name),
+    );
+  }, [allocPairs, prefillClassId]);
 
   // Authenticated teacher identity — resolved per school, never a demo constant.
   // Writes stay disabled until the employee id resolves (fail closed).
@@ -66,6 +98,83 @@ export const AssignmentCreatePage: React.FC = () => {
       cancelled = true;
     };
   }, [schoolId]);
+
+  useEffect(() => {
+    if (!schoolId) return;
+    // Teachers need their employee id before we can scope allocations.
+    if (!isLeadership && !myTeacherId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        setClassLoadError(null);
+        const today = new Date().toISOString().slice(0, 10);
+        let query = supabase
+          .from('teaching_allocations')
+          .select('class_id, subject_id, status, teacher_id, effective_from, effective_to, classes(id, name), subjects(id, name)')
+          .eq('school_id', schoolId)
+          .in('status', ['approved', 'active'])
+          .or(`effective_from.is.null,effective_from.lte.${today}`)
+          .or(`effective_to.is.null,effective_to.gte.${today}`);
+        if (!isLeadership && myTeacherId) {
+          query = query.eq('teacher_id', myTeacherId);
+        }
+        const alloc = await query.limit(300);
+        if (alloc.error) throw new Error(alloc.error.message);
+        const pairs: AllocPair[] = [];
+        for (const row of (alloc.data ?? []) as any[]) {
+          const c = Array.isArray(row.classes) ? row.classes[0] : row.classes;
+          const s = Array.isArray(row.subjects) ? row.subjects[0] : row.subjects;
+          if (row.class_id && row.subject_id) {
+            pairs.push({
+              classId: String(row.class_id),
+              subjectId: String(row.subject_id),
+              className: String(c?.name ?? row.class_id),
+              subjectName: String(s?.name ?? row.subject_id),
+            });
+          }
+        }
+        if (cancelled) return;
+        if (pairs.length === 0) {
+          if (isLeadership) {
+            const [cls, sub] = await Promise.all([
+              supabase.from('classes').select('id, name').eq('school_id', schoolId).order('name'),
+              supabase.from('subjects').select('id, name').eq('school_id', schoolId).order('name'),
+            ]);
+            if (cls.error) throw new Error(cls.error.message);
+            if (sub.error) throw new Error(sub.error.message);
+            const clsRows = (cls.data ?? []) as any;
+            const subRows = (sub.data ?? []) as any;
+            setAllocPairs(
+              clsRows.flatMap((c: any) =>
+                subRows.map((s: any) => ({
+                  classId: String(c.id),
+                  subjectId: String(s.id),
+                  className: String(c.name),
+                  subjectName: String(s.name),
+                })),
+              ),
+            );
+            setUsingSchoolWide(true);
+          } else {
+            setAllocPairs([]);
+            setUsingSchoolWide(false);
+            // Keep this error visible — do not clear it after setting.
+            setClassLoadError('No live teaching allocations for your account. Contact leadership if this is wrong.');
+            return;
+          }
+        } else {
+          setAllocPairs(pairs);
+          setUsingSchoolWide(false);
+        }
+      } catch (e: any) {
+        if (!cancelled) setClassLoadError(e?.message ?? 'load failed');
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [schoolId, myTeacherId, isLeadership]);
+
 
   // Display names: explicit context params first, then a best-effort
   // RLS-scoped lookup by id, then honest generic labels (never demo names).
@@ -329,13 +438,52 @@ export const AssignmentCreatePage: React.FC = () => {
           drafts are disabled. No demo teacher is assumed.
         </div>
       )}
-      {!hasTeachingContext && (
-        <div className="p-3 bg-amber-50 border border-amber-200 text-amber-800 text-xs rounded-lg">
-          <span className="font-bold">Select a class and subject to continue.</span>{' '}
-          Open Create Assignment from your timetable or lesson context (class and subject are
-          required — no demo class is assumed).
+      <div className="p-3 bg-slate-50 border border-slate-200 text-slate-700 text-xs rounded-lg space-y-2">
+        <span className="font-bold block">
+          Teaching context {hasTeachingContext ? '(selected — you can correct it)' : '(required)'}
+        </span>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <select
+            className="w-full text-sm border border-slate-200 rounded-lg p-2 bg-white"
+            value={prefillClassId}
+            onChange={(e) => {
+                setPrefillClassId(e.target.value);
+                setPrefillSubjectId('');
+                clearCrossContext();
+              }}
+            aria-label="Class"
+          >
+            <option value="">— Choose class —</option>
+            {classOptions.map((c) => (
+              <option key={c.id} value={c.id}>{c.name}</option>
+            ))}
+          </select>
+          <select
+            className="w-full text-sm border border-slate-200 rounded-lg p-2 bg-white"
+            value={prefillSubjectId}
+            onChange={(e) => {
+                setPrefillSubjectId(e.target.value);
+                clearCrossContext();
+              }}
+            aria-label="Subject"
+          >
+            <option value="">— Choose subject —</option>
+            {subjectOptions.map((s) => (
+              <option key={s.id} value={s.id}>{s.name}</option>
+            ))}
+          </select>
         </div>
-      )}
+        {classLoadError && (
+          <p className="text-rose-700">
+            Could not load your teaching allocations: {classLoadError}
+          </p>
+        )}
+        <p className="text-[11px] text-slate-500">
+          {usingSchoolWide
+            ? 'Leadership fallback: all school class×subject pairs (no personal allocations loaded).'
+            : 'Options are your live teaching allocation pairs (class with subject). Timetable/lesson links prefill these.'}
+        </p>
+      </div>
 
       <Card>
         <CardHeader>
@@ -353,9 +501,9 @@ export const AssignmentCreatePage: React.FC = () => {
               variant="secondary"
               size="sm"
               onClick={() => setIsAiModalOpen(true)}
-              className="flex items-center gap-1.5 border-teal-600 text-teal-800 bg-teal-50 hover:bg-teal-100 font-medium"
+              className="flex items-center gap-1.5 border-primary/20 text-primary bg-surface-tint hover:bg-surface-tint/80 font-medium"
             >
-              <Sparkles className="w-4 h-4 text-teal-600" />
+              <Sparkles className="w-4 h-4 text-primary" />
               AI Cambridge Assist
             </Button>
           </div>
@@ -375,7 +523,7 @@ export const AssignmentCreatePage: React.FC = () => {
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
                 <div className="p-2 bg-white/90 rounded border border-amber-200/60 flex items-start gap-1.5">
-                  <BookOpen className="w-3.5 h-3.5 text-teal-700 shrink-0 mt-0.5" />
+                  <BookOpen className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" />
                   <div>
                     <span className="font-bold text-slate-800">Cambridge Goal:</span>
                     <p className="text-slate-600">{groundedDraft.grounding.curriculumObjective.code}</p>
@@ -405,7 +553,7 @@ export const AssignmentCreatePage: React.FC = () => {
                   type="checkbox"
                   checked={isAiApproved}
                   onChange={(e) => setIsAiApproved(e.target.checked)}
-                  className="w-4 h-4 rounded text-teal-700 focus:ring-teal-600 border-amber-300"
+                  className="w-4 h-4 rounded text-primary focus:ring-primary border-amber-300"
                 />
                 <span>I have reviewed, adapted, and approved this AI-generated assignment content for my students.</span>
               </label>
@@ -430,7 +578,7 @@ export const AssignmentCreatePage: React.FC = () => {
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="e.g. Fractions Intro Practice Worksheet"
                 required
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-teal-600"
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
               />
             </div>
 
@@ -445,11 +593,11 @@ export const AssignmentCreatePage: React.FC = () => {
                   onClick={() => setEvidenceTrack('diagnostic_evidence')}
                   className={`p-3 rounded-lg border text-left transition-all ${
                     evidenceTrack === 'diagnostic_evidence'
-                      ? 'border-teal-600 bg-teal-50/50 ring-1 ring-teal-600'
+                      ? 'border-primary bg-surface-tint/50 ring-1 ring-primary'
                       : 'border-slate-200 hover:border-slate-300'
                   }`}
                 >
-                  <p className="text-xs font-bold text-teal-900">Diagnostic Learning Evidence</p>
+                  <p className="text-xs font-bold text-primary">Diagnostic Learning Evidence</p>
                   <p className="text-[11px] text-slate-500 mt-0.5">
                     Homework, worksheets, practice, and formative tasks. Informs profile without distorting formal grades.
                   </p>
@@ -499,7 +647,7 @@ export const AssignmentCreatePage: React.FC = () => {
                 <select
                   value={submissionType}
                   onChange={(e) => setSubmissionType(e.target.value as SubmissionType)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-600"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
                 >
                   <option value="homework">Homework</option>
                   <option value="classwork">Classwork</option>
@@ -518,7 +666,7 @@ export const AssignmentCreatePage: React.FC = () => {
                   type="date"
                   value={assignedDate}
                   onChange={(e) => setAssignedDate(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-teal-600"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
                 />
               </div>
 
@@ -530,7 +678,7 @@ export const AssignmentCreatePage: React.FC = () => {
                   type="date"
                   value={dueDate}
                   onChange={(e) => setDueDate(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-teal-600"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
                 />
               </div>
             </div>
@@ -542,7 +690,7 @@ export const AssignmentCreatePage: React.FC = () => {
                   Instructions / Questions & Scaffolding
                 </label>
                 {groundedDraft && (
-                  <span className="text-[11px] text-teal-700 font-medium">
+                  <span className="text-[11px] text-primary font-medium">
                     Grounded with 4 Rubric Criteria
                   </span>
                 )}
@@ -553,7 +701,7 @@ export const AssignmentCreatePage: React.FC = () => {
                 onChange={(e) => setInstructions(e.target.value)}
                 placeholder="Detail the pages, exercises, or tasks expected from each student..."
                 required
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-teal-600 resize-y"
+                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50 resize-y"
               />
             </div>
 
@@ -572,7 +720,7 @@ export const AssignmentCreatePage: React.FC = () => {
                 className={`text-white ${
                   groundedDraft && !isAiApproved
                     ? 'bg-slate-400 cursor-not-allowed'
-                    : 'bg-teal-700 hover:bg-teal-800'
+                    : ''
                 }`}
               >
                 {isSubmitting ? 'Publishing...' : 'Publish Assignment'}
@@ -586,15 +734,15 @@ export const AssignmentCreatePage: React.FC = () => {
       {isAiModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden border border-slate-200 animate-in fade-in zoom-in-95">
-            <div className="px-5 py-4 bg-gradient-to-r from-teal-800 to-teal-900 text-white flex items-center justify-between">
+            <div className="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Sparkles className="w-5 h-5 text-teal-300" />
+                <Sparkles className="w-5 h-5 text-accent" />
                 <h3 className="text-base font-bold">Cambridge AI Teaching Loop Assist</h3>
               </div>
               <button
                 type="button"
                 onClick={() => setIsAiModalOpen(false)}
-                className="text-teal-200 hover:text-white p-1"
+                className="text-slate-400 hover:text-white p-1"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -616,7 +764,7 @@ export const AssignmentCreatePage: React.FC = () => {
                 <select
                   value={selectedObjectiveCode}
                   onChange={(e) => setSelectedObjectiveCode(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
                 >
                   {availableObjectives.map((obj) => (
                     <option key={obj.code} value={obj.code}>
@@ -639,7 +787,7 @@ export const AssignmentCreatePage: React.FC = () => {
                   value={customEvidenceNotes}
                   onChange={(e) => setCustomEvidenceNotes(e.target.value)}
                   placeholder="e.g. 4 students struggled with converting mixed numbers into improper fractions..."
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-teal-600"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
                 />
                 <p className="text-[11px] text-slate-500 mt-1">
                   The engine will embed hints and tape diagram scaffolding for these specific learners.
@@ -653,7 +801,7 @@ export const AssignmentCreatePage: React.FC = () => {
                     3. School Resource Library (Layer 4 — Search-Before-Generate)
                   </label>
                   {matchingResources.length > 0 && (
-                    <span className="text-[10px] font-bold text-teal-700 bg-teal-50 px-2 py-0.5 rounded border border-teal-200">
+                    <span className="text-[10px] font-bold text-primary bg-surface-tint px-2 py-0.5 rounded border border-primary/20">
                       {matchingResources.length} Matched Materials
                     </span>
                   )}
@@ -672,7 +820,7 @@ export const AssignmentCreatePage: React.FC = () => {
                     {matchingResources.map((res) => (
                       <div
                         key={res.id}
-                        className="p-2.5 bg-white rounded-lg border border-teal-200/80 shadow-sm space-y-1.5 hover:border-teal-400 transition-colors"
+                        className="p-2.5 bg-white rounded-lg border border-border shadow-sm space-y-1.5 hover:border-primary/40 transition-colors"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
@@ -702,9 +850,9 @@ export const AssignmentCreatePage: React.FC = () => {
                             size="sm"
                             disabled={isGeneratingAi || isResolvingIdentity || !myTeacherId || !hasTeachingContext}
                             onClick={() => handleGenerateAiDraft(res)}
-                            className="text-[10px] h-6 px-2 border-teal-600 text-teal-800 bg-teal-50 hover:bg-teal-100 flex items-center gap-1 font-semibold"
+                            className="text-[10px] h-6 px-2 border-primary/20 text-primary bg-surface-tint hover:bg-surface-tint/80 flex items-center gap-1 font-semibold"
                           >
-                            <Sparkles className="w-3 h-3 text-teal-600" />
+                            <Sparkles className="w-3 h-3 text-primary" />
                             Adapt with AI
                           </Button>
                         </div>
@@ -712,8 +860,8 @@ export const AssignmentCreatePage: React.FC = () => {
                     ))}
                   </div>
                 ) : (
-                  <div className="p-2.5 bg-teal-50/60 border border-teal-200/80 rounded-lg flex items-center gap-2 text-teal-900">
-                    <FileText className="w-4 h-4 text-teal-700 shrink-0" />
+                  <div className="p-2.5 bg-surface-tint/60 border border-primary/20 rounded-lg flex items-center gap-2 text-primary">
+                    <FileText className="w-4 h-4 text-primary shrink-0" />
                     <span className="text-[11px]">
                       No custom worksheets found for <strong>{selectedObjectiveCode}</strong>. The engine will synthesize a fresh assignment grounded directly in the Cambridge standard.
                     </span>
@@ -736,12 +884,12 @@ export const AssignmentCreatePage: React.FC = () => {
                   Cancel
                 </Button>
                 <Button
-                  type="button"
+                  type="submit"
                   variant="primary"
                   size="sm"
                   disabled={isGeneratingAi || isResolvingIdentity || !myTeacherId || !hasTeachingContext}
                   onClick={() => handleGenerateAiDraft()}
-                  className="bg-teal-700 hover:bg-teal-800 text-white flex items-center gap-1.5"
+                  className="flex items-center gap-1.5"
                 >
                   <Sparkles className="w-4 h-4" />
                   {isGeneratingAi ? 'Synthesizing 5 Layers...' : 'Generate Grounded Draft'}

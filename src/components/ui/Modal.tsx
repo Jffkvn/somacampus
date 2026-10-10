@@ -122,20 +122,20 @@ export const Modal: React.FC<ModalProps> = ({
         aria-labelledby={titleId}
         tabIndex={-1}
         className={cn(
-          'bg-white rounded-2xl shadow-2xl w-full max-h-[90vh] flex flex-col overflow-hidden border border-slate-200 outline-none',
+          'bg-white rounded-2xl shadow-2xl w-full max-h-[90vh] flex flex-col overflow-hidden border border-line/80 outline-none',
           maxWidth,
           exiting ? 'animate-modal-out' : 'animate-modal-in',
         )}
       >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/50">
-          <h3 id={titleId} className="text-base font-bold text-slate-900">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-line/60 bg-slate-50/70">
+          <h3 id={titleId} className="text-base font-bold text-ink">
             {title}
           </h3>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition-colors focus:outline-none focus:ring-2 focus:ring-brand-teal/40"
+            className="p-1 rounded-lg text-text-muted hover:text-ink hover:bg-surface-tint/40 transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40"
           >
             <X className="w-5 h-5" />
           </button>

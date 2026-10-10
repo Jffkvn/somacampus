@@ -70,7 +70,7 @@ function Toggle({
           onChange(!checked);
         }}
         className={`relative w-9 h-5 rounded-full transition-colors shrink-0 ${
-          checked ? 'bg-brand-teal' : 'bg-slate-200'
+          checked ? 'bg-primary' : 'bg-slate-200'
         } ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
       >
         <span
@@ -168,7 +168,7 @@ export const NotificationPreferencesPage: React.FC = () => {
   return (
     <div className="space-y-4 max-w-2xl">
       <div className="flex items-center gap-2">
-        <BellRing className="w-5 h-5 text-brand-teal" />
+        <BellRing className="w-5 h-5 text-primary" />
         <h1 className="text-lg font-bold text-slate-900">Notification preferences</h1>
       </div>
       <p className="text-xs text-slate-500">

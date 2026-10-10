@@ -157,7 +157,7 @@ export const SchemesOfWorkPage: React.FC = () => {
         title="Schemes of Work"
         description="Term-long curriculum roadmaps, medium-term units, and teaching sequences."
         chips={
-          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-teal-100 text-teal-800 border border-teal-200">
+          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-surface-tint text-primary border border-primary/20">
             Term Planning
           </span>
         }
@@ -166,7 +166,7 @@ export const SchemesOfWorkPage: React.FC = () => {
             variant="primary"
             size="md"
             onClick={() => setIsCreateModalOpen(true)}
-            className="bg-brand-teal hover:bg-teal-800 text-white flex items-center gap-2"
+            className="flex items-center gap-2"
           >
             <Plus className="w-4 h-4" />
             <span>New Scheme of Work</span>
@@ -184,7 +184,7 @@ export const SchemesOfWorkPage: React.FC = () => {
         <select
           value={selectedClassId}
           onChange={(e) => setSelectedClassId(e.target.value)}
-          className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-teal-500/20"
+          className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
         >
           <option value="all">All Classes</option>
           {classes.map((c) => (
@@ -197,7 +197,7 @@ export const SchemesOfWorkPage: React.FC = () => {
         <select
           value={selectedSubjectId}
           onChange={(e) => setSelectedSubjectId(e.target.value)}
-          className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-teal-500/20"
+          className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
         >
           <option value="all">All Subjects</option>
           {subjects.map((s) => (
@@ -221,7 +221,7 @@ export const SchemesOfWorkPage: React.FC = () => {
               variant="outline"
               size="sm"
               onClick={() => setIsCreateModalOpen(true)}
-              className="border-teal-200 text-teal-800"
+              className="border-primary/20 text-primary hover:bg-surface-tint"
             >
               + Create First Scheme of Work
             </Button>
@@ -234,11 +234,11 @@ export const SchemesOfWorkPage: React.FC = () => {
             const subj = subjects.find((s) => s.id === scheme.subjectId);
 
             return (
-              <Card key={scheme.id} className="hover:border-teal-300 transition-all hover:shadow-xs">
+              <Card key={scheme.id} className="hover:border-primary/30 transition-all hover:shadow-xs">
                 <CardHeader className="flex flex-row items-start justify-between pb-2">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <span className="px-2 py-0.5 rounded-md font-bold text-[10px] uppercase tracking-wider bg-teal-100 text-teal-800 border border-teal-200">
+                      <span className="px-2 py-0.5 rounded-md font-bold text-[10px] uppercase tracking-wider bg-surface-tint text-primary border border-primary/20">
                         {subj?.code ?? 'SUBJECT'}
                       </span>
                       <span className="px-2 py-0.5 rounded-md font-bold text-[10px] bg-slate-100 text-slate-700">
@@ -265,7 +265,7 @@ export const SchemesOfWorkPage: React.FC = () => {
                     </span>
                     <Link
                       to={`/planning/schemes/${scheme.id}`}
-                      className="text-brand-teal font-bold hover:underline flex items-center gap-1"
+                      className="text-primary font-bold hover:underline flex items-center gap-1"
                     >
                       <span>View Units &amp; Lessons</span>
                       <ChevronRight className="w-3.5 h-3.5" />
@@ -284,7 +284,7 @@ export const SchemesOfWorkPage: React.FC = () => {
           <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full flex flex-col overflow-hidden border border-slate-200">
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/70">
               <div className="flex items-center gap-2">
-                <BookOpen className="w-4 h-4 text-brand-teal" />
+                <BookOpen className="w-4 h-4 text-primary" />
                 <h3 className="text-sm font-bold text-slate-900">New Scheme of Work</h3>
               </div>
               <button
@@ -303,7 +303,7 @@ export const SchemesOfWorkPage: React.FC = () => {
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
                   placeholder="e.g. Stage 5 Mathematics — Term 1 Curriculum Plan"
-                  className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 outline-none"
+                  className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/40 focus:border-primary/50 outline-none"
                   required
                 />
               </div>
@@ -314,7 +314,7 @@ export const SchemesOfWorkPage: React.FC = () => {
                   <select
                     value={newClassId}
                     onChange={(e) => setNewClassId(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 focus:ring-2 focus:ring-teal-500/20 outline-none"
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 focus:ring-2 focus:ring-primary/40 focus:border-primary/50 outline-none"
                   >
                     {classes.map((c) => (
                       <option key={c.id} value={c.id}>
@@ -329,7 +329,7 @@ export const SchemesOfWorkPage: React.FC = () => {
                   <select
                     value={newSubjectId}
                     onChange={(e) => setNewSubjectId(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 focus:ring-2 focus:ring-teal-500/20 outline-none"
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 focus:ring-2 focus:ring-primary/40 focus:border-primary/50 outline-none"
                   >
                     {subjects.map((s) => (
                       <option key={s.id} value={s.id}>
@@ -347,7 +347,7 @@ export const SchemesOfWorkPage: React.FC = () => {
                   onChange={(e) => setNewOverview(e.target.value)}
                   placeholder="Describe key learning intentions, major units, and progression targets..."
                   rows={3}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 outline-none"
+                  className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/40 focus:border-primary/50 outline-none"
                 />
               </div>
 
@@ -369,7 +369,6 @@ export const SchemesOfWorkPage: React.FC = () => {
                   variant="primary"
                   size="sm"
                   isLoading={isSubmitting}
-                  className="bg-brand-teal text-white"
                 >
                   Create Scheme
                 </Button>

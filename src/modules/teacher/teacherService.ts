@@ -595,10 +595,9 @@ export const teacherService = {
   },
 
   /**
-   * Clock in teacher. Reads/writes the `teacher_attendance` table
-   * (one row per employee per day). Never throws — on any failure
-   * (RLS, network, unknown id) it falls back to a local-time stub
-   * so the UI never breaks.
+   * Clock in teacher. Reads/writes the `teacher_attendance` table.
+   * Fail closed (Trust Gate #1): real DB errors throw — never claim
+   * "clocked in" when the row was not written. Test/mock envs only stub.
    */
   async clockIn(teacherId: string): Promise<{ isClockedIn: boolean; clockedInAt: string; verificationMethod: 'verified_gps' | 'verified_manual' | 'flagged' }> {
     teacherTodayCache.clear();
@@ -633,11 +632,15 @@ export const teacherService = {
           const person = Array.isArray(e.people) ? e.people[0] : e.people;
           return e.id === teacherId || person?.email === teacherId;
         });
-        if (!matched) return stub();
+        if (!matched) {
+          throw new Error('clockIn: no employee record for this account');
+        }
         employeeId = matched.id;
       }
       // teacher_attendance.employee_id is a UUID FK — without a UUID we cannot persist.
-      if (!isUUID(employeeId)) return stub();
+      if (!isUUID(employeeId)) {
+        throw new Error('clockIn: invalid employee id');
+      }
 
       // Idempotent read-back: return today's existing row if present.
       const { data: existing, error: selectErr } = await supabase
@@ -656,11 +659,19 @@ export const teacherService = {
         };
       }
 
+      const { data: empRow, error: empErr } = await supabase
+        .from('employees')
+        .select('school_id')
+        .eq('id', employeeId)
+        .single();
+      if (empErr || !empRow?.school_id) {
+        throw new Error('clockIn: could not resolve school for employee');
+      }
       const { data: inserted, error: insertErr } = await supabase
         .from('teacher_attendance')
         .insert({
           employee_id: employeeId,
-          school_id: '22222222-2222-2222-2222-222222222222',
+          school_id: empRow.school_id,
           date: today,
           clock_in: timeStr,
           verification_status: 'verified_manual',
@@ -668,17 +679,17 @@ export const teacherService = {
         .select('clock_in, verification_status')
         .single();
       if (insertErr) throw insertErr;
-      if (inserted) {
-        return {
-          isClockedIn: true,
-          clockedInAt: toHHMM((inserted as any).clock_in) ?? timeStr,
-          verificationMethod: toVerif((inserted as any).verification_status),
-        };
+      if (!inserted) {
+        throw new Error('clockIn: attendance row was not written');
       }
-      return stub();
+      return {
+        isClockedIn: true,
+        clockedInAt: toHHMM((inserted as any).clock_in) ?? timeStr,
+        verificationMethod: toVerif((inserted as any).verification_status),
+      };
     } catch (err) {
-      console.warn('clockIn fallback to stub (teacher_attendance write failed):', err);
-      return stub();
+      // Fail closed — never claim a clock-in that did not persist.
+      throw err instanceof Error ? err : new Error('clockIn failed');
     }
   },
 
@@ -787,8 +798,7 @@ export const teacherService = {
     if (isMockEnv) {
       return [...INITIAL_STUDENT_ROSTER];
     }
-
-    const fallback = () => [...INITIAL_STUDENT_ROSTER];
+    // Live: empty/error is empty/error — never invent a roster (Trust Gate #1).
 
     try {
       let query = supabase
@@ -807,8 +817,9 @@ export const teacherService = {
       }
 
       const { data, error } = await query;
-      if (error || !data || data.length === 0) {
-        return fallback();
+      if (error) throw error;
+      if (!data || data.length === 0) {
+        return [];
       }
 
       // Recorded statuses for this date, if a session exists.
@@ -846,8 +857,8 @@ export const teacherService = {
           status: recorded.get(String(st.id)) ?? ('present' as const),
         };
       });
-    } catch {
-      return fallback();
+    } catch (err) {
+      throw err instanceof Error ? err : new Error('getClassStudents failed');
     }
   },
 };

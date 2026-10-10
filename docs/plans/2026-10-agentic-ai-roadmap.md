@@ -1,7 +1,9 @@
 # Future Plan: SomaCampus Agentic AI Roadmap
 
-> **Target Phase:** Post-Phase 9 / Autonomous Operations & Agentic Intelligence  
-> **Source Assessment:** [agentic-ai-audit.md](../../agentic-ai-audit.md)  
+> Historical assessment/plan from the original local checkout, preserved on 10 October 2026. The current learning implementation and reviewed release supersede its description of missing features. Start with [the project index](../PROJECT-SOURCE-OF-TRUTH.md) before using this document for new work.
+
+> **Target Phase:** Post-Phase 9 / Autonomous Operations & Agentic Intelligence
+> **Source Assessment:** [agentic-ai-audit.md](../../agentic-ai-audit.md)
 > **Status:** Architecture Blueprint / Future Implementation Plan (Deferred)
 
 ---

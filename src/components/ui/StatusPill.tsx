@@ -10,32 +10,33 @@ export interface StatusPillProps {
   size?: 'sm' | 'md';
   className?: string;
   showDot?: boolean;
+  icon?: React.ReactNode;
 }
 
 const statusStyles: Record<StatusVariant, { pill: string; dot: string }> = {
   success: {
-    pill: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    dot: 'bg-emerald-500',
+    pill: 'bg-success-tint text-success-text border-[var(--status-success-border)]',
+    dot: 'bg-success',
   },
   pending: {
-    pill: 'bg-amber-50 text-amber-700 border-amber-200',
-    dot: 'bg-amber-500',
+    pill: 'bg-pending-tint text-pending-text border-[var(--status-pending-border)]',
+    dot: 'bg-pending',
   },
   warning: {
-    pill: 'bg-orange-50 text-orange-700 border-orange-200',
-    dot: 'bg-orange-500',
+    pill: 'bg-warning-tint text-warning-text border-[var(--status-warning-border)]',
+    dot: 'bg-warning',
   },
   critical: {
-    pill: 'bg-red-50 text-red-700 border-red-200',
-    dot: 'bg-red-500',
+    pill: 'bg-critical-tint text-critical-text border-[var(--status-error-border)]',
+    dot: 'bg-critical',
   },
   info: {
-    pill: 'bg-sky-50 text-sky-700 border-sky-200',
-    dot: 'bg-sky-500',
+    pill: 'bg-info-tint text-info-text border-[var(--status-info-border)]',
+    dot: 'bg-info',
   },
   neutral: {
-    pill: 'bg-slate-100 text-slate-700 border-slate-200',
-    dot: 'bg-slate-400',
+    pill: 'bg-neutral-tint text-neutral-text border-[var(--status-neutral-border)]',
+    dot: 'bg-neutral',
   },
 };
 
@@ -46,20 +47,22 @@ export const StatusPill: React.FC<StatusPillProps> = ({
   size = 'sm',
   className,
   showDot = true,
+  icon,
 }) => {
-  const { pill, dot } = statusStyles[status];
+  const { pill, dot } = statusStyles[status] || statusStyles.neutral;
   const sizeClass = size === 'sm' ? 'text-xs px-2.5 py-0.5' : 'text-sm px-3 py-1';
 
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 font-medium rounded-full border',
+        'inline-flex items-center gap-1.5 font-medium rounded-full border select-none',
         sizeClass,
         pill,
         className
       )}
     >
-      {showDot && <span className={cn('w-1.5 h-1.5 rounded-full', dot)} />}
+      {icon && <span aria-hidden="true" className="shrink-0">{icon}</span>}
+      {showDot && !icon && <span aria-hidden="true" className={cn('w-1.5 h-1.5 rounded-full shrink-0', dot)} />}
       <span>{label || children}</span>
     </span>
   );

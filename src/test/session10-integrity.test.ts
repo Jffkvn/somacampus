@@ -36,6 +36,7 @@ function chain(result: { data: unknown; error: unknown }) {
   c.insert = vi.fn().mockReturnValue(c);
   c.update = vi.fn().mockReturnValue(c);
   c.eq = vi.fn().mockReturnValue(c);
+  c.is = vi.fn().mockReturnValue(c);
   c.neq = vi.fn().mockReturnValue(c);
   c.order = vi.fn().mockReturnValue(c);
   c.limit = vi.fn().mockReturnValue(c);

@@ -210,7 +210,7 @@ export const classesService = {
    * Get class details including streams and active enrolled student roster
    * with today's morning attendance status
    */
-  async getClassDetails(classId: string, _schoolId?: string): Promise<ClassDetailData> {
+  async getClassDetails(classId: string, _schoolId?: string, attendanceDate?: string): Promise<ClassDetailData> {
     if (isMockEnv()) {
       const cls = classesFixtureStore.classes.find((c) => c.id === classId) || classesFixtureStore.classes[0];
       return {
@@ -279,24 +279,33 @@ export const classesService = {
           .or(`effective_to.is.null,effective_to.gte.${today}`),
         supabase
           .from('student_enrolments')
-          .select('id, student_id, stream_id, start_date, student:students(id, admission_number, person:people(first_name, last_name, gender)), stream:streams(id, name)')
-          .eq('class_id', classId)
-          .eq('status', 'active'),
+          // Historical registers must include withdrawn/transferred pupils who
+          // were enrolled on the selected date — filter by date window below.
+          .select('id, student_id, stream_id, start_date, end_date, status, student:students(id, admission_number, person:people(first_name, last_name, gender)), stream:streams(id, name)')
+          .eq('class_id', classId),
         supabase
           .from('student_attendance_sessions')
           .select('id, stream_id, student_attendance_records(student_id, status, remarks)')
           .eq('class_id', classId)
-          .eq('date', today),
+          .eq('date', attendanceDate ?? today),
       ]);
 
       if (classRes.error || !classRes.data) {
         throw new Error(`classesService.getClassDetails: ${classRes.error?.message || 'Class not found'}`);
+      }
+      if (enrolmentsRes.error) {
+        throw new Error(`classesService.getClassDetails: enrolment read failed (${enrolmentsRes.error.message})`);
       }
 
       const cls = classRes.data;
       const streams = streamsRes.data || [];
       const teachers = teachersRes.data || [];
       const enrolments = enrolmentsRes.data || [];
+      if (attendanceRes.error) {
+        throw new Error(
+          `classesService.getClassDetails: attendance read failed (${attendanceRes.error.message}) — refusing to invent a register`,
+        );
+      }
       const sessions = attendanceRes.data || [];
 
       const attMap = new Map<string, { status: 'present' | 'absent' | 'late' | 'excused' | 'not_taken'; remarks?: string }>();
@@ -315,7 +324,16 @@ export const classesService = {
       let lateCount = 0;
       let excusedCount = 0;
 
-      const roster: EnrolledStudentRosterItem[] = enrolments.map((e: any) => {
+      const asOf = attendanceDate ?? today;
+      const roster: EnrolledStudentRosterItem[] = enrolments
+        .filter((e: any) => {
+          const start = e.start_date ? String(e.start_date).slice(0, 10) : null;
+          const end = e.end_date ? String(e.end_date).slice(0, 10) : null;
+          if (start && start > asOf) return false;
+          if (end && end < asOf) return false;
+          return true;
+        })
+        .map((e: any) => {
         const student = Array.isArray(e.student) ? e.student[0] : e.student;
         const person = Array.isArray(student?.person) ? student.person[0] : student?.person;
         const stream = Array.isArray(e.stream) ? e.stream[0] : e.stream;

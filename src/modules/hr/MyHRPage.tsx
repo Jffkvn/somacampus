@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { hrService } from './hrService';
 import { payrollService } from '../payroll/payrollService';
 import { useAuth } from '../../lib/authContext';
+import { useSchoolIdentity } from '../../lib/useSchoolIdentity';
 import { resolveMyEmployeeId } from '../auth/identity';
 import {
   EffectiveLeaveBalanceItem,
@@ -52,6 +53,7 @@ export const MyHRPage: React.FC<MyHRPageProps> = ({ section: propSection }) => {
   const location = useLocation();
   const { schoolId: authSchoolId, fullName } = useAuth();
   const schoolId = authSchoolId ?? (isMockEnv() ? DEMO_SCHOOL_ID : PILOT_SCHOOL_ID);
+  const schoolIdentity = useSchoolIdentity(schoolId);
 
   const activeTab: 'leave' | 'advances' | 'payslips' = propSection || (
     location.pathname.includes('/advances')
@@ -72,22 +74,27 @@ export const MyHRPage: React.FC<MyHRPageProps> = ({ section: propSection }) => {
 
   // Leave Modal
   const [showLeaveModal, setShowLeaveModal] = useState(false);
-  const [selectedLeaveTypeId, setSelectedLeaveTypeId] = useState('lt-annual');
-  const [startDate, setStartDate] = useState('2026-09-18');
-  const [endDate, setEndDate] = useState('2026-09-18');
+  const [selectedLeaveTypeId, setSelectedLeaveTypeId] = useState('');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
   const [dayPortion, setDayPortion] = useState<DayPortion>('full');
   const [leaveReason, setLeaveReason] = useState('');
   const [isSubmittingLeave, setIsSubmittingLeave] = useState(false);
 
   // Advance Modal
   const [showAdvanceModal, setShowAdvanceModal] = useState(false);
-  const [advanceAmount, setAdvanceAmount] = useState('400000');
+  const [advanceAmount, setAdvanceAmount] = useState('');
   const [instalments, setInstalments] = useState(2);
   const [advanceReason, setAdvanceReason] = useState('');
   const [isSubmittingAdvance, setIsSubmittingAdvance] = useState(false);
 
   // Payslip Modal
   const [selectedPayslip, setSelectedPayslip] = useState<SchoolPayrollItem | null>(null);
+
+  // Invalidate selected payslip immediately when school context changes
+  useEffect(() => {
+    setSelectedPayslip(null);
+  }, [schoolId]);
 
   // Viewer identity (Issue 1): resolved per session via the school-scoped
   // helper — never hardcoded, never another employee's id.
@@ -263,8 +270,9 @@ export const MyHRPage: React.FC<MyHRPageProps> = ({ section: propSection }) => {
 
   return (
     <div className="space-y-8 animate-in fade-in duration-300">
-      {/* Top Header */}
-      <PageHeader
+      <div className={`space-y-8 ${selectedPayslip ? 'print:hidden' : ''}`}>
+        {/* Top Header */}
+        <PageHeader
         eyebrow="Staff HR Portal"
         title={
           activeTab === 'leave'
@@ -524,7 +532,7 @@ export const MyHRPage: React.FC<MyHRPageProps> = ({ section: propSection }) => {
                     {payslips.map((p) => (
                       <tr key={p.id} className="hover:bg-slate-50/50">
                         <td className="py-3 px-4 font-bold text-slate-900">
-                          September 2026
+                          {p.periodLabel || 'Pay Period'}
                         </td>
                         <td className="py-3 px-4 text-right font-medium text-slate-700">
                           {formatUGX(p.grossSalary)}
@@ -596,7 +604,7 @@ export const MyHRPage: React.FC<MyHRPageProps> = ({ section: propSection }) => {
                       onClick={() => setDayPortion(p)}
                       className={`py-2 text-xs font-bold rounded-lg border capitalize ${
                         dayPortion === p
-                          ? 'bg-brand-teal text-white border-brand-teal'
+                          ? 'bg-primary text-white border-primary'
                           : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
                       }`}
                     >
@@ -633,7 +641,7 @@ export const MyHRPage: React.FC<MyHRPageProps> = ({ section: propSection }) => {
                 </div>
               </div>
 
-              <div className="p-3 bg-teal-50 border border-teal-100 rounded-lg flex items-center justify-between text-xs text-brand-teal font-semibold">
+              <div className="p-3 bg-surface-tint border border-primary/20 rounded-lg flex items-center justify-between text-xs text-primary font-semibold">
                 <span>Calculated Working Days:</span>
                 <span className="text-sm font-bold">{calculatedWorkingDays} days</span>
               </div>
@@ -710,7 +718,7 @@ export const MyHRPage: React.FC<MyHRPageProps> = ({ section: propSection }) => {
                       onClick={() => setInstalments(num)}
                       className={`py-2 text-xs font-bold rounded-lg border ${
                         instalments === num
-                          ? 'bg-brand-teal text-white border-brand-teal'
+                          ? 'bg-primary text-white border-primary'
                           : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
                       }`}
                     >
@@ -753,14 +761,29 @@ export const MyHRPage: React.FC<MyHRPageProps> = ({ section: propSection }) => {
           </div>
         </div>
       )}
+      </div>
 
       {/* Payslip Document Modal */}
       {selectedPayslip && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto animate-in fade-in">
-          <div className="w-full max-w-3xl my-8">
+        <div className="payslip-modal-container fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto animate-in fade-in print:static print:inset-auto print:z-auto print:bg-transparent print:p-0 print:m-0 print:overflow-visible print:block">
+          <div className="payslip-modal-content w-full max-w-3xl my-8 print:my-0 print:max-w-none print:w-full">
             <PayslipDocument
               item={selectedPayslip}
-              periodLabel="September 2026"
+              periodLabel={selectedPayslip.periodLabel || 'Pay Period'}
+              schoolName={schoolIdentity.name}
+              schoolCode={schoolIdentity.code}
+              verifiedSchool={
+                schoolIdentity.status === 'verified' && schoolIdentity.schoolId && schoolIdentity.name
+                  ? {
+                      id: schoolIdentity.schoolId,
+                      name: schoolIdentity.name,
+                      code: schoolIdentity.code,
+                    }
+                  : null
+              }
+              schoolIdentityStatus={schoolIdentity.status}
+              runStatus={selectedPayslip.runStatus}
+              runSchoolId={selectedPayslip.schoolId}
               onClose={() => setSelectedPayslip(null)}
             />
           </div>

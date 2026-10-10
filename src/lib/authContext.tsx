@@ -24,13 +24,22 @@ const DEV_ROLE_KEY = 'somacampus_dev_role';
 
 function readDevRoleOverride(): UserRole | null {
   if (!import.meta.env.DEV || typeof window === 'undefined') return null;
-  const saved = localStorage.getItem(DEV_ROLE_KEY);
-  return saved ? (saved as UserRole) : null;
+  // localStorage can be absent in some SSR/test shells — never throw on read.
+  try {
+    const saved = window.localStorage?.getItem(DEV_ROLE_KEY);
+    return saved ? (saved as UserRole) : null;
+  } catch {
+    return null;
+  }
 }
 
 function clearDevRoleOverride(): void {
   if (typeof window === 'undefined') return;
-  localStorage.removeItem(DEV_ROLE_KEY);
+  try {
+    window.localStorage?.removeItem(DEV_ROLE_KEY);
+  } catch {
+    /* ignore quota / privacy-mode failures */
+  }
 }
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -108,6 +117,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const signIn = async (email: string, password: string) => {
     try {
+      // Cross-audit P1: a DEV role override must never survive a real login
+      // (only signOut cleared it — stale persona hijacked the next user).
+      clearDevRoleOverride();
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) {
         return { error };

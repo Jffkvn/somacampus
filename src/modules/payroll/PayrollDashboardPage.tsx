@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { PayrollVariancePanel } from './PayrollVariancePanel';
 import { payrollService } from './payrollService';
 import {
   PayrollPeriod,
@@ -13,6 +14,7 @@ import { Button } from '../../components/ui/Button';
 import { LoadingState } from '../../components/ui/LoadingState';
 import { PayslipDocument } from './PayslipDocument';
 import { useAuth } from '../../lib/authContext';
+import { useSchoolIdentity } from '../../lib/useSchoolIdentity';
 import { useToast } from '../../components/ui/Toast';
 import { SlideToConfirm } from '../../components/ui/SlideToConfirm';
 import {
@@ -38,6 +40,9 @@ export const PayrollDashboardPage: React.FC = () => {
   const toast = useToast();
   const effectiveSchoolId = schoolId ?? PILOT_SCHOOL_ID;
 
+  // Institution school identity with sequence-tracking and honest fail-closed query contract
+  const schoolIdentity = useSchoolIdentity(schoolId);
+
   const [periods, setPeriods] = useState<PayrollPeriod[]>([]);
   const [selectedPeriodId, setSelectedPeriodId] = useState<string>('');
   const [activeRun, setActiveRun] = useState<SchoolPayrollRun | null>(null);
@@ -50,6 +55,11 @@ export const PayrollDashboardPage: React.FC = () => {
     estimatedBaseSalary: number;
     employeeNames: string[];
   } | null>(null);
+
+  // Invalidate selected payslip immediately whenever school or period changes
+  useEffect(() => {
+    setSelectedPayslipItem(null);
+  }, [effectiveSchoolId, selectedPeriodId]);
 
   async function loadData() {
     try {
@@ -187,7 +197,12 @@ export const PayrollDashboardPage: React.FC = () => {
 
   return (
     <div className="space-y-8 animate-in fade-in duration-300">
-      {/* Top Header & Actions */}
+      <div className={`space-y-8 ${selectedPayslipItem ? 'print:hidden' : ''}`}>
+        {/* AI-1: rule variance vs last two months — before bursar approve */}
+        {activeRun && (
+          <PayrollVariancePanel schoolId={effectiveSchoolId} runId={activeRun.id} />
+        )}
+        {/* Top Header & Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200/80">
         <div>
           <div className="flex items-center gap-2">
@@ -538,14 +553,29 @@ export const PayrollDashboardPage: React.FC = () => {
           </CardContent>
         </Card>
       )}
+      </div>
 
       {/* Payslip Modal View */}
       {selectedPayslipItem && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto animate-in fade-in">
-          <div className="w-full max-w-3xl my-8">
+        <div className="payslip-modal-container fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto animate-in fade-in print:static print:inset-auto print:z-auto print:bg-transparent print:p-0 print:m-0 print:overflow-visible print:block">
+          <div className="payslip-modal-content w-full max-w-3xl my-8 print:my-0 print:max-w-none print:w-full">
             <PayslipDocument
               item={selectedPayslipItem}
               periodLabel={activeRun?.periodLabel}
+              schoolName={schoolIdentity.name}
+              schoolCode={schoolIdentity.code}
+              verifiedSchool={
+                schoolIdentity.status === 'verified' && schoolIdentity.schoolId && schoolIdentity.name
+                  ? {
+                      id: schoolIdentity.schoolId,
+                      name: schoolIdentity.name,
+                      code: schoolIdentity.code,
+                    }
+                  : null
+              }
+              schoolIdentityStatus={schoolIdentity.status}
+              runStatus={activeRun?.status}
+              runSchoolId={activeRun?.schoolId}
               onClose={() => setSelectedPayslipItem(null)}
             />
           </div>
