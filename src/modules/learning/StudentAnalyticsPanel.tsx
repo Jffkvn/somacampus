@@ -103,7 +103,7 @@ export const StudentAnalyticsPanel: React.FC<StudentAnalyticsPanelProps> = ({
             <div>
               <CardTitle>
                 <span className="inline-flex items-center gap-2">
-                  <FileSearch className="w-4 h-4 text-brand-teal" /> Claims with evidence
+                  <FileSearch className="w-4 h-4 text-primary" /> Claims with evidence
                 </span>
               </CardTitle>
               <CardDescription>Uncitable claims show “Not enough evidence”.</CardDescription>
@@ -150,7 +150,7 @@ export const StudentAnalyticsPanel: React.FC<StudentAnalyticsPanelProps> = ({
               </div>
             )}
 
-            <Link to="/teacher/today" className="text-sm font-semibold text-brand-teal hover:underline">
+            <Link to="/teacher/today" className="text-sm font-semibold text-primary hover:underline">
               Back to today
             </Link>
           </CardContent>

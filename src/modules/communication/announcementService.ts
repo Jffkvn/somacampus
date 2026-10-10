@@ -257,16 +257,18 @@ export const announcementService = {
   },
 
   /**
-   * Hard delete. Principal-only at the client gate (RLS manage policy also
-   * allows admin — the client restricts to principal deliberately so that
-   * cancelling stays the default and deletion is exceptional).
+   * Archive-Never-Delete (Trust Gate #5): principal "delete" expires the
+   * announcement now so feeds hide it. The row remains as operational history.
    */
   async deleteAnnouncement(announcementId: string, actorRole: UserRole): Promise<void> {
     if (isMockEnv()) throw new Error('Announcements are unavailable in a mock environment.');
     if (actorRole !== 'principal') {
-      throw new Error('Only the principal may permanently delete announcements. Use cancel instead.');
+      throw new Error('Only the principal may remove announcements from feeds. Use cancel instead.');
     }
-    const { error } = await supabase.from('school_announcements').delete().eq('id', announcementId);
+    const { error } = await supabase
+      .from('school_announcements')
+      .update({ expires_at: new Date().toISOString() })
+      .eq('id', announcementId);
     if (error) {
       throw new Error(`deleteAnnouncement: ${error.message}`);
     }

@@ -36,7 +36,8 @@ export interface RecordFeePaymentPayload {
   amount: number;
   paymentDate: string;
   paymentChannel: FeePayment['paymentChannel'];
-  paymentReference: string;
+  /** Provider slip/tx id for bank/MoMo; cash may omit. Never fabricate. */
+  paymentReference?: string | null;
   payerName?: string;
   payerPhone?: string;
   notes?: string;
@@ -133,7 +134,11 @@ export const financeService = {
    * yet (overpayments / payments arriving before charges exist). Surfaced on
    * the ledger so it is never silently forgotten.
    */
-  async getUnallocatedCredit(schoolId: string): Promise<number> {
+  /**
+   * Returns the sum, or **null** when the credit could not be loaded.
+   * Callers must not treat null as "no credit" (Trust Gate #1).
+   */
+  async getUnallocatedCredit(schoolId: string): Promise<number | null> {
     if (isMockEnv()) {
       return financeFixtureStore.payments
         .filter((p) => p.unallocatedAmount && p.unallocatedAmount > 0)
@@ -149,7 +154,7 @@ export const financeService = {
       return ((data || []) as any[]).reduce((sum, p) => sum + Number(p.unallocated_amount ?? 0), 0);
     } catch (err) {
       console.warn('Failed to load unallocated credit:', err);
-      return 0;
+      return null;
     }
   },
 

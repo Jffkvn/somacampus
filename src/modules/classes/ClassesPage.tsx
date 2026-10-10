@@ -174,7 +174,7 @@ export const ClassesPage: React.FC = () => {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search classes or streams..."
-              className="w-full pl-10 pr-4 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-brand-teal/40"
+              className="w-full pl-10 pr-4 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
             />
           </div>
 
@@ -192,7 +192,7 @@ export const ClassesPage: React.FC = () => {
                     onClick={() => setSelectedClassId(cls.id)}
                     className={`w-full text-left p-4 rounded-2xl border transition-all duration-200 ${
                       isSelected
-                        ? 'border-brand-teal bg-teal-50/40 shadow-sm'
+                        ? 'border-primary bg-surface-tint/50 shadow-sm border-l-4'
                         : 'border-slate-200/80 bg-white hover:border-slate-300'
                     }`}
                   >
@@ -210,7 +210,7 @@ export const ClassesPage: React.FC = () => {
                     <div className="mt-3 w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
                       <div
                         className={`h-1.5 rounded-full ${
-                          percentFull >= 90 ? 'bg-amber-500' : 'bg-brand-teal'
+                          percentFull >= 90 ? 'bg-amber-500' : 'bg-primary'
                         }`}
                         style={{ width: `${percentFull}%` }}
                       />
@@ -247,7 +247,7 @@ export const ClassesPage: React.FC = () => {
                     <div>
                       <div className="flex items-center gap-2">
                         <h2 className="text-xl font-extrabold text-slate-900">{classDetail.name}</h2>
-                        <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-teal-100 text-teal-800">
+                        <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-surface-tint text-primary font-medium">
                           {classDetail.stageLevel}
                         </span>
                       </div>
@@ -273,7 +273,7 @@ export const ClassesPage: React.FC = () => {
                   {/* Class Teacher Card */}
                   <div className="flex items-center justify-between p-3.5 rounded-xl bg-white border border-slate-200/80 shadow-xs">
                     <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-teal-50 border border-teal-200 flex items-center justify-center text-teal-700">
+                      <div className="w-9 h-9 rounded-xl bg-surface-tint border border-line-decorative flex items-center justify-center text-primary">
                         <UserCheck className="w-4 h-4" />
                       </div>
                       <div>
@@ -343,7 +343,7 @@ export const ClassesPage: React.FC = () => {
                           onClick={() => setSelectedStreamId(s.id)}
                           className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors ${
                             selectedStreamId === s.id
-                              ? 'bg-brand-teal text-white'
+                              ? 'bg-primary text-white'
                               : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                           }`}
                         >
@@ -393,7 +393,7 @@ export const ClassesPage: React.FC = () => {
                                 <td className="py-3 px-4 font-bold text-slate-900">
                                   <Link
                                     to={`/students/${pupil.studentId}`}
-                                    className="hover:text-brand-teal transition-colors"
+                                    className="hover:text-primary transition-colors"
                                   >
                                     {pupil.fullName}
                                   </Link>

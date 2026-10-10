@@ -46,10 +46,12 @@
  * fee UI is ever added to that page, it MUST be wrapped in
  * shouldShowStudentFeeRow / canViewStudentFees before render.
  *
- * FAIL-CLOSED NOTE (Issue 4): canAccessPath stays default-ALLOW for
- * unlisted paths (flipping to deny-by-default could lock legitimate
- * academic pages). Fail-closed coverage for money routes lives in the
- * TEST suite: teacher-privacy.test.tsx extracts every route path declared
+ * FAIL-CLOSED NOTE (Issue 4, tightened 2026-09-23): canAccessPath still
+ * default-ALLOWs unlisted paths (flipping wholesale to deny-by-default
+ * could lock legitimate academic pages), but staff workspaces, the student
+ * directory, assessments and report builders are now explicitly listed
+ * (cross-audit P0). Fail-closed coverage for money + staff routes lives in
+ * the TEST suite: teacher-privacy.test.tsx extracts every route path declared
  * in App.tsx and asserts each /fees|payroll|expenses|finance|admin|
  * dashboard|payslip path is either allowlisted here (teacher-denied) or
  * explicitly declared open (self-service HR, own-data only). A future
@@ -147,6 +149,19 @@ export const ROUTE_ROLE_ALLOWLIST: Array<{ prefix: string; roles: UserRole[] }> 
   // Slice 2 Task 2C HR approvals & operator console: admin/principal only.
   { prefix: '/administration/hr/approvals', roles: ['admin', 'principal'] },
   { prefix: '/people/hr/approvals', roles: ['admin', 'principal'] },
+  // Cross-audit P0 (MiMo×Gemini 2026-09-23): default-allow leaked staff
+  // workspaces and the full student directory to student/parent/bursar.
+  // Staff academic surfaces are locked here; families use /parent/* and
+  // /student/* only. Longest-prefix keeps /students/new admin/principal.
+  { prefix: '/students', roles: ['teacher', 'admin', 'principal'] },
+  { prefix: '/teacher', roles: ['teacher', 'admin', 'principal'] },
+  { prefix: '/teaching', roles: ['teacher', 'admin', 'principal'] },
+  { prefix: '/assessments', roles: ['teacher', 'admin', 'principal'] },
+  { prefix: '/intelligence', roles: ['teacher', 'admin', 'principal'] },
+  // Report builder is staff; issued/slip stay readable by the family too.
+  { prefix: '/reports/issued', roles: ['parent', 'teacher', 'admin', 'principal', 'bursar'] },
+  { prefix: '/reports/slip', roles: ['parent', 'teacher', 'admin', 'principal', 'bursar'] },
+  { prefix: '/reports', roles: ['teacher', 'admin', 'principal'] },
 ];
 
 /** Longest-prefix match so /fees/import wins over /fees. */

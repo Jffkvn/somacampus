@@ -76,7 +76,7 @@ export const LiveLessonsMonitorPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => window.location.reload()}
-                className="text-xs font-semibold text-brand-teal hover:underline"
+                className="text-xs font-semibold text-primary hover:underline"
               >
                 Retry
               </button>
@@ -92,7 +92,7 @@ export const LiveLessonsMonitorPage: React.FC = () => {
     <div className="space-y-8 animate-in fade-in duration-300">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200/80">
         <div>
-          <span className="text-xs font-semibold uppercase tracking-wider text-brand-teal">
+          <span className="text-xs font-semibold uppercase tracking-wider text-primary">
             Academics • Live Monitor
           </span>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-1">

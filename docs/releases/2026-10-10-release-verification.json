@@ -1,0 +1,63 @@
+{
+  "date": "2026-10-10T10:57:49.874298+00:00",
+  "scope": "Reviewed release packaging, GitHub only",
+  "base": "f6ed963561b8208892ef675def88597619756b4d",
+  "verification_environment": "Temporary staged-source snapshot with fresh npm ci; no inherited node_modules or private .env; explicit unit/build mock Supabase settings",
+  "install": {
+    "command": "npm ci --no-audit --no-fund",
+    "exit": 0
+  },
+  "gate": {
+    "command": "npm run verify:all",
+    "exit": 0,
+    "tests_passed": 1033,
+    "tests_skipped": 26,
+    "test_files_passed": 127,
+    "test_files_skipped": 5,
+    "migration_safety_warnings": 18
+  },
+  "build": {
+    "command": "npm run build",
+    "exit": 0,
+    "existing_large_bundle_warning": true
+  },
+  "diff_check": {
+    "command": "git diff --cached --check",
+    "exit": 0
+  },
+  "credential_scan": {
+    "scope": "Selected public release files, known private environment credentials and former demo login literal",
+    "hits": 0
+  },
+  "focused_login_regression": {
+    "tests": 4,
+    "before": "3 failed / 1 passed",
+    "after": "4 passed"
+  },
+  "manual_helpers": {
+    "node_syntax_checks": "passed",
+    "live_mutating_probes": "not rerun"
+  },
+  "database": {
+    "project": "vhivioulpbdyaynkqpja",
+    "read_only": true,
+    "local_migration_count": 137,
+    "live_migration_count": 137,
+    "missing_local_versions": [],
+    "superseded_at": true,
+    "quiz_publish_rpc": true,
+    "quiz_save_rpc": true
+  },
+  "review": {
+    "release_inventory": "credential-bearing exploratory files and raw personal/financial captures excluded",
+    "packaging_changes": "independent review found no actionable regressions"
+  },
+  "limits": [
+    "26 existing live-gated tests skipped in ordinary unit run",
+    "No full browser walkthrough repeated",
+    "Historical scoped issue/report, security and rebrand evidence retained",
+    "No populated live employee self-service payslip capture repeated",
+    "No hosting or deployment: owner confirmed GitHub-only scope",
+    "Preview worksheet/import/audit routes remain"
+  ]
+}

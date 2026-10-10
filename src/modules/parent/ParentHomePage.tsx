@@ -12,6 +12,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { parentService, type ParentOnlineOverview } from './parentService';
 import type { ParentChildSummary, ParentChildOverview } from '../../types/domain';
 import { useAuth } from '../../lib/authContext';
+import { useSchoolIdentity } from '../../lib/useSchoolIdentity';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../../components/ui/Card';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { StatusPill, type StatusVariant } from '../../components/ui/StatusPill';
@@ -120,13 +121,13 @@ const ExplainToggle: React.FC<{ text: string; nouns: string[] }> = ({ text, noun
   const [explained, setExplained] = useState<string | null>(null);
   if (explained !== null) {
     return (
-      <div className="mt-2 rounded-lg bg-teal-50 border border-teal-100 px-3 py-2">
-        <p className="text-[11px] font-bold text-brand-teal uppercase mb-1">Simplified explanation (read-only)</p>
+      <div className="mt-2 rounded-lg bg-surface-tint/60 border border-line px-3 py-2">
+        <p className="text-[11px] font-bold text-primary uppercase mb-1">Simplified explanation (read-only)</p>
         <p className="text-slate-700">{explained}</p>
         <button
           type="button"
           onClick={() => setExplained(null)}
-          className="mt-1 text-xs font-bold text-brand-teal underline"
+          className="mt-1 text-xs font-bold text-primary underline"
         >
           Hide
         </button>
@@ -137,7 +138,7 @@ const ExplainToggle: React.FC<{ text: string; nouns: string[] }> = ({ text, noun
     <button
       type="button"
       onClick={() => setExplained(explainFeedback(text, nouns).text)}
-      className="mt-1 text-xs font-bold text-brand-teal underline"
+      className="mt-1 text-xs font-bold text-primary underline"
     >
       Explain simply
     </button>
@@ -146,6 +147,7 @@ const ExplainToggle: React.FC<{ text: string; nouns: string[] }> = ({ text, noun
 
 export const ParentHomePage: React.FC = () => {
   const { schoolId } = useAuth();
+  const schoolIdentity = useSchoolIdentity(schoolId);
   const [children, setChildren] = useState<ParentChildSummary[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [overview, setOverview] = useState<ParentChildOverview | null>(null);
@@ -217,7 +219,7 @@ export const ParentHomePage: React.FC = () => {
   }, [loadOverview]);
 
   if (loadingChildren) {
-    return <LoadingState label="Loading your children..." />;
+    return <LoadingState label="Loading your children — this can take a moment on first sign-in..." />;
   }
 
   if (error && children.length === 0 && !overview) {
@@ -238,7 +240,11 @@ export const ParentHomePage: React.FC = () => {
     return (
       <div className="space-y-6">
         <PageHeader
-          eyebrow="Family Portal"
+          eyebrow={
+            schoolIdentity.status === 'verified' && schoolIdentity.name
+              ? schoolIdentity.name
+              : 'Family Portal'
+          }
           title="Home & Overview"
         />
         <EmptyState
@@ -255,7 +261,11 @@ export const ParentHomePage: React.FC = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
       <PageHeader
-        eyebrow="Family Portal"
+        eyebrow={
+          schoolIdentity.status === 'verified' && schoolIdentity.name
+            ? schoolIdentity.name
+            : 'Family Portal'
+        }
         title="Home & Overview"
         description={`Learning progress, attendance, online learning, fees and activities for your ${children.length > 1 ? 'children' : 'child'}.`}
       />
@@ -270,7 +280,7 @@ export const ParentHomePage: React.FC = () => {
               onClick={() => setSelectedId(c.studentId)}
               className={`px-4 py-2 text-sm font-semibold rounded-full border transition-colors ${
                 c.studentId === selected.studentId
-                  ? 'bg-brand-teal text-white border-brand-teal'
+                  ? 'bg-primary text-white border-primary shadow-sm'
                   : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
               }`}
             >
@@ -302,8 +312,8 @@ export const ParentHomePage: React.FC = () => {
         <div className="space-y-6">
           <Card>
             <CardContent className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-2xl bg-teal-50 border border-teal-100 flex items-center justify-center shrink-0">
-                <span className="text-lg font-bold text-brand-teal">{overview.child.name.charAt(0).toUpperCase()}</span>
+              <div className="w-12 h-12 rounded-2xl bg-surface-tint border border-line flex items-center justify-center shrink-0">
+                <span className="text-lg font-bold text-primary">{overview.child.name.charAt(0).toUpperCase()}</span>
               </div>
               <div>
                 <p className="text-base font-bold text-slate-900">{overview.child.name}</p>
@@ -316,7 +326,7 @@ export const ParentHomePage: React.FC = () => {
             <CardHeader>
               <div>
                 <CardTitle>
-                  <span className="inline-flex items-center gap-2"><BookOpen className="w-4 h-4 text-brand-teal" /> Learning</span>
+                  <span className="inline-flex items-center gap-2"><BookOpen className="w-4 h-4 text-primary" /> Learning</span>
                 </CardTitle>
                 <CardDescription>Recent class notes, teacher observations and assignments.</CardDescription>
               </div>
@@ -385,7 +395,7 @@ export const ParentHomePage: React.FC = () => {
             <CardHeader>
               <div>
                 <CardTitle>
-                  <span className="inline-flex items-center gap-2"><CalendarCheck className="w-4 h-4 text-brand-teal" /> Attendance</span>
+                  <span className="inline-flex items-center gap-2"><CalendarCheck className="w-4 h-4 text-primary" /> Attendance</span>
                 </CardTitle>
                 <CardDescription>Daily attendance record for this term.</CardDescription>
               </div>
@@ -420,7 +430,7 @@ export const ParentHomePage: React.FC = () => {
             <CardHeader>
               <div>
                 <CardTitle>
-                  <span className="inline-flex items-center gap-2"><Wifi className="w-4 h-4 text-brand-teal" /> Online Learning</span>
+                  <span className="inline-flex items-center gap-2"><Wifi className="w-4 h-4 text-primary" /> Online Learning</span>
                 </CardTitle>
                 <CardDescription>Upcoming online sessions, participation and teacher feedback.</CardDescription>
               </div>
@@ -517,7 +527,7 @@ export const ParentHomePage: React.FC = () => {
             <CardHeader>
               <div>
                 <CardTitle>
-                  <span className="inline-flex items-center gap-2"><Wallet className="w-4 h-4 text-brand-teal" /> Fee Statement</span>
+                  <span className="inline-flex items-center gap-2"><Wallet className="w-4 h-4 text-primary" /> Fee Statement</span>
                 </CardTitle>
                 <CardDescription>Read-only statement. For payment options, please visit the school office.</CardDescription>
               </div>
@@ -589,7 +599,7 @@ export const ParentHomePage: React.FC = () => {
             <CardHeader>
               <div>
                 <CardTitle>
-                  <span className="inline-flex items-center gap-2"><Trophy className="w-4 h-4 text-brand-teal" /> Activities</span>
+                  <span className="inline-flex items-center gap-2"><Trophy className="w-4 h-4 text-primary" /> Activities</span>
                 </CardTitle>
                 <CardDescription>Club participation and clearance status.</CardDescription>
               </div>

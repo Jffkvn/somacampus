@@ -23,7 +23,7 @@ const STEPS = ['Personal', 'Employment', 'Subjects', 'Review'] as const;
 type Step = (typeof STEPS)[number];
 
 const inputClass =
-  'w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-brand-teal/40 focus:border-brand-teal/50 transition-all';
+  'w-full px-3.5 py-2.5 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50 transition-all';
 const labelClass = 'block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5';
 
 export interface HireStaffWizardPageProps {
@@ -226,7 +226,7 @@ export const HireStaffWizardPage: React.FC<HireStaffWizardPageProps> = ({
               <div
                 className={`w-8 h-8 rounded-xl flex items-center justify-center text-xs font-bold transition-all ${
                   isActive
-                    ? 'bg-brand-teal text-white shadow-sm ring-2 ring-brand-teal/20'
+                    ? 'bg-primary text-white shadow-sm ring-2 ring-primary/20'
                     : isDone
                     ? 'bg-emerald-500 text-white'
                     : 'bg-slate-100 text-slate-400'
@@ -265,7 +265,7 @@ export const HireStaffWizardPage: React.FC<HireStaffWizardPageProps> = ({
         <Card>
           <CardHeader>
             <CardTitle className="text-lg flex items-center gap-2">
-              <User className="w-5 h-5 text-brand-teal" />
+              <User className="w-5 h-5 text-primary" />
               <span>Personal & Contact Information</span>
             </CardTitle>
             <CardDescription>Legal name and contact details for the employee's dossier</CardDescription>
@@ -384,7 +384,7 @@ export const HireStaffWizardPage: React.FC<HireStaffWizardPageProps> = ({
         <Card>
           <CardHeader>
             <CardTitle className="text-lg flex items-center gap-2">
-              <Briefcase className="w-5 h-5 text-brand-teal" />
+              <Briefcase className="w-5 h-5 text-primary" />
               <span>Employment & Compensation</span>
             </CardTitle>
             <CardDescription>Designation, department, contract terms, and agreed remuneration</CardDescription>
@@ -432,7 +432,7 @@ export const HireStaffWizardPage: React.FC<HireStaffWizardPageProps> = ({
                   onChange={(e) => setIsTeacher(e.target.checked)}
                   className="sr-only peer"
                 />
-                <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand-teal"></div>
+                <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
               </label>
             </div>
 
@@ -489,7 +489,7 @@ export const HireStaffWizardPage: React.FC<HireStaffWizardPageProps> = ({
             {/* Compensation & Remuneration */}
             <div className="pt-4 border-t border-slate-200 space-y-3">
               <div className="flex items-center gap-2">
-                <DollarSign className="w-4 h-4 text-brand-teal" />
+                <DollarSign className="w-4 h-4 text-primary" />
                 <span className="text-sm font-bold text-slate-900">Agreed Remuneration & Pay Terms</span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -543,7 +543,7 @@ export const HireStaffWizardPage: React.FC<HireStaffWizardPageProps> = ({
         <Card>
           <CardHeader>
             <CardTitle className="text-lg flex items-center gap-2">
-              <BookOpen className="w-5 h-5 text-brand-teal" />
+              <BookOpen className="w-5 h-5 text-primary" />
               <span>Official Subject Appointments</span>
             </CardTitle>
             <CardDescription>
@@ -567,7 +567,7 @@ export const HireStaffWizardPage: React.FC<HireStaffWizardPageProps> = ({
                       onClick={() => toggleSubject(sub.id)}
                       className={`p-3.5 rounded-xl border cursor-pointer transition-all flex items-center justify-between ${
                         isChecked
-                          ? 'bg-brand-teal/5 border-brand-teal ring-1 ring-brand-teal/30'
+                          ? 'bg-surface-tint border-primary ring-1 ring-primary/30'
                           : 'bg-white border-slate-200 hover:border-slate-300'
                       }`}
                     >
@@ -575,7 +575,7 @@ export const HireStaffWizardPage: React.FC<HireStaffWizardPageProps> = ({
                         <div
                           className={`w-5 h-5 rounded-md flex items-center justify-center text-xs font-bold transition-colors ${
                             isChecked
-                              ? 'bg-brand-teal text-white'
+                              ? 'bg-primary text-white'
                               : 'border border-slate-300 bg-white'
                           }`}
                         >
@@ -607,7 +607,7 @@ export const HireStaffWizardPage: React.FC<HireStaffWizardPageProps> = ({
         <Card className="space-y-6">
           <CardHeader>
             <CardTitle className="text-lg flex items-center gap-2">
-              <CheckCircle2 className="w-5 h-5 text-brand-teal" />
+              <CheckCircle2 className="w-5 h-5 text-primary" />
               <span>Review & Onboarding Checklist</span>
             </CardTitle>
             <CardDescription>Confirm staff information before recording employment</CardDescription>
@@ -733,7 +733,8 @@ export const HireStaffWizardPage: React.FC<HireStaffWizardPageProps> = ({
             type="button"
             onClick={handleSubmit}
             disabled={isSubmitting}
-            className="bg-brand-teal hover:bg-brand-tealDark text-white font-bold"
+            variant="primary"
+            className="font-bold"
           >
             {isSubmitting ? 'Creating Staff Member...' : 'Confirm & Hire Staff Member'}
           </Button>

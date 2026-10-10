@@ -100,7 +100,7 @@ export const StaffDetailPage: React.FC = () => {
         <p className="text-sm text-slate-500">{error || 'Unable to locate this employee record.'}</p>
         <Link
           to="/staff"
-          className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-bold text-white bg-brand-teal rounded-xl"
+          className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-bold text-white bg-primary hover:bg-primary-hover rounded-xl"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Back to Staff Directory</span>
@@ -175,7 +175,7 @@ export const StaffDetailPage: React.FC = () => {
         <CardContent className="p-6">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5">
             <div className="flex items-center gap-4">
-              <div className="w-16 h-16 rounded-2xl bg-brand-teal/10 text-brand-teal flex items-center justify-center font-extrabold text-xl tracking-wider flex-shrink-0">
+              <div className="w-16 h-16 rounded-2xl bg-surface-tint text-primary flex items-center justify-center font-extrabold text-xl tracking-wider flex-shrink-0">
                 {initials}
               </div>
               <div className="space-y-1">
@@ -223,7 +223,7 @@ export const StaffDetailPage: React.FC = () => {
               {dossier.personal.phone && (
                 <a
                   href={`tel:${dossier.personal.phone}`}
-                  className="inline-flex items-center gap-1.5 text-slate-600 hover:text-brand-teal transition-colors font-medium"
+                  className="inline-flex items-center gap-1.5 text-slate-600 hover:text-primary transition-colors font-medium"
                 >
                   <Phone className="w-3.5 h-3.5 text-slate-400" />
                   <span>{dossier.personal.phone}</span>
@@ -232,7 +232,7 @@ export const StaffDetailPage: React.FC = () => {
               {dossier.personal.email && (
                 <a
                   href={`mailto:${dossier.personal.email}`}
-                  className="inline-flex items-center gap-1.5 text-slate-600 hover:text-brand-teal transition-colors font-medium"
+                  className="inline-flex items-center gap-1.5 text-slate-600 hover:text-primary transition-colors font-medium"
                 >
                   <Mail className="w-3.5 h-3.5 text-slate-400" />
                   <span>{dossier.personal.email}</span>
@@ -256,7 +256,7 @@ export const StaffDetailPage: React.FC = () => {
           onClick={() => setActiveTab('personal')}
           className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-all whitespace-nowrap ${
             activeTab === 'personal'
-              ? 'border-brand-teal text-brand-teal'
+              ? 'border-primary text-primary'
               : 'border-transparent text-slate-500 hover:text-slate-900'
           }`}
         >
@@ -269,7 +269,7 @@ export const StaffDetailPage: React.FC = () => {
           onClick={() => setActiveTab('employment')}
           className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-all whitespace-nowrap ${
             activeTab === 'employment'
-              ? 'border-brand-teal text-brand-teal'
+              ? 'border-primary text-primary'
               : 'border-transparent text-slate-500 hover:text-slate-900'
           }`}
         >
@@ -282,7 +282,7 @@ export const StaffDetailPage: React.FC = () => {
           onClick={() => setActiveTab('subjects')}
           className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-all whitespace-nowrap ${
             activeTab === 'subjects'
-              ? 'border-brand-teal text-brand-teal'
+              ? 'border-primary text-primary'
               : 'border-transparent text-slate-500 hover:text-slate-900'
           }`}
         >
@@ -295,7 +295,7 @@ export const StaffDetailPage: React.FC = () => {
           onClick={() => setActiveTab('leave')}
           className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-all whitespace-nowrap ${
             activeTab === 'leave'
-              ? 'border-brand-teal text-brand-teal'
+              ? 'border-primary text-primary'
               : 'border-transparent text-slate-500 hover:text-slate-900'
           }`}
         >
@@ -309,7 +309,7 @@ export const StaffDetailPage: React.FC = () => {
             onClick={() => setActiveTab('payroll')}
             className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-all whitespace-nowrap ${
               activeTab === 'payroll'
-                ? 'border-brand-teal text-brand-teal'
+                ? 'border-primary text-primary'
                 : 'border-transparent text-slate-500 hover:text-slate-900'
             }`}
           >
@@ -323,7 +323,7 @@ export const StaffDetailPage: React.FC = () => {
           onClick={() => setActiveTab('documents')}
           className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-all whitespace-nowrap ${
             activeTab === 'documents'
-              ? 'border-brand-teal text-brand-teal'
+              ? 'border-primary text-primary'
               : 'border-transparent text-slate-500 hover:text-slate-900'
           }`}
         >
@@ -338,7 +338,7 @@ export const StaffDetailPage: React.FC = () => {
           <Card>
             <CardHeader className="pb-3">
               <CardTitle className="text-base flex items-center gap-2">
-                <User className="w-4 h-4 text-brand-teal" />
+                <User className="w-4 h-4 text-primary" />
                 <span>Demographic & Contact Records</span>
               </CardTitle>
             </CardHeader>
@@ -390,7 +390,7 @@ export const StaffDetailPage: React.FC = () => {
           <Card>
             <CardHeader className="pb-3">
               <CardTitle className="text-base flex items-center gap-2">
-                <Briefcase className="w-4 h-4 text-brand-teal" />
+                <Briefcase className="w-4 h-4 text-primary" />
                 <span>Employment Terms & Qualification History</span>
               </CardTitle>
             </CardHeader>
@@ -422,7 +422,7 @@ export const StaffDetailPage: React.FC = () => {
 
               <div className="mt-4 p-4 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <GraduationCap className="w-5 h-5 text-brand-teal" />
+                  <GraduationCap className="w-5 h-5 text-primary" />
                   <div>
                     <span className="text-xs text-slate-400 font-medium">Highest Qualification</span>
                     <p className="font-bold text-slate-900 text-sm">
@@ -463,7 +463,7 @@ export const StaffDetailPage: React.FC = () => {
             <CardHeader className="flex flex-row items-center justify-between pb-3">
               <div>
                 <CardTitle className="text-base flex items-center gap-2">
-                  <BookOpen className="w-4 h-4 text-brand-teal" />
+                  <BookOpen className="w-4 h-4 text-primary" />
                   <span>Official Curriculum Subject Appointments</span>
                 </CardTitle>
                 <p className="text-xs text-slate-500 mt-0.5">
@@ -473,12 +473,12 @@ export const StaffDetailPage: React.FC = () => {
               {canManage && (
                 <Button
                   type="button"
+                  variant="primary"
                   size="sm"
                   onClick={() => setShowAppointModal(true)}
-                  className="gap-1.5 bg-brand-teal text-white"
+                  leftIcon={<Plus className="w-3.5 h-3.5" />}
                 >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Appoint Subject</span>
+                  Appoint Subject
                 </Button>
               )}
             </CardHeader>
@@ -492,7 +492,7 @@ export const StaffDetailPage: React.FC = () => {
                   {dossier.officialSubjects.map((sub) => (
                     <div
                       key={sub.id}
-                      className="p-4 rounded-xl border border-slate-200 bg-white hover:border-brand-teal/40 transition-all flex items-center justify-between"
+                      className="p-4 rounded-xl border border-slate-200 bg-white hover:border-primary/40 transition-all flex items-center justify-between"
                     >
                       <div className="space-y-1 min-w-0">
                         <span className="font-bold text-sm text-slate-900 block truncate">
@@ -528,7 +528,7 @@ export const StaffDetailPage: React.FC = () => {
           <Card>
             <CardHeader className="pb-3">
               <CardTitle className="text-base flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-brand-teal" />
+                <Calendar className="w-4 h-4 text-primary" />
                 <span>Active Timetable Allocations</span>
               </CardTitle>
             </CardHeader>
@@ -566,7 +566,7 @@ export const StaffDetailPage: React.FC = () => {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-3">
             <CardTitle className="text-base flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-brand-teal" />
+              <Calendar className="w-4 h-4 text-primary" />
               <span>Leave Entitlements & Balances</span>
             </CardTitle>
             {canManage && (
@@ -598,12 +598,12 @@ export const StaffDetailPage: React.FC = () => {
                       <span className="font-mono text-[10px] text-slate-400">{leave.code}</span>
                     </div>
                     <div className="flex items-baseline gap-1">
-                      <span className="text-2xl font-black text-brand-teal">{leave.remainingDays}</span>
+                      <span className="text-2xl font-black text-primary">{leave.remainingDays}</span>
                       <span className="text-xs text-slate-400">/ {leave.annualAllowance} days</span>
                     </div>
                     <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
                       <div
-                        className="bg-brand-teal h-full rounded-full"
+                        className="bg-primary h-full rounded-full"
                         style={{
                           width: `${Math.min(
                             100,
@@ -626,7 +626,7 @@ export const StaffDetailPage: React.FC = () => {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-3">
             <CardTitle className="text-base flex items-center gap-2">
-              <DollarSign className="w-4 h-4 text-brand-teal" />
+              <DollarSign className="w-4 h-4 text-primary" />
               <span>Payroll Profile & Statutory Setup</span>
             </CardTitle>
             <div className="flex items-center gap-2">
@@ -645,7 +645,7 @@ export const StaffDetailPage: React.FC = () => {
               )}
               <Link
                 to="/payroll"
-                className="inline-flex items-center gap-1 text-xs font-bold text-brand-teal hover:underline ml-2"
+                className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline ml-2"
               >
                 <span>Open Payroll Engine</span>
                 <ExternalLink className="w-3.5 h-3.5" />
@@ -737,7 +737,7 @@ export const StaffDetailPage: React.FC = () => {
           <CardHeader className="flex flex-row items-center justify-between pb-3">
             <div>
               <CardTitle className="text-base flex items-center gap-2">
-                <FileText className="w-4 h-4 text-brand-teal" />
+                <FileText className="w-4 h-4 text-primary" />
                 <span>Personnel Records & Verification Documents</span>
               </CardTitle>
               <p className="text-xs text-slate-500 mt-0.5">
@@ -747,12 +747,12 @@ export const StaffDetailPage: React.FC = () => {
             {canManage && (
               <Button
                 type="button"
+                variant="primary"
                 size="sm"
                 onClick={() => setShowUploadModal(true)}
-                className="gap-1.5 bg-brand-teal text-white"
+                leftIcon={<Plus className="w-3.5 h-3.5" />}
               >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Upload Document</span>
+                Upload Document
               </Button>
             )}
           </CardHeader>
@@ -766,7 +766,7 @@ export const StaffDetailPage: React.FC = () => {
                 {dossier.documents.map((doc) => (
                   <div
                     key={doc.id}
-                    className="p-4 rounded-xl border border-slate-200 bg-white hover:border-brand-teal/40 transition-all flex items-center justify-between"
+                    className="p-4 rounded-xl border border-slate-200 bg-white hover:border-primary/40 transition-all flex items-center justify-between"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <div className="p-2.5 rounded-xl bg-slate-100 text-slate-600">

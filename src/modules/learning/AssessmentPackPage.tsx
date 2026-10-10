@@ -73,7 +73,7 @@ export const AssessmentPackPage: React.FC<AssessmentPackPageProps> = ({ packId, 
               <div>
                 <CardTitle>
                   <span className="inline-flex items-center gap-2">
-                    <Target className="w-4 h-4 text-brand-teal" /> Objective rollup
+                    <Target className="w-4 h-4 text-primary" /> Objective rollup
                   </span>
                 </CardTitle>
                 <CardDescription>

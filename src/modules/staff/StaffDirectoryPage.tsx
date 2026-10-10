@@ -129,7 +129,7 @@ export const StaffDirectoryPage: React.FC = () => {
             placeholder="Search by name, employee #, department, subject, or qualification..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-10 pr-4 py-2.5 text-sm rounded-xl border border-slate-200 bg-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-teal/40 focus:border-brand-teal/50 transition-all"
+            className="w-full pl-10 pr-4 py-2.5 text-sm rounded-xl border border-slate-200 bg-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50 transition-all"
           />
         </div>
 
@@ -175,7 +175,7 @@ export const StaffDirectoryPage: React.FC = () => {
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value as any)}
           aria-label="Filter staff by employment status"
-          className="px-3.5 py-2 text-sm rounded-xl border border-slate-200 bg-white text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-brand-teal/40 transition-all"
+          className="px-3.5 py-2 text-sm rounded-xl border border-slate-200 bg-white text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition-all"
         >
           <option value="all">All Statuses</option>
           <option value="active">Active Only</option>
@@ -245,11 +245,11 @@ export const StaffDirectoryPage: React.FC = () => {
                           to={`/staff/${emp.id}`}
                           className="flex items-center gap-3 group no-underline"
                         >
-                          <div className="w-8 h-8 rounded-lg bg-brand-teal/10 text-brand-teal flex items-center justify-center text-[11px] font-bold tracking-wide flex-shrink-0">
+                          <div className="w-8 h-8 rounded-lg bg-surface-tint text-primary flex items-center justify-center text-[11px] font-bold tracking-wide flex-shrink-0">
                             {initials}
                           </div>
                           <div className="min-w-0">
-                            <p className="font-semibold text-slate-900 truncate group-hover:text-brand-teal transition-colors">
+                            <p className="font-semibold text-slate-900 truncate group-hover:text-primary transition-colors">
                               {emp.fullName}
                             </p>
                             <p className="text-[11px] text-slate-500 truncate">
@@ -304,7 +304,7 @@ export const StaffDirectoryPage: React.FC = () => {
                         <Link
                           to={`/staff/${emp.id}`}
                           aria-label={`Open dossier for ${emp.fullName}`}
-                          className="inline-flex p-1.5 rounded-lg text-slate-400 hover:text-brand-teal hover:bg-brand-teal/10 transition-colors"
+                          className="inline-flex p-1.5 rounded-lg text-slate-400 hover:text-primary hover:bg-surface-tint transition-colors"
                         >
                           <ArrowRight className="w-4 h-4" />
                         </Link>

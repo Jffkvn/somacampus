@@ -65,7 +65,10 @@ export const ExamMarkEntryPage: React.FC<ExamMarkEntryPageProps> = ({ sittingId 
         score,
         maxMarks: sitting.maxMarks,
       });
-      await load();
+      // Optimistic local patch — a full reload discarded other rows mid-edit.
+      setCandidates((prev) =>
+        prev.map((c) => (c.studentId === studentId ? { ...c, score } : c)),
+      );
     } catch (err: any) {
       setError(err?.message ?? 'Could not save mark');
     } finally {
@@ -142,7 +145,7 @@ export const ExamMarkEntryPage: React.FC<ExamMarkEntryPageProps> = ({ sittingId 
             <div>
               <CardTitle>
                 <span className="inline-flex items-center gap-2">
-                  <FileSpreadsheet className="w-4 h-4 text-brand-teal" /> Mark sheet
+                  <FileSpreadsheet className="w-4 h-4 text-primary" /> Mark sheet
                 </span>
               </CardTitle>
               <CardDescription>
@@ -214,7 +217,7 @@ export const ExamMarkEntryPage: React.FC<ExamMarkEntryPageProps> = ({ sittingId 
             Or paste mark-sheet text (manual read)
           </label>
           <textarea
-            className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white"
+            className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
             rows={4}
             value={sheetText}
             onChange={(e) => setSheetText(e.target.value)}
@@ -227,12 +230,16 @@ export const ExamMarkEntryPage: React.FC<ExamMarkEntryPageProps> = ({ sittingId 
             <Button
               type="button"
               size="sm"
-              disabled={!confirmedLabels.length}
+              variant="primary"
+              disabled={!confirmedLabels.length && Object.keys(editedScores).length === 0}
               onClick={() => void applyConfirmed()}
-              className="bg-brand-teal text-white"
             >
               Confirm selected
             </Button>
+            <p className="text-xs text-slate-500">
+              High-confidence rows can be ticked in bulk. Low-confidence rows need a hand-typed mark before save.
+              Nothing enters the gradebook until you confirm.
+            </p>
           </div>
           {suggestions.length > 0 && (
             <ul className="divide-y divide-slate-100 text-sm">
@@ -241,7 +248,7 @@ export const ExamMarkEntryPage: React.FC<ExamMarkEntryPageProps> = ({ sittingId 
                   <label className="flex items-center gap-2">
                     <input
                       type="checkbox"
-                      disabled={!canBulkConfirm(s)}
+                      disabled={!canBulkConfirm(s) && editedScores[s.studentLabel.trim().toLowerCase()] == null}
                       checked={confirmedLabels.includes(s.studentLabel)}
                       onChange={(e) =>
                         setConfirmedLabels((prev) =>
@@ -268,6 +275,11 @@ export const ExamMarkEntryPage: React.FC<ExamMarkEntryPageProps> = ({ sittingId 
                         inputMode="decimal"
                         placeholder="mark"
                         aria-label={`Edit mark for ${s.studentLabel}`}
+                        defaultValue={
+                          editedScores[s.studentLabel.trim().toLowerCase()] != null
+                            ? String(editedScores[s.studentLabel.trim().toLowerCase()])
+                            : ''
+                        }
                         onChange={(e) => {
                           const v = Number(e.target.value);
                           setEditedScores((prev) => ({
@@ -310,7 +322,7 @@ function CandidateRow({
       <td className="py-2 font-semibold text-slate-800">{candidate.studentName ?? candidate.studentId}</td>
       <td className="py-2 text-right">
         <input
-          className="w-20 px-2 py-1.5 text-sm rounded-lg border border-slate-200 bg-white text-right"
+          className="w-20 px-2 py-1.5 text-sm rounded-lg border border-line-field bg-white text-right focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary"
           inputMode="decimal"
           value={value}
           onChange={(e) => setValue(e.target.value)}

@@ -256,7 +256,7 @@ export const TeacherTodayPage: React.FC = () => {
       {/* Top Greeting & Arrival Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200/80">
         <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-wider text-brand-teal">
+          <p className="text-xs font-semibold uppercase tracking-wider text-primary">
             Teacher Workspace
           </p>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-1">
@@ -310,8 +310,8 @@ export const TeacherTodayPage: React.FC = () => {
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-teal-50 border border-teal-100">
-              <Users className="w-5 h-5 text-brand-teal" />
+            <div className="p-2 rounded-xl bg-surface-tint/60 border border-line/70">
+              <Users className="w-5 h-5 text-primary" />
             </div>
             <div>
               <h2 className="text-lg font-bold text-slate-900 tracking-tight">
@@ -342,16 +342,16 @@ export const TeacherTodayPage: React.FC = () => {
               return (
                 <Card
                   key={cr.classId}
-                  className="border-brand-teal/30 bg-gradient-to-br from-teal-50/40 via-white to-white shadow-sm hover:border-brand-teal/50 transition-all"
+                  className="border-line/70 bg-gradient-to-br from-surface-tint/30 via-white to-white shadow-sm hover:border-primary/50 transition-all"
                 >
                   <CardHeader className="pb-3 border-b border-slate-100">
                     <div className="flex items-start justify-between">
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="text-xs font-bold uppercase tracking-wider text-brand-teal">
+                          <span className="text-xs font-bold uppercase tracking-wider text-primary">
                             Form / Class Teacher
                           </span>
-                          <span className="text-xs font-medium px-2 py-0.5 rounded-md bg-teal-100/70 text-teal-800">
+                          <span className="text-xs font-medium px-2 py-0.5 rounded-md bg-surface-tint text-primary font-semibold">
                             Preferred Recorder
                           </span>
                         </div>
@@ -496,10 +496,10 @@ export const TeacherTodayPage: React.FC = () => {
             <CardHeader className="border-b-0 pb-2">
               <div className="flex items-center gap-2">
                 <span className="relative flex h-3 w-3">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-teal-400 opacity-75" />
-                  <span className="relative inline-flex rounded-full h-3 w-3 bg-brand-teal" />
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary/40 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-3 w-3 bg-primary" />
                 </span>
-                <span className="text-xs font-bold uppercase tracking-wider text-brand-teal">
+                <span className="text-xs font-bold uppercase tracking-wider text-primary">
                   Current Scheduled Lesson
                 </span>
               </div>
@@ -589,7 +589,7 @@ export const TeacherTodayPage: React.FC = () => {
                   key={entry.id}
                   className={`p-4 rounded-2xl border transition-all duration-150 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
                     isCurrent
-                      ? 'bg-white border-brand-teal/40 shadow-sm ring-1 ring-brand-teal/20'
+                      ? 'bg-white border-primary/40 shadow-sm ring-1 ring-primary/20'
                       : 'bg-white/80 border-slate-200/80 hover:border-slate-300'
                   }`}
                 >
@@ -605,7 +605,7 @@ export const TeacherTodayPage: React.FC = () => {
                           {entry.className}
                         </span>
                         <span className="text-slate-300">•</span>
-                        <span className="text-sm font-semibold text-brand-teal">
+                        <span className="text-sm font-semibold text-primary">
                           {entry.subjectName}
                         </span>
                       </div>
@@ -639,7 +639,7 @@ export const TeacherTodayPage: React.FC = () => {
             <Card>
               <CardHeader className="pb-3">
                 <CardTitle className="text-sm font-bold flex items-center gap-2">
-                  <Calendar className="w-4 h-4 text-brand-teal" />
+                  <Calendar className="w-4 h-4 text-primary" />
                   Today's School Events
                 </CardTitle>
               </CardHeader>
@@ -672,7 +672,7 @@ export const TeacherTodayPage: React.FC = () => {
             {/* Modal Header */}
             <div className="p-6 border-b border-slate-100 flex items-center justify-between">
               <div>
-                <span className="text-xs font-bold uppercase tracking-wider text-brand-teal">
+                <span className="text-xs font-bold uppercase tracking-wider text-primary">
                   Daily Class Attendance
                 </span>
                 <h3 className="text-xl font-extrabold text-slate-900 mt-0.5">
@@ -693,7 +693,7 @@ export const TeacherTodayPage: React.FC = () => {
 
             {/* Modal Content / Roster List */}
             <div className="p-6 overflow-y-auto space-y-4 flex-1">
-              <div className="p-3 rounded-xl bg-teal-50/60 border border-teal-100 text-xs text-teal-900 flex items-center justify-between">
+              <div className="p-3 rounded-xl bg-surface-tint/60 border border-line text-xs text-ink flex items-center justify-between">
                 <span>Total Class Enrollment: <strong>{roster.length} Students</strong></span>
                 <span>
                   Present: <strong className="text-emerald-700">{roster.filter((r) => r.status === 'present').length}</strong> |

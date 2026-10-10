@@ -135,7 +135,7 @@ export const LearningCoachPanel: React.FC<LearningCoachPanelProps> = ({
           <div>
             <CardTitle>
               <span className="inline-flex items-center gap-2">
-                <UserCheck className="w-4 h-4 text-brand-teal" /> Learning Coach
+                <UserCheck className="w-4 h-4 text-primary" /> Learning Coach
               </span>
             </CardTitle>
             <CardDescription>Coaching is turned off for this school stage.</CardDescription>
@@ -151,7 +151,7 @@ export const LearningCoachPanel: React.FC<LearningCoachPanelProps> = ({
         <div>
           <CardTitle>
             <span className="inline-flex items-center gap-2">
-              <UserCheck className="w-4 h-4 text-brand-teal" /> Learning Coach
+              <UserCheck className="w-4 h-4 text-primary" /> Learning Coach
             </span>
           </CardTitle>
           <CardDescription>
@@ -174,7 +174,7 @@ export const LearningCoachPanel: React.FC<LearningCoachPanelProps> = ({
 
         {target != null && settings?.capabilities.signOffHours && (
           <div className="rounded-xl border border-slate-100 bg-slate-50/60 px-4 py-3 flex items-center gap-3">
-            <Clock3 className="w-4 h-4 text-brand-teal shrink-0" />
+            <Clock3 className="w-4 h-4 text-primary shrink-0" />
             <div>
               <p className="text-[11px] uppercase tracking-wide text-slate-400">This week (signed)</p>
               <p className="text-lg font-bold text-slate-900">
@@ -198,7 +198,7 @@ export const LearningCoachPanel: React.FC<LearningCoachPanelProps> = ({
                 value={hoursInput}
                 onChange={(e) => setHoursInput(e.target.value)}
                 placeholder="Hours"
-                className="px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white"
+                className="px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
                 aria-label="Coaching hours to sign off"
               />
               <input
@@ -207,7 +207,7 @@ export const LearningCoachPanel: React.FC<LearningCoachPanelProps> = ({
                 onChange={(e) => setNoteInput(e.target.value)}
                 placeholder="Note (optional)"
                 maxLength={500}
-                className="px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white"
+                className="px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
                 aria-label="Coach note"
               />
             </div>

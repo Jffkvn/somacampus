@@ -341,7 +341,7 @@ export const AssignmentReviewPage: React.FC = () => {
         <div className="p-4 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm mb-4">
           {error ?? 'Assignment not found'}
         </div>
-        <Link to="/teaching/assignments" className="text-teal-700 text-sm font-medium hover:underline">
+        <Link to="/teaching/assignments" className="text-primary text-sm font-medium hover:underline">
           &larr; Back to Assignments
         </Link>
       </div>
@@ -382,7 +382,7 @@ export const AssignmentReviewPage: React.FC = () => {
             <div className="flex items-center gap-2 mb-1.5">
               <span
                 className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full ${
-                  isFormal ? 'bg-indigo-100 text-indigo-800' : 'bg-teal-100 text-teal-800'
+                  isFormal ? 'bg-indigo-100 text-indigo-800' : 'bg-surface-tint text-primary border border-primary/20'
                 }`}
               >
                 {isFormal ? 'Formal Graded Assessment' : 'Diagnostic Learning Evidence'}
@@ -437,9 +437,9 @@ export const AssignmentReviewPage: React.FC = () => {
               <p className="text-xs text-amber-700 font-medium">Excused / Exempt</p>
               <p className="text-lg font-bold text-amber-800">{assignment.excusedCount ?? 0}</p>
             </div>
-            <div className="p-2.5 bg-teal-50 rounded-lg border border-teal-100">
-              <p className="text-xs text-teal-700 font-medium">Reviewed</p>
-              <p className="text-lg font-bold text-teal-800">{assignment.reviewedCount ?? 0}</p>
+            <div className="p-2.5 bg-surface-tint/60 rounded-lg border border-primary/20">
+              <p className="text-xs text-primary font-medium">Reviewed</p>
+              <p className="text-lg font-bold text-primary">{assignment.reviewedCount ?? 0}</p>
             </div>
           </div>
         </CardContent>
@@ -505,7 +505,7 @@ export const AssignmentReviewPage: React.FC = () => {
                       <td className="py-3 px-4">
                         <Link
                           to={`/students/${sub.studentId}`}
-                          className="font-semibold text-slate-900 hover:text-teal-700 underline-offset-2 hover:underline"
+                          className="font-semibold text-slate-900 hover:text-primary underline-offset-2 hover:underline"
                         >
                           {sub.studentName ?? 'Student'}
                         </Link>
@@ -520,7 +520,7 @@ export const AssignmentReviewPage: React.FC = () => {
                           onChange={(e) =>
                             handleUpdateParticipation(sub.id, e.target.value as ParticipationStatus)
                           }
-                          className="px-2 py-1 border border-slate-200 rounded text-xs bg-white focus:outline-none focus:ring-1 focus:ring-teal-600"
+                          className="px-2 py-1 border border-slate-200 rounded text-xs bg-white focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/50"
                         >
                           <option value="expected">Expected</option>
                           <option value="excused">Excused</option>
@@ -536,7 +536,7 @@ export const AssignmentReviewPage: React.FC = () => {
                           onChange={(e) =>
                             handleUpdateSubmissionStatus(sub.id, e.target.value as SubmissionStatus)
                           }
-                          className="px-2 py-1 border border-slate-200 rounded text-xs bg-white focus:outline-none focus:ring-1 focus:ring-teal-600 font-medium"
+                          className="px-2 py-1 border border-slate-200 rounded text-xs bg-white focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/50 font-medium"
                         >
                           <option value="pending">Pending</option>
                           <option value="submitted">Submitted</option>
@@ -555,7 +555,7 @@ export const AssignmentReviewPage: React.FC = () => {
                               prev.map((s) => (s.id === sub.id ? { ...s, workType: val } : s))
                             );
                           }}
-                          className="w-full px-1.5 py-0.5 border border-slate-200 rounded text-[11px] bg-slate-50 text-slate-700 focus:outline-none focus:ring-1 focus:ring-teal-600"
+                          className="w-full px-1.5 py-0.5 border border-slate-200 rounded text-[11px] bg-slate-50 text-slate-700 focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/50"
                         >
                           <option value="notebook">Physical Notebook</option>
                           <option value="written">Written Sheet</option>
@@ -572,7 +572,7 @@ export const AssignmentReviewPage: React.FC = () => {
                             );
                           }}
                           placeholder="e.g. Workbook Page 42, fraction diagrams"
-                          className="w-full px-2 py-1 border border-slate-200 rounded text-xs focus:outline-none focus:ring-1 focus:ring-teal-600"
+                          className="w-full px-2 py-1 border border-slate-200 rounded text-xs focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/50"
                         />
                       </td>
 
@@ -612,7 +612,7 @@ export const AssignmentReviewPage: React.FC = () => {
                             );
                           }}
                           placeholder="Feedback comment..."
-                          className="w-full px-2 py-1 border border-slate-200 rounded text-xs focus:outline-none focus:ring-1 focus:ring-teal-600"
+                          className="w-full px-2 py-1 border border-slate-200 rounded text-xs focus:outline-none focus:ring-1 focus:ring-primary/40 focus:border-primary/50"
                         />
                       </td>
 
@@ -655,9 +655,9 @@ export const AssignmentReviewPage: React.FC = () => {
                             size="sm"
                             onClick={() => handleOpenAiExtract(sub)}
                             disabled={writesBlocked}
-                            className="text-[11px] h-7 px-2 border-teal-600 text-teal-800 bg-teal-50 hover:bg-teal-100 flex items-center gap-1 font-semibold"
+                            className="text-[11px] h-7 px-2 border-primary/20 text-primary bg-surface-tint hover:bg-surface-tint/80 flex items-center gap-1 font-semibold"
                           >
-                            <Sparkles className="w-3 h-3 text-teal-600 shrink-0" />
+                            <Sparkles className="w-3 h-3 text-primary shrink-0" />
                             AI Evidence
                           </Button>
                         </div>
@@ -676,7 +676,7 @@ export const AssignmentReviewPage: React.FC = () => {
         <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-xl shadow-xl max-w-md w-full p-6 space-y-4 border border-slate-200 animate-in fade-in zoom-in-95">
             <div>
-              <p className="text-xs font-semibold text-teal-700 uppercase tracking-wider">
+              <p className="text-xs font-semibold text-primary uppercase tracking-wider">
                 Capture Classroom Evidence
               </p>
               <h3 className="text-lg font-bold text-slate-900">
@@ -701,7 +701,7 @@ export const AssignmentReviewPage: React.FC = () => {
                 <select
                   value={obsType}
                   onChange={(e) => setObsType(e.target.value as ObservationType)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs bg-white focus:outline-none focus:ring-2 focus:ring-teal-600"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs bg-white focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
                 >
                   <option value="learning_progress">Learning Progress / General</option>
                   <option value="misconception">Misconception / Obstacle</option>
@@ -722,7 +722,7 @@ export const AssignmentReviewPage: React.FC = () => {
                   onChange={(e) => setObsText(e.target.value)}
                   placeholder="e.g. Demonstrated strong spatial reasoning when resolving fraction pieces..."
                   required
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-teal-600"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
                 />
               </div>
 
@@ -740,7 +740,6 @@ export const AssignmentReviewPage: React.FC = () => {
                   variant="primary"
                   size="sm"
                   disabled={isSavingObs || writesBlocked}
-                  className="bg-teal-700 hover:bg-teal-800 text-white"
                 >
                   {isSavingObs ? 'Saving...' : 'Save Observation'}
                 </Button>
@@ -755,12 +754,12 @@ export const AssignmentReviewPage: React.FC = () => {
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-xl w-full shadow-2xl overflow-hidden border border-slate-200 animate-in fade-in zoom-in-95 max-h-[90vh] flex flex-col">
             {/* Modal Header */}
-            <div className="px-5 py-4 bg-gradient-to-r from-teal-800 to-teal-900 text-white flex items-center justify-between shrink-0">
+            <div className="px-5 py-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2">
-                <Sparkles className="w-5 h-5 text-teal-300 shrink-0" />
+                <Sparkles className="w-5 h-5 text-accent shrink-0" />
                 <div>
                   <h3 className="text-base font-bold">AI Evidence Extraction & Next Steps</h3>
-                  <p className="text-[11px] text-teal-200">
+                  <p className="text-[11px] text-slate-300">
                     Student: {aiExtractSubmission.studentName} ({aiExtractSubmission.admissionNumber})
                   </p>
                 </div>
@@ -768,7 +767,7 @@ export const AssignmentReviewPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setAiExtractSubmission(null)}
-                className="text-teal-200 hover:text-white p-1"
+                className="text-slate-400 hover:text-white p-1"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -788,7 +787,7 @@ export const AssignmentReviewPage: React.FC = () => {
               <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-1 text-slate-700">
                 <p>
                   <strong>Curriculum Objective:</strong>{' '}
-                  <span className="font-mono text-teal-800 font-bold">
+                  <span className="font-mono text-primary font-bold">
                     {assignment.curriculumObjectiveCode || '5Nn.01'}
                   </span>{' '}
                   — {assignment.curriculumObjectiveTitle || 'Cambridge Primary Standard'}
@@ -807,7 +806,7 @@ export const AssignmentReviewPage: React.FC = () => {
               {/* Extraction State */}
               {isExtractingAi ? (
                 <div className="p-8 text-center space-y-2">
-                  <div className="w-6 h-6 border-2 border-teal-600 border-t-transparent rounded-full animate-spin mx-auto" />
+                  <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin mx-auto" />
                   <p className="text-slate-600 font-medium">
                     Extracting qualitative observations from the teacher-entered work summary...
                   </p>
@@ -833,7 +832,7 @@ export const AssignmentReviewPage: React.FC = () => {
                       <select
                         value={aiDraftObsType}
                         onChange={(e) => setAiDraftObsType(e.target.value as ObservationType)}
-                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs bg-white focus:outline-none focus:ring-2 focus:ring-teal-600"
+                        className="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs bg-white focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
                       >
                         <option value="misconception">Misconception / Conceptual Friction</option>
                         <option value="learning_progress">Learning Progress / Mastery</option>
@@ -850,7 +849,7 @@ export const AssignmentReviewPage: React.FC = () => {
                         rows={3}
                         value={aiDraftObsText}
                         onChange={(e) => setAiDraftObsText(e.target.value)}
-                        className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-teal-600 font-normal leading-relaxed"
+                        className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50 font-normal leading-relaxed"
                       />
                     </div>
 
@@ -877,7 +876,6 @@ export const AssignmentReviewPage: React.FC = () => {
                           size="sm"
                           disabled={isApprovingObs || !aiDraftObsText.trim() || writesBlocked}
                           onClick={handleApproveObservation}
-                          className="bg-teal-700 hover:bg-teal-800 text-white font-medium"
                         >
                           {isApprovingObs ? 'Recording...' : 'Approve & Record Evidence'}
                         </Button>

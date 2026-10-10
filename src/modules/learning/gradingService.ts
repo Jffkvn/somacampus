@@ -27,6 +27,7 @@ function mapScale(r: any): GradingScale {
     subjectWeights: r.subject_weights ?? {},
     divisions: Array.isArray(r.divisions) ? r.divisions : [],
     rounding: r.rounding ?? 'whole',
+    isDefault: Boolean(r.is_default),
   };
 }
 

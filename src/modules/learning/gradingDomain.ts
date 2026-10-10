@@ -26,6 +26,7 @@ export interface GradingScale {
   /** aggregate_division only: classification labels by aggregate score. */
   divisions?: Array<{ maxAggregate: number; label: string }>;
   rounding?: 'whole' | 'one_decimal';
+  isDefault?: boolean;
 }
 
 export interface SubjectMark {
@@ -175,6 +176,17 @@ export const DEFAULT_BANDS: GradeBand[] = [
   { minPct: 60, maxPct: 69, grade: 'C', points: 3 },
   { minPct: 50, maxPct: 59, grade: 'D', points: 4 },
   { minPct: 0, maxPct: 49, grade: 'E', points: 5 },
+];
+
+/** Optional Cambridge-style letter bands (schools may replace). */
+export const CAMBRIDGE_BANDS: GradeBand[] = [
+  { minPct: 90, maxPct: 100, grade: 'A*', points: 1 },
+  { minPct: 80, maxPct: 89, grade: 'A', points: 2 },
+  { minPct: 70, maxPct: 79, grade: 'B', points: 3 },
+  { minPct: 60, maxPct: 69, grade: 'C', points: 4 },
+  { minPct: 50, maxPct: 59, grade: 'D', points: 5 },
+  { minPct: 40, maxPct: 49, grade: 'E', points: 6 },
+  { minPct: 0, maxPct: 39, grade: 'U', points: 9 },
 ];
 
 export const UG_DIVISION_PRESET: Array<{ maxAggregate: number; label: string }> = [

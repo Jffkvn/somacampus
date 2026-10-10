@@ -107,7 +107,7 @@ export const OfficeHoursPanel: React.FC<OfficeHoursPanelProps> = ({
         <div>
           <CardTitle>
             <span className="inline-flex items-center gap-2">
-              <CalendarClock className="w-4 h-4 text-brand-teal" /> Office hours
+              <CalendarClock className="w-4 h-4 text-primary" /> Office hours
             </span>
           </CardTitle>
           <CardDescription>

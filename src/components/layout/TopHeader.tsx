@@ -16,6 +16,7 @@ export interface TopHeaderProps {
   userName?: string;
   userEmail?: string;
   onSignOut?: () => void;
+  schoolName?: string | null;
 }
 
 export const TopHeader: React.FC<TopHeaderProps> = ({
@@ -25,6 +26,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   userName = 'Sarah Namukasa',
   userEmail = 'sarah.n@graceschool.ac.ug',
   onSignOut,
+  schoolName,
 }) => {
   const [showRoleMenu, setShowRoleMenu] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
@@ -92,22 +94,24 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   ];
 
   return (
-    <header className="sticky top-0 z-30 h-18 glass-panel border-b border-slate-200/80 px-4 lg:px-8 flex items-center justify-between print:hidden" data-print="hide">
+    <header className="sticky top-0 z-30 h-18 glass-panel border-b border-line/60 px-4 lg:px-8 flex items-center justify-between print:hidden" data-print="hide">
       {/* Left: Mobile hamburger & breadcrumb/school pill */}
       <div className="flex items-center gap-3">
         <button
           onClick={onMobileMenuToggle}
-          className="lg:hidden p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+          className="lg:hidden p-2 rounded-xl text-text-muted hover:text-ink hover:bg-surface-tint/40"
           aria-label="Toggle navigation menu"
         >
           <Menu className="w-5 h-5" />
         </button>
 
-        <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100/70 border border-slate-200/60 text-xs text-slate-700">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-          <span className="font-semibold text-slate-900">Academic Year 2026-2027</span>
-          <span className="text-slate-400">•</span>
-          <span>Cambridge Primary</span>
+        <div className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl bg-surface-tint/60 border border-line/60 text-xs text-ink max-w-[170px] sm:max-w-none">
+          <span className="w-2 h-2 rounded-full bg-success animate-pulse shrink-0" />
+          <span className="font-semibold text-ink truncate">
+            {schoolName || 'SomaCampus'}
+          </span>
+          <span className="text-text-muted hidden sm:inline">•</span>
+          <span className="hidden sm:inline">Academic Year 2026-2027</span>
         </div>
       </div>
 
@@ -118,21 +122,21 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           <div className="relative">
             <button
               onClick={() => setShowRoleMenu(!showRoleMenu)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-50 border border-teal-200/80 text-teal-800 text-xs font-semibold hover:bg-teal-100/80 transition-colors shadow-sm"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-tint border border-line text-ink text-xs font-semibold hover:bg-surface-tint/80 transition-colors shadow-2xs"
               title="Development Persona Preview"
             >
-              <Sparkles className="w-3.5 h-3.5 text-brand-teal" />
+              <Sparkles className="w-3.5 h-3.5 text-primary" />
               <span className="capitalize">Role: {currentRole}</span>
-              <ChevronDown className="w-3.5 h-3.5 text-teal-600" />
+              <ChevronDown className="w-3.5 h-3.5 text-text-muted" />
             </button>
 
             {showRoleMenu && (
-              <div className="absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-xl border border-slate-200/80 p-2 z-50 animate-in fade-in zoom-in-95">
-                <div className="px-3 py-2 border-b border-slate-100 mb-1">
-                  <p className="text-[11px] font-bold tracking-wider uppercase text-slate-400">
+              <div className="absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-xl border border-line/70 p-2 z-50 animate-in fade-in zoom-in-95">
+                <div className="px-3 py-2 border-b border-line/50 mb-1">
+                  <p className="text-[11px] font-bold tracking-wider uppercase text-text-muted">
                     Dev Persona Switcher
                   </p>
-                  <p className="text-[10px] text-amber-600 font-medium mt-0.5">
+                  <p className="text-[10px] text-warning-text font-medium mt-0.5">
                     Isolated to dev mode; not used in production auth.
                   </p>
                 </div>
@@ -147,12 +151,12 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                       className={cn(
                         'w-full text-left px-3 py-2 rounded-xl text-xs transition-colors flex flex-col',
                         currentRole === r.id
-                          ? 'bg-brand-teal/10 text-brand-teal font-semibold'
-                          : 'text-slate-700 hover:bg-slate-50'
+                          ? 'bg-primary/10 text-primary font-semibold'
+                          : 'text-ink/80 hover:bg-surface-tint/40'
                       )}
                     >
                       <span>{r.label}</span>
-                      <span className="text-[10px] text-slate-400 font-normal">{r.desc}</span>
+                      <span className="text-[10px] text-text-muted font-normal">{r.desc}</span>
                     </button>
                   ))}
                 </div>
@@ -165,29 +169,29 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
         <div className="relative">
           <button
             onClick={handleBellToggle}
-            className="relative p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
+            className="relative p-2 rounded-xl text-text-muted hover:text-ink hover:bg-surface-tint/40 transition-colors"
             aria-label="View notifications"
             aria-expanded={showBell}
           >
             <Bell className="w-5 h-5" />
             {unreadCount > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 min-w-5 h-5 px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-white">
+              <span className="absolute -top-0.5 -right-0.5 min-w-5 h-5 px-1 rounded-full bg-critical text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-white">
                 {unreadCount > 9 ? '9+' : unreadCount}
               </span>
             )}
           </button>
 
           {showBell && (
-            <div className="absolute right-0 mt-2 w-80 max-w-[90vw] bg-white rounded-2xl shadow-xl border border-slate-200/80 z-50 overflow-hidden animate-in fade-in zoom-in-95">
-              <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-                <p className="text-xs font-bold text-slate-900">
+            <div className="absolute right-0 mt-2 w-80 max-w-[90vw] bg-white rounded-2xl shadow-xl border border-line/70 z-50 overflow-hidden animate-in fade-in zoom-in-95">
+              <div className="px-4 py-3 border-b border-line/50 flex items-center justify-between">
+                <p className="text-xs font-bold text-ink">
                   Notifications{unreadCount > 0 ? ` (${unreadCount} unread)` : ''}
                 </p>
                 {unreadCount > 0 && (
                   <button
                     onClick={handleMarkAllRead}
                     disabled={isMarkingRead}
-                    className="flex items-center gap-1 text-[11px] font-semibold text-brand-teal hover:underline disabled:opacity-50"
+                    className="flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline disabled:opacity-50"
                   >
                     <CheckCheck className="w-3.5 h-3.5" />
                     <span>{isMarkingRead ? 'Marking…' : 'Mark all read'}</span>
@@ -196,7 +200,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
               </div>
               <div className="max-h-80 overflow-y-auto">
                 {feed.length === 0 ? (
-                  <p className="px-4 py-6 text-xs text-slate-500 text-center">
+                  <p className="px-4 py-6 text-xs text-text-muted text-center">
                     You're all caught up — no notifications.
                   </p>
                 ) : (
@@ -205,13 +209,13 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                       key={n.id}
                       className={cn(
                         'px-4 py-2.5 border-b border-slate-50 last:border-0',
-                        n.unread ? 'bg-teal-50/60' : 'bg-white'
+                        n.unread ? 'bg-surface-tint/60' : 'bg-white'
                       )}
                     >
-                      <p className={cn('text-xs', n.unread ? 'font-semibold text-slate-900' : 'text-slate-700')}>
+                      <p className={cn('text-xs', n.unread ? 'font-semibold text-ink' : 'text-text-muted')}>
                         {n.title}
                       </p>
-                      <p className="text-[10px] text-slate-400 mt-0.5">
+                      <p className="text-[10px] text-text-muted mt-0.5">
                         {n.createdAt ? new Date(n.createdAt).toLocaleDateString() : ''}
                       </p>
                     </div>
@@ -221,7 +225,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
               <Link
                 to="/notifications/preferences"
                 onClick={() => setShowBell(false)}
-                className="flex items-center justify-center gap-1.5 px-4 py-2.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-50 border-t border-slate-100"
+                className="flex items-center justify-center gap-1.5 px-4 py-2.5 text-[11px] font-semibold text-text-muted hover:bg-surface-tint/40 border-t border-line/50"
               >
                 <Settings2 className="w-3.5 h-3.5" />
                 <span>Notification preferences</span>
@@ -234,30 +238,30 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
         <div className="relative">
           <button
             onClick={() => setShowUserMenu(!showUserMenu)}
-            className="flex items-center gap-2 pl-2 pr-1 py-1 rounded-xl hover:bg-slate-100 transition-colors"
+            className="flex items-center gap-2 pl-2 pr-1 py-1 rounded-xl hover:bg-surface-tint/40 transition-colors"
           >
-            <div className="w-8 h-8 rounded-xl bg-brand-teal text-white flex items-center justify-center font-bold text-xs shadow-sm">
+            <div className="w-8 h-8 rounded-xl bg-primary text-white flex items-center justify-center font-bold text-xs shadow-sm">
               {userName.charAt(0)}
             </div>
             <div className="hidden md:block text-left leading-tight pr-1">
-              <p className="text-xs font-semibold text-slate-800">{userName}</p>
-              <p className="text-[10px] text-slate-500 capitalize">{currentRole}</p>
+              <p className="text-xs font-semibold text-ink">{userName}</p>
+              <p className="text-[10px] text-text-muted capitalize">{currentRole}</p>
             </div>
-            <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+            <ChevronDown className="w-3.5 h-3.5 text-text-muted" />
           </button>
 
           {showUserMenu && (
-            <div className="absolute right-0 mt-2 w-56 bg-white rounded-2xl shadow-xl border border-slate-200/80 p-2 z-50 animate-in fade-in zoom-in-95">
-              <div className="px-3 py-2 border-b border-slate-100">
-                <p className="text-xs font-semibold text-slate-900">{userName}</p>
-                <p className="text-[11px] text-slate-500 truncate">{userEmail}</p>
+            <div className="absolute right-0 mt-2 w-56 bg-white rounded-2xl shadow-xl border border-line/70 p-2 z-50 animate-in fade-in zoom-in-95">
+              <div className="px-3 py-2 border-b border-line/50">
+                <p className="text-xs font-semibold text-ink">{userName}</p>
+                <p className="text-[11px] text-text-muted truncate">{userEmail}</p>
               </div>
               <div className="pt-1">
                 <button
                   onClick={() => setShowUserMenu(false)}
-                  className="w-full text-left px-3 py-1.5 rounded-lg text-xs text-slate-700 hover:bg-slate-50 flex items-center gap-2"
+                  className="w-full text-left px-3 py-1.5 rounded-lg text-xs text-ink/80 hover:bg-surface-tint/40 flex items-center gap-2"
                 >
-                  <User className="w-3.5 h-3.5 text-slate-400" />
+                  <User className="w-3.5 h-3.5 text-text-muted" />
                   <span>My Profile & Preferences</span>
                 </button>
                 {onSignOut && (
@@ -266,7 +270,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                       setShowUserMenu(false);
                       onSignOut();
                     }}
-                    className="w-full text-left px-3 py-1.5 rounded-lg text-xs text-red-600 hover:bg-red-50 flex items-center gap-2 border-t border-slate-100 mt-1"
+                    className="w-full text-left px-3 py-1.5 rounded-lg text-xs text-critical hover:bg-critical-tint flex items-center gap-2 border-t border-line/50 mt-1"
                   >
                     <span>Sign Out</span>
                   </button>

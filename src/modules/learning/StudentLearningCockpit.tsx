@@ -88,7 +88,7 @@ export const StudentLearningCockpitPanels: React.FC<{
           <div>
             <CardTitle>
               <span className="inline-flex items-center gap-2">
-                <TrendingUp className="w-4 h-4 text-brand-teal" /> Progress
+                <TrendingUp className="w-4 h-4 text-primary" /> Progress
               </span>
             </CardTitle>
             <CardDescription>
@@ -119,12 +119,12 @@ export const StudentLearningCockpitPanels: React.FC<{
 
       {/* Next */}
       {next && (
-        <Card className="border-brand-teal/30 bg-teal-50/30">
+        <Card className="border-primary/30 bg-surface-tint/40">
           <CardHeader>
             <div>
               <CardTitle>
                 <span className="inline-flex items-center gap-2">
-                  <ArrowRight className="w-4 h-4 text-brand-teal" /> Next up
+                  <ArrowRight className="w-4 h-4 text-primary" /> Next up
                 </span>
               </CardTitle>
               <CardDescription>Start here first.</CardDescription>
@@ -148,7 +148,7 @@ export const StudentLearningCockpitPanels: React.FC<{
             <div>
               <CardTitle>
                 <span className="inline-flex items-center gap-2">
-                  <CalendarClock className="w-4 h-4 text-brand-teal" /> Today
+                  <CalendarClock className="w-4 h-4 text-primary" /> Today
                 </span>
               </CardTitle>
               <CardDescription>Work due or assigned today.</CardDescription>
@@ -173,7 +173,7 @@ export const StudentLearningCockpitPanels: React.FC<{
             <div>
               <CardTitle>
                 <span className="inline-flex items-center gap-2">
-                  <BookOpenCheck className="w-4 h-4 text-brand-teal" /> Due soon
+                  <BookOpenCheck className="w-4 h-4 text-primary" /> Due soon
                 </span>
               </CardTitle>
               <CardDescription>Due in the next 7 days.</CardDescription>
@@ -223,7 +223,7 @@ export const StudentLearningCockpitPanels: React.FC<{
             <div>
               <CardTitle>
                 <span className="inline-flex items-center gap-2">
-                  <MessageSquareText className="w-4 h-4 text-brand-teal" /> Feedback
+                  <MessageSquareText className="w-4 h-4 text-primary" /> Feedback
                 </span>
               </CardTitle>
               <CardDescription>Teacher marks and notes on your work.</CardDescription>
@@ -261,7 +261,7 @@ export const StudentLearningCockpitPanels: React.FC<{
           <div>
             <CardTitle>
               <span className="inline-flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-brand-teal" /> Learning
+                <CheckCircle2 className="w-4 h-4 text-primary" /> Learning
               </span>
             </CardTitle>
             <CardDescription>All your activities and assignments, soonest due first.</CardDescription>

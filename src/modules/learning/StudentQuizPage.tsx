@@ -1,15 +1,16 @@
-import React from 'react';
-import { useParams, Link } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { useParams, useSearchParams, Link } from 'react-router-dom';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { useAuth } from '../../lib/authContext';
 import { resolveStudentId } from './learningCockpitService';
 import { StudentQuizPanel } from './StudentQuizPanel';
 import { LoadingState } from '../../components/ui/LoadingState';
-import { useEffect, useState } from 'react';
 
 /** P2A-1 quiz route: /student/quiz/:quizId */
 export const StudentQuizPage: React.FC = () => {
   const { quizId } = useParams<{ quizId: string }>();
+  const [searchParams] = useSearchParams();
+  const attemptId = searchParams.get('attemptId') || undefined;
   const { schoolId, user } = useAuth();
   const [studentId, setStudentId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -35,7 +36,7 @@ export const StudentQuizPage: React.FC = () => {
       <div className="space-y-4">
         <PageHeader eyebrow="Assessments" title="Quiz" />
         <p className="text-sm text-rose-700">{error ?? 'Unavailable'}</p>
-        <Link to="/student/home" className="text-sm font-semibold text-brand-teal hover:underline">
+        <Link to="/student/home" className="text-sm font-semibold text-primary hover:underline">
           Back to home
         </Link>
       </div>
@@ -49,8 +50,16 @@ export const StudentQuizPage: React.FC = () => {
         title="Quiz"
         description="Deterministic answer-key scoring. No AI marks."
       />
-      <StudentQuizPanel schoolId={schoolId} studentId={studentId} quizId={quizId} />
-      <Link to="/student/home" className="text-sm font-semibold text-brand-teal hover:underline">
+      <StudentQuizPanel
+        schoolId={schoolId}
+        studentId={studentId}
+        quizId={quizId}
+        attemptId={attemptId}
+      />
+      <Link
+        to="/student/home"
+        className="text-sm font-semibold text-primary hover:underline"
+      >
         Back to home
       </Link>
     </div>

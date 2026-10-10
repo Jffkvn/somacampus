@@ -77,7 +77,7 @@ export const StudentDirectoryPage: React.FC = () => {
           canAdmit ? (
             <Link
               to="/students/new"
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-bold text-white bg-brand-teal hover:bg-brand-tealDark rounded-xl shadow-sm transition-all"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-bold text-white bg-primary hover:bg-primary-hover rounded-xl shadow-sm transition-all"
             >
               <UserPlus className="w-4 h-4" />
               <span>Admit Student</span>
@@ -95,7 +95,7 @@ export const StudentDirectoryPage: React.FC = () => {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by name, admission number, or class..."
-            className="w-full pl-10 pr-4 py-2.5 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-brand-teal/40 focus:border-brand-teal/50"
+            className="w-full pl-10 pr-4 py-2.5 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
           />
         </div>
 
@@ -105,7 +105,7 @@ export const StudentDirectoryPage: React.FC = () => {
             <select
               value={selectedClass}
               onChange={(e) => setSelectedClass(e.target.value)}
-              className="px-3 py-2.5 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-brand-teal/40 text-slate-700"
+              className="px-3 py-2.5 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50 text-slate-700"
             >
               <option value="all">All Classes ({rows.length})</option>
               {classOptions.map((c) => (
@@ -132,7 +132,7 @@ export const StudentDirectoryPage: React.FC = () => {
             <div className="pt-2">
               <Link
                 to="/students/new"
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-brand-teal hover:text-brand-tealDark bg-teal-50 border border-teal-200/80 rounded-xl"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-primary hover:text-primary-hover bg-surface-tint border border-primary/20 rounded-xl"
               >
                 <UserPlus className="w-3.5 h-3.5" />
                 <span>Admit your first student</span>
@@ -148,17 +148,17 @@ export const StudentDirectoryPage: React.FC = () => {
                 <Link
                   key={s.studentId}
                   to={`/students/${s.studentId}`}
-                  className="flex items-center justify-between gap-4 px-6 py-4 hover:bg-teal-50/40 transition-colors group"
+                  className="flex items-center justify-between gap-4 px-6 py-4 hover:bg-surface-tint/30 transition-colors group"
                 >
                   <div className="flex items-center gap-4 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-teal-50 border border-teal-100 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
-                      <span className="text-sm font-bold text-brand-teal">
+                    <div className="w-10 h-10 rounded-xl bg-surface-tint border border-primary/20 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                      <span className="text-sm font-bold text-primary">
                         {s.fullName.charAt(0).toUpperCase()}
                       </span>
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <p className="text-sm font-bold text-slate-900 truncate group-hover:text-brand-teal transition-colors">
+                        <p className="text-sm font-bold text-slate-900 truncate group-hover:text-primary transition-colors">
                           {s.fullName}
                         </p>
                         {s.status && s.status !== 'active' && (
@@ -177,10 +177,10 @@ export const StudentDirectoryPage: React.FC = () => {
                     </div>
                   </div>
                   <div className="flex items-center gap-3 shrink-0">
-                    <span className="text-xs font-semibold text-brand-teal opacity-0 group-hover:opacity-100 transition-opacity hidden sm:inline">
+                    <span className="text-xs font-semibold text-primary opacity-0 group-hover:opacity-100 transition-opacity hidden sm:inline">
                       View Dossier
                     </span>
-                    <ArrowRight className="w-4 h-4 text-slate-300 group-hover:text-brand-teal group-hover:translate-x-0.5 transition-all" />
+                    <ArrowRight className="w-4 h-4 text-slate-300 group-hover:text-primary group-hover:translate-x-0.5 transition-all" />
                   </div>
                 </Link>
               ))}

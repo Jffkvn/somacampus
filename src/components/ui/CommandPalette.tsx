@@ -77,10 +77,10 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose, r
         role="dialog"
         aria-modal="true"
         aria-label="Command palette"
-        className="w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150"
+        className="w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-line/70 overflow-hidden animate-in fade-in zoom-in-95 duration-150"
       >
-        <div className="flex items-center gap-2 px-4 border-b border-slate-100">
-          <Search className="w-4 h-4 text-slate-400" />
+        <div className="flex items-center gap-2 px-4 border-b border-line/50">
+          <Search className="w-4 h-4 text-text-muted" />
           <input
             ref={inputRef}
             value={query}
@@ -101,16 +101,16 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose, r
               }
             }}
             placeholder="Jump to students, fees, payroll…"
-            className="flex-1 py-3.5 text-sm outline-none placeholder:text-slate-400"
+            className="flex-1 py-3.5 text-sm outline-none placeholder:text-text-muted text-ink"
             aria-label="Search navigation"
           />
-          <kbd className="text-[10px] font-mono text-slate-400 border border-slate-200 rounded px-1.5 py-0.5">
+          <kbd className="text-[10px] font-mono text-text-muted border border-line/80 rounded px-1.5 py-0.5">
             esc
           </kbd>
         </div>
         <div ref={listRef} className="max-h-72 overflow-y-auto p-2">
           {items.length === 0 && (
-            <p className="px-3 py-6 text-center text-sm text-slate-400">No matches</p>
+            <p className="px-3 py-6 text-center text-sm text-text-muted">No matches</p>
           )}
           {items.map((item, i) => (
             <button
@@ -120,14 +120,14 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose, r
               onMouseEnter={() => setIndex(i)}
               className={cn(
                 'w-full flex items-center justify-between px-3 py-2 rounded-xl text-left text-sm transition-colors',
-                i === index ? 'bg-brand-teal/10 text-slate-900' : 'text-slate-700 hover:bg-slate-50'
+                i === index ? 'bg-primary/10 text-ink font-semibold' : 'text-ink/80 hover:bg-surface-tint/30'
               )}
             >
               <span>
                 <span className="font-medium">{item.label}</span>
-                <span className="ml-2 text-[11px] text-slate-400">{item.group}</span>
+                <span className="ml-2 text-[11px] text-text-muted">{item.group}</span>
               </span>
-              {i === index && <CornerDownLeft className="w-3.5 h-3.5 text-slate-400" />}
+              {i === index && <CornerDownLeft className="w-3.5 h-3.5 text-primary" />}
             </button>
           ))}
         </div>

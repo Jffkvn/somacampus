@@ -56,7 +56,7 @@ export const CatchUpPanel: React.FC<CatchUpPanelProps> = ({ schoolId, studentKey
         <div>
           <CardTitle>
             <span className="inline-flex items-center gap-2">
-              <PlayCircle className="w-4 h-4 text-brand-teal" /> Session catch-up
+              <PlayCircle className="w-4 h-4 text-primary" /> Session catch-up
             </span>
           </CardTitle>
           <CardDescription>
@@ -97,7 +97,7 @@ export const CatchUpPanel: React.FC<CatchUpPanelProps> = ({ schoolId, studentKey
                   href={item.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-brand-teal hover:underline shrink-0"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline shrink-0"
                 >
                   <ExternalLink className="w-3.5 h-3.5" />
                   Watch

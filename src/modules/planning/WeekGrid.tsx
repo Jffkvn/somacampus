@@ -17,7 +17,7 @@ const PALETTE = [
   'bg-violet-100 border-violet-300 text-violet-950',
   'bg-amber-100 border-amber-300 text-amber-950',
   'bg-rose-100 border-rose-300 text-rose-950',
-  'bg-teal-100 border-teal-300 text-teal-950',
+  'bg-surface-tint border-primary/30 text-ink',
   'bg-indigo-100 border-indigo-300 text-indigo-950',
   'bg-orange-100 border-orange-300 text-orange-950',
 ];
@@ -135,7 +135,7 @@ export const WeekGrid: React.FC<{
             </>
           ) : (
             <>
-              <Minimize2 className="w-3 h-3 text-brand-teal" />
+              <Minimize2 className="w-3 h-3 text-primary" />
               <span>Fit All Days (Compact)</span>
             </>
           )}

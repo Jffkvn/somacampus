@@ -27,7 +27,7 @@ export interface RubricMarkingPanelProps {
 }
 
 const inputClass =
-  'w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-brand-teal/40 focus:border-brand-teal/50 transition-all';
+  'w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50 transition-all';
 
 function CriterionRow({
   criterion,
@@ -61,8 +61,8 @@ function CriterionRow({
               aria-pressed={active}
               className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${
                 active
-                  ? 'bg-brand-teal text-white border-brand-teal'
-                  : 'bg-white text-slate-700 border-slate-200 hover:border-brand-teal/50'
+                  ? 'bg-primary text-white border-primary shadow-xs'
+                  : 'bg-white text-slate-700 border-slate-200 hover:border-primary/50'
               }`}
             >
               {level.label}
@@ -156,7 +156,7 @@ export const RubricMarkingPanel: React.FC<RubricMarkingPanelProps> = ({
         <div>
           <CardTitle>
             <span className="inline-flex items-center gap-2">
-              <BadgeCheck className="w-4 h-4 text-brand-teal" /> {rubric.title}
+              <BadgeCheck className="w-4 h-4 text-primary" /> {rubric.title}
             </span>
           </CardTitle>
           <CardDescription>

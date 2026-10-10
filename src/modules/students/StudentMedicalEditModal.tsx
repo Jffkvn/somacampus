@@ -64,9 +64,9 @@ export const StudentMedicalEditModal: React.FC<StudentMedicalEditModalProps> = (
           </div>
         )}
 
-        <div className="p-3 bg-teal-50 border border-teal-200/80 rounded-xl text-xs space-y-1 text-teal-800">
-          <p className="font-bold flex items-center gap-1.5">
-            <HeartPulse className="w-4 h-4 text-brand-teal shrink-0" />
+        <div className="p-3 bg-surface-tint border border-primary/20 rounded-xl text-xs space-y-1 text-ink">
+          <p className="font-bold flex items-center gap-1.5 text-primary">
+            <HeartPulse className="w-4 h-4 text-primary shrink-0" />
             <span>Privacy Boundary</span>
           </p>
           <p>
@@ -84,7 +84,7 @@ export const StudentMedicalEditModal: React.FC<StudentMedicalEditModalProps> = (
               value={allergies}
               onChange={(e) => setAllergies(e.target.value)}
               placeholder="e.g. Severe Peanut Allergy"
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-brand-teal/40 focus:outline-none"
+              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/40 focus:border-primary/50 focus:outline-none"
             />
           </div>
           <div>
@@ -94,7 +94,7 @@ export const StudentMedicalEditModal: React.FC<StudentMedicalEditModalProps> = (
             <select
               value={bloodGroup}
               onChange={(e) => setBloodGroup(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-brand-teal/40 focus:outline-none bg-white"
+              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/40 focus:border-primary/50 focus:outline-none bg-white"
             >
               <option value="A+">A+</option>
               <option value="A-">A-</option>
@@ -119,7 +119,7 @@ export const StudentMedicalEditModal: React.FC<StudentMedicalEditModalProps> = (
               value={conditions}
               onChange={(e) => setConditions(e.target.value)}
               placeholder="e.g. Mild Asthma"
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-brand-teal/40 focus:outline-none"
+              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/40 focus:border-primary/50 focus:outline-none"
             />
           </div>
           <div>
@@ -131,7 +131,7 @@ export const StudentMedicalEditModal: React.FC<StudentMedicalEditModalProps> = (
               value={medication}
               onChange={(e) => setMedication(e.target.value)}
               placeholder="e.g. Salbutamol inhaler as needed"
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-brand-teal/40 focus:outline-none"
+              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/40 focus:border-primary/50 focus:outline-none"
             />
           </div>
         </div>
@@ -145,7 +145,7 @@ export const StudentMedicalEditModal: React.FC<StudentMedicalEditModalProps> = (
             value={restrictions}
             onChange={(e) => setRestrictions(e.target.value)}
             placeholder="e.g. Avoid cross-country running in wet weather; Halal meals only"
-            className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-brand-teal/40 focus:outline-none"
+            className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/40 focus:border-primary/50 focus:outline-none"
           />
         </div>
 
@@ -158,7 +158,7 @@ export const StudentMedicalEditModal: React.FC<StudentMedicalEditModalProps> = (
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             placeholder="e.g. In emergency, take to IHK Namuwongo or Case Hospital. Contact Dr. Kato at 0772..."
-            className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-brand-teal/40 focus:outline-none"
+            className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/40 focus:border-primary/50 focus:outline-none"
           />
         </div>
 

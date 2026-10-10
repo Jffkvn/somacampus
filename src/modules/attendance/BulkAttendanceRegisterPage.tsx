@@ -18,7 +18,6 @@ import { LoadingState } from '../../components/ui/LoadingState';
 import { SlideToConfirm } from '../../components/ui/SlideToConfirm';
 import { useToast } from '../../components/ui/Toast';
 
-const PILOT_SCHOOL_ID = '22222222-2222-2222-2222-222222222222';
 
 interface AttendanceDraftEntry {
   studentId: string;
@@ -34,7 +33,8 @@ export const BulkAttendanceRegisterPage: React.FC = () => {
   const { classId: paramClassId } = useParams<{ classId: string }>();
   const { schoolId } = useAuth();
   const toast = useToast();
-  const effectiveSchoolId = schoolId ?? PILOT_SCHOOL_ID;
+  // No pilot-school fallback: missing school identity blocks the register.
+  const effectiveSchoolId: string | null = schoolId;
 
   const [availableClasses, setAvailableClasses] = useState<ClassSummary[]>([]);
   const [activeClassId, setActiveClassId] = useState<string>(paramClassId || '');
@@ -68,6 +68,10 @@ export const BulkAttendanceRegisterPage: React.FC = () => {
 
   useEffect(() => {
     async function loadClasses() {
+      if (!effectiveSchoolId) {
+        setLoadError('Sign in with a school account before taking attendance.');
+        return;
+      }
       try {
         const clsList = await classesService.listClasses(effectiveSchoolId);
         setAvailableClasses(clsList);
@@ -87,7 +91,11 @@ export const BulkAttendanceRegisterPage: React.FC = () => {
     try {
       setIsLoading(true);
       setLoadError(null);
-      const detail = await classesService.getClassDetails(targetClassId, effectiveSchoolId);
+      if (!effectiveSchoolId) {
+        setLoadError('Sign in with a school account before taking attendance.');
+        return;
+      }
+      const detail = await classesService.getClassDetails(targetClassId, effectiveSchoolId, attendanceDate);
       setClassDetail(detail);
 
       // Initialize draft entries from roster
@@ -106,13 +114,13 @@ export const BulkAttendanceRegisterPage: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [activeClassId, paramClassId, effectiveSchoolId]);
+  }, [activeClassId, paramClassId, effectiveSchoolId, attendanceDate]);
 
   useEffect(() => {
     if (activeClassId || paramClassId) {
       loadData();
     }
-  }, [activeClassId, paramClassId, loadData]);
+  }, [activeClassId, paramClassId, attendanceDate, loadData]);
 
   const activeRoster = useMemo(() => {
     if (selectedStreamId === 'all') return draftEntries;
@@ -166,7 +174,7 @@ export const BulkAttendanceRegisterPage: React.FC = () => {
       const recorderId = myEmployeeId || teacherId;
 
       await teacherService.recordDailyAttendance({
-        schoolId: effectiveSchoolId,
+        schoolId: effectiveSchoolId ?? (() => { throw new Error('School identity required'); })(),
         classId: targetClassId,
         streamId: selectedStreamId !== 'all' ? selectedStreamId : undefined,
         date: attendanceDate,
@@ -223,7 +231,7 @@ export const BulkAttendanceRegisterPage: React.FC = () => {
             type="date"
             value={attendanceDate}
             onChange={(e) => setAttendanceDate(e.target.value)}
-            className="px-3 py-1 text-xs font-semibold rounded-xl border border-slate-200 bg-white text-slate-800 shadow-2xs focus:outline-none focus:ring-2 focus:ring-brand-teal/40"
+            className="px-3 py-1 text-xs font-semibold rounded-xl border border-slate-200 bg-white text-slate-800 shadow-2xs focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
           />
         </div>
       </div>
@@ -233,7 +241,7 @@ export const BulkAttendanceRegisterPage: React.FC = () => {
         <CardContent className="p-6 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="min-w-0">
-              <p className="text-xs font-semibold uppercase tracking-wider text-brand-teal">Morning Register</p>
+              <p className="text-xs font-semibold uppercase tracking-wider text-primary">Morning Register</p>
               <h1 className="text-2xl font-extrabold text-slate-900 mt-0.5 truncate">
                 {classDetail.name} Daily Attendance
               </h1>
@@ -274,7 +282,7 @@ export const BulkAttendanceRegisterPage: React.FC = () => {
                     setActiveClassId(e.target.value);
                     setSelectedStreamId('all');
                   }}
-                  className="px-2.5 py-1 text-xs font-bold rounded-lg border border-slate-200 bg-white text-slate-800 shadow-xs focus:ring-2 focus:ring-brand-teal focus:outline-none"
+                  className="px-2.5 py-1 text-xs font-bold rounded-lg border border-slate-200 bg-white text-slate-800 shadow-xs focus:ring-2 focus:ring-primary focus:outline-none"
                 >
                   {availableClasses.map((cls) => (
                     <option key={cls.id} value={cls.id}>
@@ -304,7 +312,7 @@ export const BulkAttendanceRegisterPage: React.FC = () => {
                     onClick={() => setSelectedStreamId(s.id)}
                     className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors shrink-0 ${
                       selectedStreamId === s.id
-                        ? 'bg-brand-teal text-white'
+                        ? 'bg-primary text-white'
                         : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                     }`}
                   >
@@ -333,9 +341,9 @@ export const BulkAttendanceRegisterPage: React.FC = () => {
               <p className="text-xs text-amber-700 font-semibold">Late / Excused</p>
               <p className="text-lg font-extrabold text-amber-700">{stats.late + stats.excused}</p>
             </div>
-            <div className="p-2.5 rounded-xl bg-teal-50/70 border border-teal-100 col-span-2 sm:col-span-1">
-              <p className="text-xs text-teal-800 font-semibold">Rate</p>
-              <p className="text-lg font-extrabold text-teal-800">{stats.rate}%</p>
+            <div className="p-2.5 rounded-xl bg-surface-tint border border-line-decorative col-span-2 sm:col-span-1">
+              <p className="text-xs text-primary font-semibold">Rate</p>
+              <p className="text-lg font-extrabold text-primary">{stats.rate}%</p>
             </div>
           </div>
         </CardContent>
@@ -438,7 +446,7 @@ export const BulkAttendanceRegisterPage: React.FC = () => {
                       placeholder="Reason / remarks..."
                       value={pupil.remarks}
                       onChange={(e) => handleRemarksChange(pupil.studentId, e.target.value)}
-                      className="px-3 py-1 text-xs rounded-xl border border-slate-200 bg-white text-slate-800 placeholder:text-slate-400 w-full sm:w-44 focus:outline-none focus:ring-2 focus:ring-brand-teal/40"
+                      className="px-3 py-1 text-xs rounded-xl border border-slate-200 bg-white text-slate-800 placeholder:text-slate-400 w-full sm:w-44 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary"
                     />
                   )}
                 </div>
@@ -466,7 +474,7 @@ export const BulkAttendanceRegisterPage: React.FC = () => {
               ⏱ Late/Excused {stats.late + stats.excused}
             </span>
           )}
-          <span className="px-2.5 py-1 rounded-full bg-teal-100/80 font-bold text-teal-900">
+          <span className="px-2.5 py-1 rounded-full bg-surface-tint font-bold text-primary">
             {stats.rate}% Rate
           </span>
         </div>

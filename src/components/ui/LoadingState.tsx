@@ -19,11 +19,11 @@ export const LoadingState: React.FC<LoadingStateProps> = ({
     return (
       <div
         className={cn(
-          'p-6 rounded-2xl bg-white border border-slate-200/80 shadow-2xs space-y-4 animate-in fade-in',
+          'p-6 rounded-2xl bg-white border border-line/70 shadow-2xs space-y-4 animate-in fade-in',
           className
         )}
       >
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div className="flex items-center justify-between pb-3 border-b border-line/60">
           <div className="h-5 w-40 bg-slate-200 rounded-lg animate-pulse" />
           <div className="h-4 w-28 bg-slate-100 rounded-lg animate-pulse" />
         </div>
@@ -49,7 +49,7 @@ export const LoadingState: React.FC<LoadingStateProps> = ({
           ))}
         </div>
         {label && (
-          <p className="text-center text-xs font-medium text-slate-400 pt-2">{label}</p>
+          <p className="text-center text-xs font-medium text-text-muted pt-2">{label}</p>
         )}
       </div>
     );
@@ -66,7 +66,7 @@ export const LoadingState: React.FC<LoadingStateProps> = ({
         {Array.from({ length: 4 }).map((_, i) => (
           <div
             key={i}
-            className="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-2xs space-y-3 animate-pulse"
+            className="p-5 rounded-2xl bg-white border border-line/70 shadow-2xs space-y-3 animate-pulse"
           >
             <div className="flex items-center justify-between">
               <div className="h-3 w-20 bg-slate-200 rounded" />
@@ -83,12 +83,12 @@ export const LoadingState: React.FC<LoadingStateProps> = ({
   return (
     <div
       className={cn(
-        'flex flex-col items-center justify-center p-12 text-center rounded-2xl bg-white/50 border border-slate-100',
+        'flex flex-col items-center justify-center p-12 text-center rounded-2xl bg-white/50 border border-line/50',
         className
       )}
     >
-      <Loader2 className="w-8 h-8 animate-spin text-brand-teal mb-3" />
-      <p className="text-sm font-medium text-slate-600">{label}</p>
+      <Loader2 className="w-8 h-8 animate-spin text-primary mb-3" />
+      <p className="text-sm font-medium text-ink">{label}</p>
     </div>
   );
 };

@@ -133,7 +133,7 @@ export const StudentDetailPage: React.FC = () => {
       <div className="space-y-6 animate-in fade-in duration-300">
         <Link
           to="/students"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-teal hover:text-brand-tealDark"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:text-primary-hover"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>Back to Student Directory</span>
@@ -214,7 +214,7 @@ export const StudentDetailPage: React.FC = () => {
       <div className="print:hidden">
         <Link
           to="/students"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-teal hover:text-brand-tealDark"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:text-primary-hover"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>Back to Student Directory</span>
@@ -224,8 +224,8 @@ export const StudentDetailPage: React.FC = () => {
       {/* Header Profile Identity & Action Bar */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-6 border-b border-slate-200/80">
         <div className="flex items-center gap-4">
-          <div className="w-16 h-16 rounded-2xl bg-teal-50 border border-teal-100 flex items-center justify-center shrink-0">
-            <GraduationCap className="w-8 h-8 text-brand-teal" />
+          <div className="w-16 h-16 rounded-2xl bg-surface-tint border border-primary/20 flex items-center justify-center shrink-0">
+            <GraduationCap className="w-8 h-8 text-primary" />
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -292,7 +292,7 @@ export const StudentDetailPage: React.FC = () => {
                 onClick={() => setIsTransferModalOpen(true)}
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 shadow-2xs transition-all"
               >
-                <ArrowRightLeft className="w-3.5 h-3.5 text-brand-teal" />
+                <ArrowRightLeft className="w-3.5 h-3.5 text-primary" />
                 <span>Transfer Class</span>
               </button>
               <button
@@ -320,7 +320,7 @@ export const StudentDetailPage: React.FC = () => {
           onClick={() => setActiveTab('personal')}
           className={`px-4 py-2.5 text-xs font-bold border-b-2 transition-colors flex items-center gap-1.5 shrink-0 ${
             activeTab === 'personal'
-              ? 'border-brand-teal text-brand-teal'
+              ? 'border-primary text-primary'
               : 'border-transparent text-slate-500 hover:text-slate-800'
           }`}
         >
@@ -331,7 +331,7 @@ export const StudentDetailPage: React.FC = () => {
           onClick={() => setActiveTab('enrolment')}
           className={`px-4 py-2.5 text-xs font-bold border-b-2 transition-colors flex items-center gap-1.5 shrink-0 ${
             activeTab === 'enrolment'
-              ? 'border-brand-teal text-brand-teal'
+              ? 'border-primary text-primary'
               : 'border-transparent text-slate-500 hover:text-slate-800'
           }`}
         >
@@ -342,7 +342,7 @@ export const StudentDetailPage: React.FC = () => {
           onClick={() => setActiveTab('guardians')}
           className={`px-4 py-2.5 text-xs font-bold border-b-2 transition-colors flex items-center gap-1.5 shrink-0 ${
             activeTab === 'guardians'
-              ? 'border-brand-teal text-brand-teal'
+              ? 'border-primary text-primary'
               : 'border-transparent text-slate-500 hover:text-slate-800'
           }`}
         >
@@ -353,7 +353,7 @@ export const StudentDetailPage: React.FC = () => {
           onClick={() => setActiveTab('health')}
           className={`px-4 py-2.5 text-xs font-bold border-b-2 transition-colors flex items-center gap-1.5 shrink-0 ${
             activeTab === 'health'
-              ? 'border-brand-teal text-brand-teal'
+              ? 'border-primary text-primary'
               : 'border-transparent text-slate-500 hover:text-slate-800'
           }`}
         >
@@ -367,7 +367,7 @@ export const StudentDetailPage: React.FC = () => {
           onClick={() => setActiveTab('documents')}
           className={`px-4 py-2.5 text-xs font-bold border-b-2 transition-colors flex items-center gap-1.5 shrink-0 ${
             activeTab === 'documents'
-              ? 'border-brand-teal text-brand-teal'
+              ? 'border-primary text-primary'
               : 'border-transparent text-slate-500 hover:text-slate-800'
           }`}
         >
@@ -378,7 +378,7 @@ export const StudentDetailPage: React.FC = () => {
           onClick={() => setActiveTab('academics')}
           className={`px-4 py-2.5 text-xs font-bold border-b-2 transition-colors flex items-center gap-1.5 shrink-0 ${
             activeTab === 'academics'
-              ? 'border-brand-teal text-brand-teal'
+              ? 'border-primary text-primary'
               : 'border-transparent text-slate-500 hover:text-slate-800'
           }`}
         >
@@ -390,7 +390,7 @@ export const StudentDetailPage: React.FC = () => {
             onClick={() => setActiveTab('finance')}
             className={`px-4 py-2.5 text-xs font-bold border-b-2 transition-colors flex items-center gap-1.5 shrink-0 ${
               activeTab === 'finance'
-                ? 'border-brand-teal text-brand-teal'
+                ? 'border-primary text-primary'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
@@ -456,7 +456,7 @@ export const StudentDetailPage: React.FC = () => {
               <CardContent className="pt-0 space-y-3">
                 <div className="grid grid-cols-2 gap-2 text-xs py-1.5 border-b border-slate-100">
                   <span className="text-slate-500">Current Class &amp; Stream</span>
-                  <span className="font-bold text-brand-teal">{currentClassLabel}</span>
+                  <span className="font-bold text-primary">{currentClassLabel}</span>
                 </div>
                 <div className="grid grid-cols-2 gap-2 text-xs py-1.5 border-b border-slate-100">
                   <span className="text-slate-500">Enrolment Status</span>
@@ -502,7 +502,7 @@ export const StudentDetailPage: React.FC = () => {
                 {canManage && dossier && (
                   <button
                     onClick={() => setIsTransferModalOpen(true)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-brand-teal bg-teal-50 border border-teal-200 rounded-lg hover:bg-teal-100"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-primary bg-surface-tint border border-primary/20 rounded-lg hover:bg-surface-tint/80"
                   >
                     <ArrowRightLeft className="w-3.5 h-3.5" />
                     <span>Transfer Class</span>
@@ -595,7 +595,7 @@ export const StudentDetailPage: React.FC = () => {
                             <div className="flex items-center gap-2">
                               <h4 className="text-sm font-bold text-slate-900">{g.name}</h4>
                               {g.isPrimary && (
-                                <span className="px-2 py-0.5 text-[9px] font-bold uppercase rounded bg-teal-100 text-teal-800">
+                                <span className="px-2 py-0.5 text-[9px] font-bold uppercase rounded bg-surface-tint text-primary border border-primary/20">
                                   Primary
                                 </span>
                               )}
@@ -687,7 +687,7 @@ export const StudentDetailPage: React.FC = () => {
                         </div>
                         <a
                           href={`tel:${ec.phone}`}
-                          className="inline-flex items-center gap-1 text-xs font-bold text-brand-teal hover:underline"
+                          className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline"
                         >
                           <Phone className="w-3.5 h-3.5" />
                           <span>{ec.phone}</span>
@@ -727,7 +727,7 @@ export const StudentDetailPage: React.FC = () => {
                 {canManage && dossier && (
                   <button
                     onClick={() => setIsMedicalModalOpen(true)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-brand-teal bg-teal-50 border border-teal-200 rounded-lg hover:bg-teal-100"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-primary bg-surface-tint border border-primary/20 rounded-lg hover:bg-surface-tint/80"
                   >
                     <Edit className="w-3.5 h-3.5" />
                     <span>Edit Health Info</span>
@@ -827,8 +827,8 @@ export const StudentDetailPage: React.FC = () => {
                     className="flex items-center justify-between p-3.5 rounded-xl border border-slate-200 bg-white"
                   >
                     <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-lg bg-teal-50 border border-teal-100 flex items-center justify-center">
-                        <FileText className="w-4 h-4 text-brand-teal" />
+                      <div className="w-9 h-9 rounded-lg bg-surface-tint border border-primary/20 flex items-center justify-center">
+                        <FileText className="w-4 h-4 text-primary" />
                       </div>
                       <div>
                         <p className="text-xs font-bold text-slate-900 capitalize">
@@ -877,19 +877,19 @@ export const StudentDetailPage: React.FC = () => {
               </span>
             </div>
 
-            <div className="p-4 rounded-xl border border-teal-100 bg-teal-50/40">
-              <span className="text-[10px] uppercase font-bold text-teal-700 tracking-wider block">
+            <div className="p-4 rounded-xl border border-primary/20 bg-surface-tint">
+              <span className="text-[10px] uppercase font-bold text-primary tracking-wider block">
                 Diagnostic Engagement
               </span>
               <div className="flex items-baseline gap-2 mt-1">
-                <span className="text-2xl font-extrabold text-teal-950">
+                <span className="text-2xl font-extrabold text-slate-900">
                   {profile.academicOverview.diagnosticParticipationPct}%
                 </span>
-                <span className="text-[11px] text-teal-600 font-medium">
+                <span className="text-[11px] text-slate-600 font-medium">
                   ({profile.academicOverview.diagnosticCount} activities)
                 </span>
               </div>
-              <span className="text-[10px] text-teal-500 mt-1 block">
+              <span className="text-[10px] text-slate-500 mt-1 block">
                 Practice submissions &amp; work
               </span>
             </div>
@@ -935,7 +935,7 @@ export const StudentDetailPage: React.FC = () => {
               <div className="flex items-center justify-between">
                 <div>
                   <div className="flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-brand-teal" />
+                    <Sparkles className="w-4 h-4 text-primary" />
                     <CardTitle className="text-base font-bold text-slate-900">
                       Emerging Learning Patterns
                     </CardTitle>
@@ -994,7 +994,7 @@ export const StudentDetailPage: React.FC = () => {
                                   setPrefilledReason(pattern.summary);
                                   setIsInterventionModalOpen(true);
                                 }}
-                                className="text-[11px] font-bold text-brand-teal hover:underline flex items-center gap-1"
+                                className="text-[11px] font-bold text-primary hover:underline flex items-center gap-1"
                               >
                                 <PlusCircle className="w-3.5 h-3.5" />
                                 <span>Plan Intervention</span>
@@ -1073,7 +1073,7 @@ export const StudentDetailPage: React.FC = () => {
                     setPrefilledReason('');
                     setIsInterventionModalOpen(true);
                   }}
-                  className="px-3 py-1.5 rounded-lg text-xs font-bold text-brand-teal bg-teal-50 border border-teal-200 hover:bg-teal-100 transition-colors flex items-center gap-1"
+                  className="px-3 py-1.5 rounded-lg text-xs font-bold text-primary bg-surface-tint border border-primary/20 hover:bg-surface-tint/80 transition-colors flex items-center gap-1"
                 >
                   <PlusCircle className="w-3.5 h-3.5" />
                   <span>New Plan</span>
@@ -1108,7 +1108,7 @@ export const StudentDetailPage: React.FC = () => {
                           </span>
                           <button
                             onClick={() => setResolvingInterventionId(iv.id)}
-                            className="px-2.5 py-1 rounded-md text-xs font-bold text-white bg-brand-teal hover:bg-brand-teal/90 transition-colors shadow-xs"
+                            className="px-2.5 py-1 rounded-md text-xs font-bold text-white bg-primary hover:bg-primary-hover transition-colors shadow-xs"
                           >
                             Record Outcome
                           </button>
@@ -1175,7 +1175,7 @@ export const StudentDetailPage: React.FC = () => {
                             </button>
                             <button
                               onClick={() => handleResolveIntervention(iv.id)}
-                              className="px-3 py-1 text-xs font-bold text-white bg-brand-teal rounded hover:bg-brand-teal/90"
+                              className="px-3 py-1 text-xs font-bold text-white bg-primary rounded hover:bg-primary-hover"
                             >
                               Complete &amp; Archive
                             </button>
@@ -1243,7 +1243,7 @@ export const StudentDetailPage: React.FC = () => {
                         <td className="py-3 px-3 font-bold text-indigo-900">
                           {st.formalAveragePct !== null ? `${st.formalAveragePct}%` : '—'}
                         </td>
-                        <td className="py-3 px-3 font-bold text-teal-800">
+                        <td className="py-3 px-3 font-bold text-primary">
                           {st.diagnosticParticipationPct}%
                         </td>
                         <td className="py-3 px-3 text-slate-600">{st.evidenceCount} records</td>
@@ -1333,7 +1333,7 @@ export const StudentDetailPage: React.FC = () => {
                                 ? 'bg-red-100 text-red-800 border-red-200'
                                 : item.badge.variant === 'warning'
                                 ? 'bg-amber-100 text-amber-800 border-amber-200'
-                                : 'bg-teal-100 text-teal-800 border-teal-200'
+                                : 'bg-surface-tint text-primary border-primary/20'
                             }`}
                           >
                             {item.badge.label}
@@ -1402,7 +1402,7 @@ export const StudentDetailPage: React.FC = () => {
                 </div>
                 <Link
                   to="/fees"
-                  className="px-3.5 py-1.5 rounded-lg text-xs font-bold text-brand-teal bg-teal-50 border border-teal-200 hover:bg-teal-100 transition-colors"
+                  className="px-3.5 py-1.5 rounded-lg text-xs font-bold text-primary bg-surface-tint border border-primary/20 hover:bg-surface-tint/80 transition-colors"
                 >
                   View Accounts Ledger
                 </Link>

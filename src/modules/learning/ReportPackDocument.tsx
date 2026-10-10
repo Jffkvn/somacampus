@@ -10,12 +10,15 @@ export interface ReportPackDocumentProps {
   report: TermReportCard;
   schoolCode?: string | null;
   principalTitle?: string | null;
+  /** Live preview must stay labeled as preview; only issued snapshots are official. */
+  isPreview?: boolean;
 }
 
 export const ReportPackDocument: React.FC<ReportPackDocumentProps> = ({
   report,
   schoolCode = 'SCH',
   principalTitle = 'Head Teacher',
+  isPreview = true,
 }) => {
   return (
     <article
@@ -23,6 +26,11 @@ export const ReportPackDocument: React.FC<ReportPackDocumentProps> = ({
       className="mx-auto w-full max-w-[720px] bg-white text-slate-900 border border-slate-200 rounded-none shadow-sm print:shadow-none print:border-0"
       style={{ fontFamily: "'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif" }}
     >
+      {isPreview && (
+        <p className="bg-amber-50 border-b border-amber-200 text-amber-900 text-[11px] font-semibold uppercase tracking-wider text-center py-1.5">
+          Preview printout — not an official issued report
+        </p>
+      )}
       <header className="border-b-[3px] border-[#002b36] px-8 pt-7 pb-5 text-center">
         <div
           className="mx-auto mb-2 h-12 w-12 rounded-full border-2 border-[#002b36] flex items-center justify-center text-[#002b36] font-bold text-sm tracking-widest"
@@ -127,9 +135,22 @@ export const ReportPackDocument: React.FC<ReportPackDocumentProps> = ({
           <div className="h-10 border-b border-slate-400" />
           <p className="mt-1 uppercase tracking-wider text-[10px] text-slate-400">{principalTitle}</p>
         </div>
-        <p className="col-span-2 pt-2 text-[10px] text-slate-400 leading-relaxed">
-          Official academic report · issued from the school academic record · live data changes do not alter this copy once issued.
-        </p>
+        <div className="col-span-2 pt-2 flex flex-col sm:flex-row justify-between items-center gap-2 text-[10px] text-slate-400">
+          <p className="leading-relaxed">
+            {isPreview
+              ? 'PREVIEW — not an official report · live academic record · Issue freezes an immutable official copy.'
+              : 'Official academic report · issued from the school academic record · live data changes do not alter this copy once issued.'}
+          </p>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <img
+              src="/brand/somacampus/svg/badge/somacampus_badge_mono_teal.svg"
+              alt=""
+              aria-hidden="true"
+              className="w-3.5 h-3.5 object-contain"
+            />
+            <span className="font-medium text-slate-500">Powered by SomaCampus</span>
+          </div>
+        </div>
       </footer>
     </article>
   );

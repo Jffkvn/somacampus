@@ -1,65 +1,71 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { ChevronDown, ChevronRight, X, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronRight,
+  PanelLeftClose,
+  PanelLeftOpen,
+  X,
+} from 'lucide-react';
+import { SomaCampusLogo } from '../brand/SomaCampusLogo';
 import { NAVIGATION_CONFIG } from '../../config/navigation';
 import { UserRole } from '../../config/permissions';
-import { SomaCampusLogo } from '../brand/SomaCampusLogo';
 import { cn } from '../../lib/utils';
 
 export interface SidebarProps {
   currentRole: UserRole;
-  isMobileOpen?: boolean;
-  onMobileClose?: () => void;
   isCollapsed?: boolean;
   onToggleCollapse?: () => void;
+  isMobileOpen?: boolean;
+  onMobileClose?: () => void;
+  schoolName?: string | null;
+  schoolCode?: string | null;
+  schoolStatus?: 'loading' | 'verified' | 'unavailable';
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
   currentRole,
-  isMobileOpen = false,
-  onMobileClose,
   isCollapsed = false,
   onToggleCollapse,
+  isMobileOpen = false,
+  onMobileClose,
+  schoolName,
+  schoolCode,
+  schoolStatus,
 }) => {
   const location = useLocation();
-  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({
-    teaching: true,
-    academics: true,
-    students: false,
-    online_centre: false,
-    finance: false,
-    administration: false,
-    staff_portal: false,
-  });
 
-  // Auto-expand accordion if child route is active
-  useEffect(() => {
-    NAVIGATION_CONFIG.forEach((group) => {
-      if (group.subItems) {
-        const hasActiveChild = group.subItems.some((sub) =>
-          location.pathname.startsWith(sub.href)
-        );
-        if (hasActiveChild) {
-          setExpandedGroups((prev) => ({ ...prev, [group.id]: true }));
-        }
-      }
-    });
-  }, [location.pathname]);
-
-  const toggleGroup = (groupId: string) => {
-    setExpandedGroups((prev) => ({ ...prev, [groupId]: !prev[groupId] }));
-  };
-
-  // Filter groups by current user's role
+  // Filter top-level navigation groups by current role
   const visibleGroups = NAVIGATION_CONFIG.filter(
     (group) => !group.roles || group.roles.includes(currentRole)
   );
+
+  // Track expanded accordion groups
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>(() => {
+    const initial: Record<string, boolean> = {};
+    NAVIGATION_CONFIG.forEach((group) => {
+      if (group.subItems) {
+        const isCurrent = group.subItems.some((sub) =>
+          location.pathname.startsWith(sub.href)
+        );
+        initial[group.id] = isCurrent;
+      }
+    });
+    return initial;
+  });
+
+  const toggleGroup = (groupId: string) => {
+    setExpandedGroups((prev) => ({
+      ...prev,
+      [groupId]: !prev[groupId],
+    }));
+  };
 
   return (
     <aside
       className={cn(
         'fixed top-0 bottom-0 left-0 z-40 flex flex-col transition-all duration-300 select-none shadow-2xl',
-        'bg-[#002b36] border-r border-[#003847]/80',
+        'bg-nav-rail border-r border-nav-deep',
         isCollapsed ? 'w-20' : 'w-64',
         // Mobile Drawer Handling
         isMobileOpen
@@ -68,7 +74,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       )}
     >
       {/* Brand Header */}
-      <div className="h-18 px-4 flex items-center justify-between border-b border-[#003847]">
+      <div className="h-18 px-4 flex items-center justify-between border-b border-nav-deep">
         {!isCollapsed ? (
           <SomaCampusLogo variant="full" size="sm" theme="dark" />
         ) : (
@@ -78,7 +84,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           {onToggleCollapse && (
             <button
               onClick={onToggleCollapse}
-              className="hidden lg:flex p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
+              className="hidden lg:flex p-1.5 rounded-lg text-nav-muted hover:text-white hover:bg-white/10 transition-colors"
               title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
               aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             >
@@ -92,7 +98,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           {onMobileClose && (
             <button
               onClick={onMobileClose}
-              className="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10"
+              className="lg:hidden p-1.5 rounded-lg text-nav-muted hover:text-white hover:bg-white/10"
               aria-label="Close menu"
             >
               <X className="w-5 h-5" />
@@ -118,12 +124,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   cn(
                     'flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm transition-all duration-150',
                     isActive
-                      ? 'bg-brand-teal/25 text-white border-l-4 border-brand-tealLight font-semibold shadow-inner'
-                      : 'text-slate-300 hover:text-white hover:bg-white/5'
+                      ? 'bg-nav-active text-white border-l-4 border-nav-marker font-semibold shadow-inner'
+                      : 'text-nav-muted hover:text-white hover:bg-white/10'
                   )
                 }
               >
-                <Icon className="w-5 h-5 flex-shrink-0 text-slate-300" />
+                <Icon className="w-5 h-5 flex-shrink-0 text-nav-muted group-hover:text-white" />
                 {!isCollapsed && <span>{group.label}</span>}
               </NavLink>
             );
@@ -148,16 +154,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 className={cn(
                   'w-full flex items-center justify-between px-3 py-2.5 rounded-xl font-medium text-sm transition-all duration-150',
                   isGroupActive
-                    ? 'text-white bg-white/5'
-                    : 'text-slate-300 hover:text-white hover:bg-white/5'
+                    ? 'text-white bg-white/10'
+                    : 'text-nav-muted hover:text-white hover:bg-white/10'
                 )}
               >
                 <div className="flex items-center gap-3">
-                  <Icon className={cn('w-5 h-5 flex-shrink-0', isGroupActive ? 'text-brand-tealLight' : 'text-slate-400')} />
+                  <Icon className={cn('w-5 h-5 flex-shrink-0', isGroupActive ? 'text-highlight' : 'text-nav-muted')} />
                   {!isCollapsed && <span>{group.label}</span>}
                 </div>
                 {!isCollapsed && (
-                  <span className="text-slate-400">
+                  <span className="text-nav-muted">
                     {isExpanded ? (
                       <ChevronDown className="w-4 h-4" />
                     ) : (
@@ -184,8 +190,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                           cn(
                             'block px-3 py-1.5 rounded-lg text-xs font-medium transition-all duration-150',
                             isActive
-                              ? 'bg-brand-teal/30 text-white font-semibold border-l-2 border-brand-tealLight'
-                              : 'text-slate-400 hover:text-slate-100 hover:bg-white/5'
+                              ? 'bg-nav-active/60 text-white font-semibold border-l-2 border-nav-marker'
+                              : 'text-nav-muted hover:text-white hover:bg-white/10'
                           )
                         }
                       >
@@ -202,14 +208,30 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {/* Sidebar Footer with School Context */}
       {!isCollapsed && (
-        <div className="p-4 border-t border-[#003847] bg-[#00222b]">
+        <div className="p-4 border-t border-nav-deep bg-nav-deep/80">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-brand-teal/30 border border-brand-teal/40 flex items-center justify-center font-bold text-xs text-white">
-              SC
+            <div className="w-8 h-8 rounded-lg bg-primary/20 border border-primary/40 flex items-center justify-center font-bold text-xs text-white">
+              {schoolCode ||
+                (schoolName
+                  ? schoolName
+                      .split(' ')
+                      .map((w) => w[0])
+                      .join('')
+                      .slice(0, 3)
+                      .toUpperCase()
+                  : 'SC')}
             </div>
             <div className="overflow-hidden leading-tight">
-              <p className="text-xs font-semibold text-white truncate">Grace's Cambridge Centre</p>
-              <p className="text-[10px] text-slate-400">Kampala • Term 1, 2026</p>
+              <p className="text-xs font-semibold text-white truncate">
+                {schoolStatus === 'verified' && schoolName
+                  ? schoolName
+                  : schoolStatus === 'loading'
+                  ? 'Loading school…'
+                  : 'SomaCampus School'}
+              </p>
+              <p className="text-[10px] text-nav-muted">
+                {schoolCode ? `Code: ${schoolCode}` : 'School Portal'}
+              </p>
             </div>
           </div>
         </div>

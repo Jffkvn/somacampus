@@ -94,7 +94,7 @@ export const NAVIGATION_CONFIG: NavGroup[] = [
       { label: 'Fee Accounts', href: '/fees', roles: ['bursar', 'admin', 'principal'] },
       { label: 'Operating Expenses', href: '/expenses', roles: ['bursar', 'admin', 'principal'] },
       { label: 'Payroll Engine', href: '/payroll', roles: ['bursar', 'admin', 'principal'] },
-      { label: 'Payment Imports', href: '/fees/import', roles: ['bursar', 'admin'] },
+      { label: 'Payment Imports (preview)', href: '/fees/import', roles: ['bursar', 'admin'] },
     ],
   },
   {
@@ -130,6 +130,21 @@ export const NAVIGATION_CONFIG: NavGroup[] = [
     ],
   },
   {
+    id: 'assessment',
+    label: 'Assessment & Reporting',
+    icon: GraduationCap,
+    roles: ['teacher', 'admin', 'principal'],
+    subItems: [
+      { label: 'Exam Paper Builder', href: '/assessments/papers/new', roles: ['teacher', 'admin', 'principal'] },
+      { label: 'Exam Sittings & Marks', href: '/assessments/exams', roles: ['teacher', 'admin', 'principal'] },
+      { label: 'Grading & Aggregates', href: '/assessments/grading', roles: ['teacher', 'admin', 'principal'] },
+      { label: 'Report Cards', href: '/reports/learner', roles: ['teacher', 'admin', 'principal'] },
+      { label: 'Quizzes', href: '/teaching/quizzes', roles: ['teacher', 'admin', 'principal'] },
+      { label: 'Worksheets (preview)', href: '/teaching/worksheets', roles: ['teacher', 'admin', 'principal'] },
+      { label: 'Learner Analytics', href: '/intelligence/learner', roles: ['teacher', 'admin', 'principal'] },
+    ],
+  },
+  {
     id: 'communication',
     label: 'Communication',
     icon: MessageSquare,
@@ -145,12 +160,12 @@ export const NAVIGATION_CONFIG: NavGroup[] = [
     icon: ShieldAlert,
     roles: ['admin', 'principal'],
     subItems: [
-      { label: 'School Setup', href: '/admin/overview', roles: ['admin'] },
+      { label: 'School Setup (admin)', href: '/admin/overview', roles: ['admin'] },
       { label: 'Staff Directory', href: '/staff', roles: ['admin', 'principal'] },
       { label: 'Admissions Queue', href: '/admissions', roles: ['admin', 'principal'] },
       { label: 'HR Approvals & Leave', href: '/administration/hr/approvals', roles: ['admin', 'principal'] },
       { label: 'Inventory & Assets', href: '/administration/inventory' },
-      { label: 'Audit Log', href: '/administration/audit', roles: ['admin'] },
+      { label: 'Audit Log (preview)', href: '/administration/audit', roles: ['admin'] },
     ],
   },
   {

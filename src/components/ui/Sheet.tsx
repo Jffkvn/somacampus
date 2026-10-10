@@ -58,7 +58,8 @@ export const Sheet: React.FC<SheetProps> = ({
       const focusables = panel.querySelectorAll<HTMLElement>(FOCUSABLE);
       (focusables[0] ?? panel).focus();
     }
-    const onKey = (e: KeyboardEvent) => {
+
+    const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
         onClose();
@@ -68,7 +69,10 @@ export const Sheet: React.FC<SheetProps> = ({
       const focusables = Array.from(
         panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE),
       ).filter((el) => !el.hasAttribute('disabled') && el.tabIndex !== -1);
-      if (!focusables.length) return;
+      if (focusables.length === 0) {
+        e.preventDefault();
+        return;
+      }
       const first = focusables[0];
       const last = focusables[focusables.length - 1];
       const active = document.activeElement as HTMLElement | null;
@@ -80,12 +84,14 @@ export const Sheet: React.FC<SheetProps> = ({
         first.focus();
       }
     };
-    document.addEventListener('keydown', onKey);
-    const prev = document.body.style.overflow;
+
+    document.addEventListener('keydown', onKeyDown);
+    const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+
     return () => {
-      document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prev;
+      document.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = prevOverflow;
       restoreRef.current?.focus?.();
     };
   }, [mounted, exiting, onClose]);
@@ -94,7 +100,7 @@ export const Sheet: React.FC<SheetProps> = ({
     (e: React.MouseEvent) => {
       if (e.target === e.currentTarget) onClose();
     },
-    [onClose]
+    [onClose],
   );
 
   if (!mounted) return null;
@@ -116,32 +122,32 @@ export const Sheet: React.FC<SheetProps> = ({
         aria-labelledby={titleId}
         tabIndex={-1}
         className={cn(
-          'absolute right-0 top-0 bottom-0 flex flex-col bg-white shadow-2xl outline-none',
+          'absolute right-0 top-0 bottom-0 flex flex-col bg-white shadow-2xl outline-none border-l border-line/60',
           widthClassName,
           exiting
             ? 'animate-out slide-out-to-right duration-200'
             : 'animate-in slide-in-from-right duration-200'
         )}
       >
-        <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-slate-100 bg-slate-50/60">
+        <div className="flex items-start justify-between gap-3 px-5 py-4 border-b border-line/60 bg-slate-50/70">
           <div className="min-w-0">
-            <h2 id={titleId} className="text-base font-bold text-slate-900 tracking-tight">
+            <h2 id={titleId} className="text-base font-bold text-ink tracking-tight">
               {title}
             </h2>
             {description && (
-              <p className="text-xs text-slate-500 mt-0.5">{description}</p>
+              <p className="text-xs text-text-muted mt-0.5">{description}</p>
             )}
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close panel"
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-brand-teal/40"
+            className="p-1.5 rounded-lg text-text-muted hover:text-ink hover:bg-surface-tint/40 focus:outline-none focus:ring-2 focus:ring-primary/40"
           >
-            <X className="w-4 h-4" />
+            <X className="w-5 h-5" />
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto px-5 py-5">{children}</div>
+        <div className="flex-1 overflow-y-auto p-6">{children}</div>
       </div>
     </div>
   );

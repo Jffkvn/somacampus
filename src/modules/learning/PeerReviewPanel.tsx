@@ -74,7 +74,7 @@ export const PeerReviewPanel: React.FC<PeerReviewPanelProps> = ({
         <div>
           <CardTitle>
             <span className="inline-flex items-center gap-2">
-              <Users2 className="w-4 h-4 text-brand-teal" /> Structured peer review
+              <Users2 className="w-4 h-4 text-primary" /> Structured peer review
             </span>
           </CardTitle>
           <CardDescription>
@@ -109,15 +109,15 @@ export const PeerReviewPanel: React.FC<PeerReviewPanelProps> = ({
                   onChange={(e) => setAnswers((prev) => ({ ...prev, [p.id]: e.target.value }))}
                   rows={2}
                   maxLength={500}
-                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white"
+                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
                 />
               </div>
             ))}
             <Button
               type="button"
+              variant="primary"
               disabled={isSaving}
               onClick={() => void submit()}
-              className="bg-brand-teal text-white"
             >
               {isSaving ? 'Sending…' : 'Send peer review'}
             </Button>

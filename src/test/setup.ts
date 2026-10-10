@@ -51,3 +51,46 @@ if (!liveDbMode) {
     return originalFetch(input, init);
   };
 }
+
+
+/**
+ * Node 22 exposes a bare `localStorage` that is undefined unless
+ * `--localstorage-file` is set; that global can shadow / omit Storage in
+ * jsdom and break auth tests. Provide a minimal in-memory Storage when
+ * the environment has none.
+ */
+if (typeof globalThis.localStorage === 'undefined' || globalThis.localStorage == null) {
+  const store = new Map<string, string>();
+  const memoryStorage: Storage = {
+    get length() {
+      return store.size;
+    },
+    clear() {
+      store.clear();
+    },
+    getItem(key: string) {
+      return store.has(key) ? (store.get(key) as string) : null;
+    },
+    key(index: number) {
+      return Array.from(store.keys())[index] ?? null;
+    },
+    removeItem(key: string) {
+      store.delete(key);
+    },
+    setItem(key: string, value: string) {
+      store.set(key, String(value));
+    },
+  };
+  Object.defineProperty(globalThis, 'localStorage', {
+    value: memoryStorage,
+    configurable: true,
+    writable: true,
+  });
+  if (typeof window !== 'undefined' && (window as any).localStorage == null) {
+    Object.defineProperty(window, 'localStorage', {
+      value: memoryStorage,
+      configurable: true,
+      writable: true,
+    });
+  }
+}

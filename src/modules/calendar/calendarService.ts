@@ -210,6 +210,7 @@ export const calendarService = {
       .from('calendar_events')
       .select('*')
       .in('school_calendar_id', calendarIds)
+      .is('cancelled_at', null)
       .gte('start_datetime', startOfTodayUtc().toISOString())
       .order('start_datetime', { ascending: true });
     if (error) throw error;
@@ -345,13 +346,16 @@ export const calendarService = {
 
   /**
    * Delete a calendar event. Leadership-only via RLS; history is
-   * operational (not financial/evidence), so hard delete is acceptable.
+   * Archive-Never-Delete: cancel sets cancelled_at; row remains as history.
    */
   async deleteCalendarEvent(eventId: string): Promise<void> {
     if (!isUUID(eventId)) {
       throw new Error('calendarService.deleteCalendarEvent: valid event id required.');
     }
-    const { error } = await supabase.from('calendar_events').delete().eq('id', eventId);
+    const { error } = await supabase
+      .from('calendar_events')
+      .update({ cancelled_at: new Date().toISOString() })
+      .eq('id', eventId);
     if (error) {
       throw new Error(`calendarService.deleteCalendarEvent: ${error.message}`);
     }

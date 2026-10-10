@@ -153,7 +153,43 @@ export function selectEffectiveProfiles(rows: any[], periodEnd: string | null): 
   return picked.filter(Boolean);
 }
 
-
+/**
+ * Maps raw database response from school_payroll_items (joined with employee and run)
+ * into a typed domain SchoolPayrollItem with authoritative employee recipient name and job title.
+ */
+export function mapDbPayrollItem(item: any): SchoolPayrollItem {
+  const firstName = item.employee?.person?.first_name || '';
+  const lastName = item.employee?.person?.last_name || '';
+  const resolvedName = `${firstName} ${lastName}`.trim();
+  return {
+    id: item.id,
+    schoolId: item.school_id,
+    payrollRunId: item.payroll_run_id,
+    employeeId: item.employee_id,
+    employeeName: resolvedName || item.employee_name || 'Staff Member',
+    jobTitle: item.employee?.role || item.job_title,
+    grossSalary: Number(item.gross_salary || 0),
+    overtimeHours: Number(item.overtime_hours || 0),
+    overtimeAmount: Number(item.overtime_amount || 0),
+    allowances: Number(item.allowances || 0),
+    otherDeductions: Number(item.other_deductions || 0),
+    paye: Number(item.paye || 0),
+    nssfEmployee: Number(item.nssf_employee || 0),
+    nssfEmployer: Number(item.nssf_employer || 0),
+    whtAmount: Number(item.wht_amount || 0),
+    advanceDeduction: Number(item.advance_deduction || 0),
+    unpaidLeaveDeduction: Number(item.unpaid_leave_deduction || 0),
+    outstandingDeductions: Number(item.outstanding_deductions || 0),
+    netPay: Number(item.net_pay || 0),
+    employeeType: item.employee_type,
+    pctMonthWorked: Number(item.pct_month_worked || 1),
+    calculationSnapshot: item.calculation_snapshot,
+    createdAt: item.created_at,
+    runStatus: item.run?.status,
+    periodLabel: item.run?.period?.label,
+    periodMonth: item.run?.period?.period_month,
+  };
+}
 
 export const payrollService = {
   /**
@@ -812,11 +848,19 @@ export const payrollService = {
   async getMyPayslips(employeeId: string, schoolId?: string): Promise<SchoolPayrollItem[]> {
     if (isMockEnv()) {
       const allItems: SchoolPayrollItem[] = [];
-      for (const items of Object.values(payrollFixtureStore.items)) {
+      for (const [runId, items] of Object.entries(payrollFixtureStore.items)) {
+        const run = payrollFixtureStore.runs.find((r) => r.id === runId);
         const found = items.filter(
           (it) => it.employeeId === employeeId && (!schoolId || it.schoolId === schoolId)
         );
-        allItems.push(...found);
+        for (const item of found) {
+          allItems.push({
+            ...item,
+            runStatus: item.runStatus || run?.status || 'finalized',
+            periodLabel: item.periodLabel || run?.periodLabel || 'September 2026',
+            periodMonth: item.periodMonth || run?.periodMonth || '2026-09',
+          });
+        }
       }
       // D10: no fallback to another employee's slips — an unknown or
       // foreign-school employee id resolves to empty, never someone else's rows.
@@ -827,13 +871,17 @@ export const payrollService = {
         .from('school_payroll_items')
         .select(`
           *,
-          run:school_payroll_runs(status, period:payroll_periods(label, period_month))
+          employee:employees(
+            role,
+            person:people(first_name, last_name)
+          ),
+          run:school_payroll_runs(status, school_id, period:payroll_periods(label, period_month))
         `)
         .eq('employee_id', employeeId);
       if (schoolId) query = query.eq('school_id', schoolId);
       const { data, error } = await query.in('run.status', ['approved', 'finalized']);
       if (error) throw error;
-      return data || [];
+      return (data || []).map(mapDbPayrollItem);
     } catch (err) {
       throw new Error('Failed to fetch payslips', { cause: err });
     }
