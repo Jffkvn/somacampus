@@ -5,9 +5,8 @@
  * 1. School activities and club offerings
  * 2. Activity enrollment and financial obligation linkage
  * 3. Decoupled operational clearance ledger (Payment != Participation)
- * 4. Teacher Financial Privacy Firewall projection:
- *    Teachers see ONLY operational clearance status (e.g. "✓ Cleared • Promise to Pay")
- *    with strictly ZERO monetary amounts or debt history.
+ * 4. Class teachers and parents read a server-scoped membership-only projection.
+ *    Fee clearance is a separate office-only workflow.
  */
 
 import { supabase } from '../../lib/supabase';
@@ -18,6 +17,7 @@ import {
   ClearanceStatus,
   ClearanceBasis,
 } from '../../types/domain';
+import { toActivityMembership, type ActivityMembership, type ActivityMembershipSummary, type ActivityFinanceParticipant } from './activityMembership';
 
 const isMockEnv = (): boolean =>
   process.env.NODE_ENV === 'test' ||
@@ -34,10 +34,7 @@ function firstEnrolment(embedded: unknown): any {
 }
 
 /**
- * Server-side allowlist constructor for the Teacher Financial Privacy Firewall.
- * ONLY operational fields are emitted. Financial settlement data (amounts,
- * balances, charge/payment IDs) lives in separate tables/columns and is NEVER
- * read here — operational permission stays decoupled from financial settlement.
+ * Office-only clearance projection. Never used by teacher/parent membership reads.
  */
 export function toParticipantProjection(input: {
   studentId: string;
@@ -78,6 +75,39 @@ export function toParticipantProjection(input: {
 }
 
 export const activityService = {
+  /** The database resolves the caller's class responsibility or own family links. */
+  async getMemberships(
+    schoolId: string,
+    filter: { activityId?: string; studentId?: string; termId?: string; scope?: 'class' | 'family' } = {},
+  ): Promise<ActivityMembership[]> {
+    if (!schoolId) throw new Error('Select a school before loading activity memberships.');
+    const { data, error } = await supabase.rpc('get_activity_memberships', {
+      p_school_id: schoolId,
+      p_activity_id: filter.activityId ?? null,
+      p_student_id: filter.studentId ?? null,
+      p_term_id: filter.termId ?? null,
+      p_scope: filter.scope ?? 'family',
+    });
+    if (error) throw new Error(`Could not load activity memberships: ${error.message}`);
+    return (data ?? []).map(toActivityMembership);
+  },
+
+  async getRosterForTeacher(activityId: string, schoolId: string): Promise<ActivityMembership[]> {
+    return activityService.getMemberships(schoolId, { activityId, scope: 'class' });
+  },
+
+  async getActivitiesForMembers(schoolId: string, termId: string, scope: 'class' | 'family' = 'class'): Promise<ActivityMembershipSummary[]> {
+    if (!schoolId) throw new Error('Select a school before loading activities.');
+    const { data, error } = await supabase.rpc('get_activity_membership_activities', {
+      p_school_id: schoolId, p_term_id: termId, p_scope: scope,
+    });
+    if (error) throw new Error(`Could not load activities: ${error.message}`);
+    return (data ?? []).map((row: any) => ({
+      id: row.id, schoolId: row.school_id, academicYearId: row.academic_year_id,
+      termId: row.term_id, name: row.name, category: row.category, capacity: row.capacity,
+      enrolledCount: Number(row.enrolled_count), status: row.status,
+    }));
+  },
   /**
    * Create a new school activity (club). Leadership/finance only — RLS
    * enforces has_school_finance_access for writes; the teacher firewall means
@@ -171,10 +201,9 @@ export const activityService = {
           .select('activity_id')
           .in('activity_id', ids)
           .eq('status', 'enrolled');
-        if (!enrolErr) {
-          for (const row of (enrolRows || []) as any[]) {
-            counts.set(row.activity_id, (counts.get(row.activity_id) ?? 0) + 1);
-          }
+        if (enrolErr) throw enrolErr;
+        for (const row of (enrolRows || []) as any[]) {
+          counts.set(row.activity_id, (counts.get(row.activity_id) ?? 0) + 1);
         }
       }
       return (data || []).map((a: any) => ({
@@ -264,16 +293,16 @@ export const activityService = {
   },
 
   /**
-   * Primary consumer query for teachers and coaches. Emits exclusively operational
-   * projection records, completely separated from financial collection rows.
+   * Finance-only clearance roster. RLS denies every underlying clearance/enrolment
+   * read to teachers and parents; they use getMemberships above.
    *
    * In non-mock environments, queries live Supabase and fails closed on DB errors —
    * they are never masked with mock data.
    */
-  async getRosterForTeacher(
+  async getFinanceRoster(
     activityId: string,
     schoolId?: string
-  ): Promise<ActivityParticipantProjection[]> {
+  ): Promise<ActivityFinanceParticipant[]> {
     if (!isMockEnv()) {
       const { data: activityRow, error: actError } = await supabase
         .from('school_activities')
@@ -326,7 +355,7 @@ export const activityService = {
       return enrolList.map((enr: any) => {
         const clearance = (clrRows || []).find((c: any) => c.student_id === enr.student_id);
         const names = nameByStudent.get(String(enr.student_id));
-        return toParticipantProjection({
+        return { ...toParticipantProjection({
           studentId: enr.student_id,
           studentName: names?.name,
           className: names?.className,
@@ -336,7 +365,7 @@ export const activityService = {
           basis: clearance?.basis || 'promise_to_pay',
           validUntil: clearance?.valid_until,
           operationalNote: clearance?.operational_note,
-        });
+        }), membershipStatus: enr.status, clearanceBasis: clearance?.basis || 'promise_to_pay' };
       });
     }
 
@@ -351,7 +380,7 @@ export const activityService = {
         (c) => c.activityId === activityId && c.studentId === enr.studentId
       );
 
-      return toParticipantProjection({
+      return { ...toParticipantProjection({
         studentId: enr.studentId,
         studentName: enr.studentName,
         className: enr.className,
@@ -362,7 +391,7 @@ export const activityService = {
         basis: clearance?.basis || 'promise_to_pay',
         validUntil: clearance?.validUntil,
         operationalNote: clearance?.operationalNote,
-      });
+      }), membershipStatus: enr.status, clearanceBasis: clearance?.basis || 'promise_to_pay' };
     });
   },
 };

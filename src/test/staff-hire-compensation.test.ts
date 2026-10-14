@@ -170,7 +170,10 @@ describe('Staff Hire Compensation & Navigation Integrity (Freeze Package Tests)'
 
     const subItemHrefs = (onlineCentreGroup?.subItems || []).map((s) => s.href);
     expect(subItemHrefs).toContain('/online/centre');
-    expect(subItemHrefs).toContain('/teaching/online');
+    expect(subItemHrefs).not.toContain('/teaching/online');
+    const teacherOnlineLinks = NAVIGATION_CONFIG.flatMap(group => group.subItems ?? []).filter(item => item.href === '/teaching/online');
+    // Physical-school pilot: the online-lessons entry is out of the menu.
+    expect(teacherOnlineLinks).toHaveLength(0);
 
     const financeGroup = NAVIGATION_CONFIG.find((g) => g.id === 'finance');
     const financeSubHrefs = (financeGroup?.subItems || []).map((s) => s.href);

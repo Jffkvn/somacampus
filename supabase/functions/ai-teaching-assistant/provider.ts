@@ -2,16 +2,10 @@
 // No Deno or network imports — importable from vitest AND Deno Edge.
 // AI_PROVIDER selects the backend: 'gemini' (default) or 'openai'.
 // Keys stay server-side (never VITE_*). Pin GEMINI_MODEL / OPENAI_MODEL (no "latest").
+// OPENAI_MODEL must be a current reasoning model (for example gpt-6-luna).
 
-export class HttpError extends Error {
-  status: number;
-  code: string;
-  constructor(status: number, code: string, message: string) {
-    super(message);
-    this.status = status;
-    this.code = code;
-  }
-}
+import { HttpError } from './httpError.ts';
+export { HttpError } from './httpError.ts';
 
 export type AiProviderName = "gemini" | "openai";
 
@@ -96,4 +90,77 @@ export function geminiTransportError(detail: string): HttpError {
 /** Map a malformed/unexpected payload to an HTTP 500 output error. */
 export function invalidAiOutputError(detail: string): HttpError {
   return new HttpError(500, "AI_INVALID_OUTPUT", `AI provider returned an unexpected payload: ${detail}`);
+}
+
+/** Read every supported provider secret without changing the chosen provider. */
+export function resolveProviderFromSecrets(read: (name: string) => string | undefined): ProviderConfig {
+  return resolveProviderConfig({
+    AI_PROVIDER: read('AI_PROVIDER'),
+    GEMINI_API_KEY: read('GEMINI_API_KEY'), GEMINI_MODEL: read('GEMINI_MODEL'),
+    OPENAI_API_KEY: read('OPENAI_API_KEY'), OPENAI_MODEL: read('OPENAI_MODEL'),
+  });
+}
+
+const OPENAI_REASONING_HEADROOM_TOKENS = 2000;
+
+/** Pure, injected transport boundary; no Deno imports or retry/synthetic seam. */
+export async function callProviderJson(
+  cfg: ProviderConfig,
+  prompt: string,
+  photoDataUrl?: string | null,
+  maxOutputTokens?: number,
+  fetcher: typeof fetch = globalThis.fetch,
+): Promise<unknown> {
+  const signal = AbortSignal.timeout(30000);
+  let response: Response;
+  try {
+    if (cfg.provider === 'openai') {
+      response = await fetcher('https://api.openai.com/v1/chat/completions', {
+        method: 'POST', signal,
+        headers: { Authorization: `Bearer ${cfg.apiKey}`, 'Content-Type': 'application/json' },
+        // Current OpenAI models reason before answering. Reasoning is kept low for
+        // speed and cost, and its tokens count against the limit, so the caller's
+        // visible-output limit gets fixed headroom.
+        body: JSON.stringify({ model: cfg.model, response_format: { type: 'json_object' },
+          reasoning_effort: 'low',
+          ...(maxOutputTokens ? { max_completion_tokens: maxOutputTokens + OPENAI_REASONING_HEADROOM_TOKENS } : {}),
+          messages: [{ role: 'user', content: photoDataUrl
+            ? [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: photoDataUrl } }]
+            : prompt }],
+        }),
+      });
+    } else {
+      const parts: Array<Record<string, unknown>> = [{ text: prompt }];
+      if (photoDataUrl) parts.push({ inline_data: {
+        mime_type: photoDataUrl.slice(5, photoDataUrl.indexOf(';')) || 'image/jpeg',
+        data: photoDataUrl.slice(photoDataUrl.indexOf(',') + 1),
+      } });
+      response = await fetcher(`https://generativelanguage.googleapis.com/v1beta/models/${cfg.model}:generateContent?key=${cfg.apiKey}`, {
+        method: 'POST', signal, headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contents: [{ parts }], generationConfig: {
+          responseMimeType: 'application/json', temperature: 0.2,
+          ...(maxOutputTokens ? { maxOutputTokens } : {}),
+        } }),
+      });
+    }
+  } catch (error) {
+    // Never return a raw fetch exception: it can include the URL/API key.
+    const timeout = error instanceof Error && ['TimeoutError', 'AbortError'].includes(error.name);
+    throw geminiTransportError(timeout ? 'request timed out' : 'network request failed');
+  }
+  if (!response.ok) throw geminiTransportError(`HTTP ${response.status}`);
+  let envelope: any;
+  try { envelope = await response.json(); }
+  catch {
+    if (signal.aborted) throw geminiTransportError('request timed out');
+    throw invalidAiOutputError('provider response was not valid JSON');
+  }
+  const rawText = cfg.provider === 'openai'
+    ? envelope?.choices?.[0]?.message?.content
+    : Array.isArray(envelope?.candidates?.[0]?.content?.parts)
+      ? envelope.candidates[0].content.parts.filter((part: any) => part.thought !== true && typeof part.text === 'string').map((part: any) => part.text).join('')
+      : null;
+  if (typeof rawText !== 'string' || !rawText.trim()) throw invalidAiOutputError('provider returned no content text');
+  try { return JSON.parse(rawText); }
+  catch { throw invalidAiOutputError('provider content was not valid JSON'); }
 }

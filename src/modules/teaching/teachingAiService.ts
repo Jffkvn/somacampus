@@ -67,6 +67,11 @@ function isTestSeamAllowed(): boolean {
 }
 
 export interface CurriculumObjectiveGrounding {
+  id?: string;
+  versionId?: string;
+  frameworkName?: string;
+  isAuthoritative?: boolean;
+  provenanceSource?: string;
   code: string;
   stageNumber: number;
   stageLevel: string;
@@ -170,6 +175,7 @@ export interface GroundedInterventionDraft {
 
 export interface GenerateDraftRequest {
   objectiveCode: string;
+  curriculumObjective?: CurriculumObjectiveGrounding;
   subjectName?: string;
   stageNumber?: number;
   lessonContext: LessonContextGrounding;
@@ -336,7 +342,15 @@ export const teachingAiService = {
     }
 
     // Resolve Cambridge Primary standard (Layer 1)
-    const objective = resolveCambridgeObjective(request.objectiveCode);
+    const objective = request.curriculumObjective ?? resolveCambridgeObjective(request.objectiveCode);
+    if (objective.code !== request.objectiveCode) throw new Error('Selected objective does not match the teaching context.');
+    if (request.stageNumber !== undefined && objective.stageNumber !== request.stageNumber) {
+      throw new Error('The learning objective does not match the selected class year.');
+    }
+    const subjectKey = (value: string) => value.trim().toLowerCase().replace(/^maths?$/, 'mathematics');
+    if (request.subjectName && subjectKey(objective.subjectName) !== subjectKey(request.subjectName)) {
+      throw new Error('The learning objective does not match the selected subject.');
+    }
 
     // Live Resource Library Search-Before-Generate (Layer 4)
     let matchedResources: MatchedResourceRef[] = [];
@@ -353,12 +367,12 @@ export const teachingAiService = {
           relevanceReason: `Exact objective alignment to ${objective.code}`,
         }));
       }
-    } catch {
-      // fallback to static matcher if db query is offline
+    } catch (error) {
+      if (!isTestSeamAllowed()) throw new AiServiceError('edge', 'generate_assignment', error instanceof Error ? error.message : 'School resource lookup failed.');
       matchedResources = searchLibraryBeforeGenerate(objective, ctx.topic);
     }
 
-    if (matchedResources.length === 0) {
+    if (matchedResources.length === 0 && isTestSeamAllowed()) {
       matchedResources = searchLibraryBeforeGenerate(objective, ctx.topic);
     }
 
@@ -379,6 +393,10 @@ export const teachingAiService = {
             subjectId: ctx.subjectId,
             resourceIds: request.adaptedResource?.id ? [request.adaptedResource.id] : [],
             objectiveCode: objective.code,
+            objectiveId: objective.id,
+            stageNumber: objective.stageNumber,
+            frameworkName: objective.frameworkName,
+            objectiveProvenance: objective.isAuthoritative ? 'school curriculum' : 'demonstration content',
             objectiveTitle: objective.title,
             objectiveDescription: objective.description,
             className: ctx.className,

@@ -141,15 +141,77 @@ export const submissionService = {
     return mapSubmission(row);
   },
 
-  async listForAssignment(assignmentId: string): Promise<LearningSubmission[]> {
-    const { data, error } = await supabase
+  async listForAssignment(assignmentId: string, schoolId?: string): Promise<LearningSubmission[]> {
+    let query = supabase
       .from('learning_submissions')
       .select('*, attachments:learning_submission_attachments(*)')
-      .eq('assignment_id', assignmentId)
+      .eq('assignment_id', assignmentId);
+    if (schoolId) query = query.eq('school_id', schoolId);
+    const { data, error } = await query
       .order('student_id', { ascending: true })
       .order('attempt', { ascending: false });
     if (error) throw new Error(`submissionService.listForAssignment: ${error.message}`);
     return (data ?? []).map(mapSubmission);
+  },
+
+  /** Private attachment access is bound to this exact school/pupil/work. */
+  async getAttachmentUrl(submission: LearningSubmission, attachment: SubmissionAttachment): Promise<string> {
+    const path = attachment.storagePath;
+    if (!path || !submission.attachments.some(item => item.id === attachment.id && item.storagePath === path)) {
+      throw new Error('This attachment does not match the selected uploaded work.');
+    }
+    const parts = path.split('/');
+    if (parts.length !== 4 || parts[0] !== submission.schoolId || parts[1] !== submission.studentId || parts[2] !== submission.assignmentId ||
+      parts.some(part => !part || part === '.' || part === '..' || /[\\%]/.test(part))) {
+      throw new Error('The attachment path does not match this school, pupil and assignment.');
+    }
+    const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, 300);
+    if (error || !data?.signedUrl) throw new Error(error?.message ?? 'The private attachment could not be opened.');
+    return data.signedUrl;
+  },
+
+  /** One existing RPC writes feedback/result and marks the exact upload reviewed. */
+  async recordHumanReview(input: {
+    schoolId: string; assignmentId: string; studentId: string; submissionId: string;
+    score: number | null; feedback: string;
+  }): Promise<{ resultId: string }> {
+    const [assignmentResult, latestResult] = await Promise.all([
+      supabase.from('assignments').select('id, school_id, evidence_track, max_score').eq('id', input.assignmentId).eq('school_id', input.schoolId).maybeSingle(),
+      supabase.from('learning_submissions').select('id, school_id, assignment_id, student_id, state, attempt')
+        .eq('school_id', input.schoolId).eq('assignment_id', input.assignmentId).eq('student_id', input.studentId)
+        .order('attempt', { ascending: false }).limit(1).maybeSingle(),
+    ]);
+    if (assignmentResult.error) throw new Error(assignmentResult.error.message);
+    if (latestResult.error) throw new Error(latestResult.error.message);
+    const assignment = assignmentResult.data;
+    const latest = latestResult.data;
+    if (!assignment || assignment.id !== input.assignmentId || assignment.school_id !== input.schoolId) {
+      throw new Error('The assignment could not be verified for your school.');
+    }
+    if (!latest || latest.id !== input.submissionId) throw new Error('A newer attempt is available, or this work is no longer available. Reload before reviewing it.');
+    if (latest.school_id !== input.schoolId || latest.assignment_id !== input.assignmentId || latest.student_id !== input.studentId) {
+      throw new Error('The uploaded work does not match the selected pupil and assignment.');
+    }
+    if (!['submitted', 'late', 'resubmitted', 'revision_requested'].includes(latest.state)) {
+      throw new Error('This attempt is already reviewed or has not been submitted. Reload the uploaded work.');
+    }
+    const formal = assignment.evidence_track === 'formal_graded';
+    if (!formal && assignment.evidence_track !== 'diagnostic_evidence') throw new Error('The assignment review settings are incomplete.');
+    const maximum = formal ? Number(assignment.max_score) : null;
+    if (formal && (maximum === null || !Number.isFinite(maximum) || maximum <= 0)) throw new Error('The assignment needs a valid maximum score before it can be marked.');
+    if (formal && (input.score === null || !Number.isFinite(input.score) || input.score < 0 || input.score > maximum!)) {
+      throw new Error(`Enter a score between 0 and ${maximum}.`);
+    }
+    if (!formal && input.score !== null) throw new Error('Diagnostic homework receives feedback, not a formal score.');
+    const { data, error } = await supabase.rpc('record_learning_result', {
+      p_school_id: input.schoolId, p_student_id: input.studentId,
+      p_assignment_id: input.assignmentId, p_submission_id: input.submissionId,
+      // The RPC resolves auth.uid() -> people.id. An employee id is not a marker person id.
+      p_marked_by: null, p_result_source: formal ? 'score' : 'observation',
+      p_score: formal ? input.score : null, p_max_score: maximum, p_feedback: input.feedback.trim() || null,
+    });
+    if (error || typeof data !== 'string' || !data) throw new Error(error?.message ?? 'The server did not confirm the uploaded work review.');
+    return { resultId: data };
   },
 
   async listForStudent(studentId: string): Promise<LearningSubmission[]> {

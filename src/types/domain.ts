@@ -701,6 +701,8 @@ export interface SchemeOfWork {
   title: string;
   overviewText?: string | null;
   status: SchemeOfWorkStatus;
+  reviewNote?: string | null;
+  reviewedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -1395,33 +1397,10 @@ export interface ParentFinanceProjection {
   payments: ParentFinancePayment[];
 }
 
-// --- Activities: participation + clearance labels, NO amounts (mirrors the
-// teacher firewall allowlist exactly). ---
-export const PARENT_ACTIVITY_PROJECTION_ALLOWLIST = [
-  'studentId',
-  'studentName',
-  'className',
-  'streamName',
-  'activityId',
-  'activityName',
-  'clearanceStatus',
-  'clearanceLabel',
-  'validUntil',
-  'operationalNote',
-] as const;
-
-export interface ParentActivityProjection {
-  studentId: string;
-  studentName: string;
-  className: string;
-  streamName?: string | null;
-  activityId: string;
-  activityName: string;
-  clearanceStatus: ClearanceStatus;
-  clearanceLabel: string;
-  validUntil?: string | null;
-  operationalNote?: string | null;
-}
+// Parents see membership only; financial clearance belongs in authorised office workflows.
+export { ACTIVITY_MEMBERSHIP_ALLOWLIST as PARENT_ACTIVITY_PROJECTION_ALLOWLIST } from '../modules/activities/activityMembership';
+export type { ActivityMembership as ParentActivityProjection } from '../modules/activities/activityMembership';
+import type { ActivityMembership } from '../modules/activities/activityMembership';
 
 // --- Full per-child overview assembled by parentService ---
 export interface ParentChildOverview {
@@ -1429,7 +1408,7 @@ export interface ParentChildOverview {
   academic: ParentAcademicProjection;
   attendance: ParentAttendanceProjection;
   finance: ParentFinanceProjection | null;
-  activities: ParentActivityProjection[];
+  activities: ActivityMembership[];
 }
 
 // ==============================================================================
@@ -1622,6 +1601,7 @@ export interface StaffDossier {
     role: string;
     department: string;
     isTeacher: boolean;
+    teachingLevel: 'kindergarten' | 'primary' | null;
     status: 'active' | 'on_leave' | 'terminated';
     hireDate: string | null;
     exitDate: string | null;
@@ -1670,6 +1650,8 @@ export interface HireStaffPayload {
   role: string;
   department: string;
   isTeacher: boolean;
+  /** Teachers only: chosen at hire. */
+  teachingLevel?: 'kindergarten' | 'primary' | null;
   hireDate?: string | null;
   contractType: 'permanent' | 'probation' | 'fixed_term' | 'casual' | 'volunteer' | 'other';
   qualification?: string | null;

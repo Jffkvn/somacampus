@@ -40,6 +40,7 @@ export const StaffEditModal: React.FC<StaffEditModalProps> = ({
   const [contractType, setContractType] = useState(dossier.employment.contractType || 'permanent');
   const [qualification, setQualification] = useState(dossier.employment.qualification || '');
   const [isTeacher, setIsTeacher] = useState(dossier.employment.isTeacher);
+  const [teachingLevel, setTeachingLevel] = useState<'kindergarten' | 'primary'>(dossier.employment.teachingLevel ?? 'primary');
 
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -70,6 +71,7 @@ export const StaffEditModal: React.FC<StaffEditModalProps> = ({
           role: jobRole.trim(),
           department: department.trim(),
           isTeacher,
+          teachingLevel: isTeacher ? teachingLevel : null,
           contractType,
           qualification: qualification.trim() || null,
         },
@@ -267,6 +269,21 @@ export const StaffEditModal: React.FC<StaffEditModalProps> = ({
             <div className="w-9 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary"></div>
           </label>
         </div>
+
+        {isTeacher && (
+          <label className="block text-xs font-bold text-slate-800">
+            Teacher Category
+            <select
+              aria-label="Teacher category"
+              value={teachingLevel}
+              onChange={(e) => setTeachingLevel(e.target.value as 'kindergarten' | 'primary')}
+              className="block mt-1 w-full px-3 py-2 border border-slate-200 rounded-xl bg-white font-normal"
+            >
+              <option value="primary">Primary teacher (Years 1–6)</option>
+              <option value="kindergarten">Kindergarten teacher</option>
+            </select>
+          </label>
+        )}
 
         <div className="flex items-center justify-end gap-2 pt-4 border-t border-slate-100">
           <Button type="button" variant="outline" onClick={onClose} disabled={isSaving}>

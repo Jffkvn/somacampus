@@ -8,7 +8,7 @@
  * (no sibling leakage). Amounts appear ONLY inside the finance card; the
  * finance view is read-only (no Pay Now). No phone numbers anywhere.
  */
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { parentService, type ParentOnlineOverview } from './parentService';
 import type { ParentChildSummary, ParentChildOverview } from '../../types/domain';
 import { useAuth } from '../../lib/authContext';
@@ -57,14 +57,9 @@ function attendancePill(percentage: number): { status: StatusVariant; label: str
 }
 
 function activityPill(status: string): { status: StatusVariant; label: string } {
-  switch (status) {
-    case 'cleared':
-      return { status: 'success', label: 'Cleared' };
-    case 'not_cleared':
-      return { status: 'critical', label: 'Not cleared' };
-    default:
-      return { status: 'pending', label: 'Pending review' };
-  }
+  if (status === 'enrolled') return { status: 'success', label: 'Enrolled' };
+  if (status === 'withdrawn') return { status: 'neutral', label: 'Withdrawn' };
+  return { status: 'neutral', label: 'Membership paused' };
 }
 
 function participationPill(status: string): { status: StatusVariant; label: string } {
@@ -146,7 +141,7 @@ const ExplainToggle: React.FC<{ text: string; nouns: string[] }> = ({ text, noun
 };
 
 export const ParentHomePage: React.FC = () => {
-  const { schoolId } = useAuth();
+  const { schoolId, user } = useAuth();
   const schoolIdentity = useSchoolIdentity(schoolId);
   const [children, setChildren] = useState<ParentChildSummary[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -156,69 +151,89 @@ export const ParentHomePage: React.FC = () => {
   const [loadingOverview, setLoadingOverview] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const identityKey = `${schoolId ?? ''}:${user?.id ?? ''}`;
+  const identityRef = useRef(identityKey); identityRef.current = identityKey;
+  const selectionRef = useRef(selectedId); selectionRef.current = selectedId;
+  const childrenSequence = useRef(0);
+  const overviewSequence = useRef(0);
+  const [childrenIdentity, setChildrenIdentity] = useState<string | null>(null);
+  const [overviewIdentity, setOverviewIdentity] = useState<string | null>(null);
+
   const loadChildren = useCallback(async () => {
+    const request = ++childrenSequence.current;
+    overviewSequence.current += 1;
+    setChildren([]); setSelectedId(null); setOverview(null); setOnline(null);
+    setOverviewIdentity(null); setError(null); setLoadingOverview(false);
+    setChildrenIdentity(null); setLoadingChildren(true);
+    const current = () => childrenSequence.current === request && identityRef.current === identityKey;
     if (!schoolId) {
-      setChildren([]);
-      setLoadingChildren(false);
+      setChildrenIdentity(identityKey); setLoadingChildren(false);
       return;
     }
     try {
-      setLoadingChildren(true);
-      setError(null);
       const rows = await parentService.getParentChildren(schoolId);
-      setChildren(rows);
-      setSelectedId((prev) => (prev && rows.some((r) => r.studentId === prev) ? prev : rows[0]?.studentId ?? null));
+      if (!current()) return;
+      setChildren(rows); setChildrenIdentity(identityKey);
+      setSelectedId(rows[0]?.studentId ?? null);
     } catch (err) {
+      if (!current()) return;
       console.error('Failed to load linked children', err);
       setError('Could not load your children. Please try again.');
-      setChildren([]);
+      setChildren([]); setChildrenIdentity(identityKey);
     } finally {
-      setLoadingChildren(false);
+      if (current()) setLoadingChildren(false);
     }
-  }, [schoolId]);
+  }, [schoolId, identityKey]);
 
   const loadOverview = useCallback(async () => {
-    if (!schoolId || !selectedId) {
-      setOverview(null);
-      setOnline(null);
+    const request = ++overviewSequence.current;
+    setOverview(null); setOnline(null); setOverviewIdentity(null);
+    if (!schoolId || !selectedId || childrenIdentity !== identityKey || !children.some((child) => child.studentId === selectedId)) {
+      setLoadingOverview(false);
       return;
     }
+    const requestedStudent = selectedId;
+    const current = () => overviewSequence.current === request
+      && identityRef.current === identityKey && selectionRef.current === requestedStudent;
     try {
-      setLoadingOverview(true);
-      setError(null);
-      // Isolated fetches: an online-learning failure degrades to an empty
-      // online card only — the main overview must still render.
+      setLoadingOverview(true); setError(null);
+      // Preserve the existing optional-online isolation; all main sections must
+      // succeed. Neither completion can replace another selected child's data.
       const [mainResult, onlineResult] = await Promise.allSettled([
-        parentService.getChildOverview(schoolId, selectedId),
-        parentService.getChildOnlineOverview(schoolId, selectedId),
+        parentService.getChildOverview(schoolId, requestedStudent),
+        parentService.getChildOnlineOverview(schoolId, requestedStudent),
       ]);
+      if (!current()) return;
       if (mainResult.status === 'rejected') throw mainResult.reason;
-      setOverview(mainResult.value);
+      if (mainResult.value && mainResult.value.child.studentId !== requestedStudent) throw new Error('Child overview identity did not match the selected pupil.');
+      setOverview(mainResult.value); setOverviewIdentity(identityKey);
       if (onlineResult.status === 'fulfilled') {
+        if (onlineResult.value && onlineResult.value.studentId !== requestedStudent) throw new Error('Online overview identity did not match the selected pupil.');
         setOnline(onlineResult.value);
       } else {
         console.error('Failed to load child online overview', onlineResult.reason);
         setOnline(null);
       }
     } catch (err) {
+      if (!current()) return;
       console.error('Failed to load child overview', err);
       setError('Could not load this child’s overview. Please try again.');
-      setOverview(null);
-      setOnline(null);
+      setOverview(null); setOnline(null); setOverviewIdentity(null);
     } finally {
-      setLoadingOverview(false);
+      if (current()) setLoadingOverview(false);
     }
-  }, [schoolId, selectedId]);
+  }, [schoolId, selectedId, identityKey, childrenIdentity, children]);
 
   useEffect(() => {
     loadChildren();
+    return () => { childrenSequence.current += 1; overviewSequence.current += 1; };
   }, [loadChildren]);
-
   useEffect(() => {
     loadOverview();
+    return () => { overviewSequence.current += 1; };
   }, [loadOverview]);
 
-  if (loadingChildren) {
+  if (loadingChildren || childrenIdentity !== identityKey) {
     return <LoadingState label="Loading your children — this can take a moment on first sign-in..." />;
   }
 
@@ -277,7 +292,7 @@ export const ParentHomePage: React.FC = () => {
               key={c.studentId}
               role="tab"
               aria-selected={c.studentId === selected.studentId}
-              onClick={() => setSelectedId(c.studentId)}
+              onClick={() => { if (c.studentId === selectedId) return; overviewSequence.current += 1; setOverview(null); setOnline(null); setOverviewIdentity(null); setError(null); setLoadingOverview(true); setSelectedId(c.studentId); }}
               className={`px-4 py-2 text-sm font-semibold rounded-full border transition-colors ${
                 c.studentId === selected.studentId
                   ? 'bg-primary text-white border-primary shadow-sm'
@@ -302,7 +317,7 @@ export const ParentHomePage: React.FC = () => {
         />
       ) : loadingOverview ? (
         <LoadingState label={`Loading ${selected.name}’s overview...`} />
-      ) : !overview ? (
+      ) : !overview || overviewIdentity !== identityKey || overview.child.studentId !== selectedId ? (
         <EmptyState
           icon={Users}
           title="No overview available"
@@ -601,7 +616,7 @@ export const ParentHomePage: React.FC = () => {
                 <CardTitle>
                   <span className="inline-flex items-center gap-2"><Trophy className="w-4 h-4 text-primary" /> Activities</span>
                 </CardTitle>
-                <CardDescription>Club participation and clearance status.</CardDescription>
+                <CardDescription>Your child’s club and activity memberships.</CardDescription>
               </div>
             </CardHeader>
             <CardContent>
@@ -614,13 +629,12 @@ export const ParentHomePage: React.FC = () => {
               ) : (
                 <ul className="divide-y divide-slate-100">
                   {overview.activities.map((a) => {
-                    const pill = activityPill(a.clearanceStatus);
+                    const pill = activityPill(a.membershipStatus);
                     return (
                       <li key={a.activityId} className="flex items-center justify-between gap-4 py-3">
                         <div className="min-w-0">
                           <p className="text-sm font-semibold text-slate-800 truncate">{a.activityName}</p>
-                          <p className="text-xs text-slate-500">{a.clearanceLabel}{a.validUntil ? ` • Valid until ${a.validUntil}` : ''}</p>
-                          {a.operationalNote && <p className="text-xs text-slate-400 mt-0.5">{a.operationalNote}</p>}
+                          <p className="text-xs text-slate-500">{a.className}{a.streamName ? ` · ${a.streamName}` : ''}</p>
                         </div>
                         <StatusPill status={pill.status} label={pill.label} />
                       </li>

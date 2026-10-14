@@ -1,276 +1,171 @@
-import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
-import {
-  BookOpen,
-  Plus,
-  Layers,
-  ChevronRight,
-  Filter,
-} from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ChevronRight, Plus } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
-import { StatusPill } from '@/components/ui/StatusPill';
+import { Modal } from '@/components/ui/Modal';
+import { StatusPill, type StatusVariant } from '@/components/ui/StatusPill';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { useAuth } from '@/lib/authContext';
+import { resolveMyEmployeeId } from '../auth/identity';
 import { academicPlanningService } from './academicPlanningService';
-import { supabase } from '@/lib/supabase';
+import { curriculumService } from '../curriculum/curriculumService';
+import { teachingCurriculumService, type TeachingChoice } from '../curriculum/teachingCurriculumService';
 import type { SchemeOfWork } from '@/types/domain';
 
+const STATUS: Record<SchemeOfWork['status'], { variant: StatusVariant; label: string }> = {
+  draft: { variant: 'pending', label: 'Draft · awaiting approval' },
+  approved: { variant: 'success', label: 'Approved' },
+  active: { variant: 'success', label: 'Approved' },
+  archived: { variant: 'neutral', label: 'Archived' },
+};
+const pairKey = (classId: string, subjectId: string) => `${classId}:${subjectId}`;
+
+/**
+ * Term plans. A teacher drafts the plan for a class and subject they teach;
+ * school leadership approves it or returns it with a note.
+ */
 export const SchemesOfWorkPage: React.FC = () => {
+  const { schoolId, role, user } = useAuth();
+  const navigate = useNavigate();
+  const leadership = role === 'admin' || role === 'principal';
   const [schemes, setSchemes] = useState<SchemeOfWork[]>([]);
-  const [classes, setClasses] = useState<Array<{ id: string; name: string }>>([]);
-  const [subjects, setSubjects] = useState<Array<{ id: string; name: string; code: string }>>([]);
-  const [selectedClassId, setSelectedClassId] = useState<string>('all');
-  const [selectedSubjectId, setSelectedSubjectId] = useState<string>('all');
-
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [choices, setChoices] = useState<TeachingChoice[]>([]);
+  const [teacherId, setTeacherId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [schoolId, setSchoolId] = useState<string>('');
+  const [loadError, setLoadError] = useState<string | null>(null);
 
-  // Form states for modal
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [newTitle, setNewTitle] = useState('');
-  const [newClassId, setNewClassId] = useState('');
-  const [newSubjectId, setNewSubjectId] = useState('');
+  const [newPair, setNewPair] = useState('');
   const [newOverview, setNewOverview] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  useEffect(() => {
-    async function loadData() {
-      try {
-        setIsLoading(true);
-        // 1. Resolve school ID from current school
-        const { data: schools } = await supabase.from('schools').select('id').limit(1);
-        const sId = schools?.[0]?.id ?? '';
-        setSchoolId(sId);
+  const [returning, setReturning] = useState<string | null>(null);
+  const [returnNote, setReturnNote] = useState('');
+  const [deciding, setDeciding] = useState<string | null>(null);
+  const [decisionError, setDecisionError] = useState<string | null>(null);
 
-        if (sId) {
-          const [schList, clsList, subList] = await Promise.all([
-            academicPlanningService.getSchemesOfWork(sId),
-            supabase.from('classes').select('id, name').eq('school_id', sId).order('name'),
-            supabase.from('subjects').select('id, name, code').eq('school_id', sId).order('name'),
-          ]);
-
-          setSchemes(schList);
-          setClasses(clsList.data ?? []);
-          setSubjects(subList.data ?? []);
-
-          if (clsList.data?.[0]) setNewClassId(clsList.data[0].id);
-          if (subList.data?.[0]) setNewSubjectId(subList.data[0].id);
-        }
-      } catch (err: any) {
-        console.warn('Failed to load schemes of work:', err);
-      } finally {
-        setIsLoading(false);
-      }
-    }
-
-    loadData();
-  }, []);
-
-  const handleCreateScheme = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newTitle.trim() || !newClassId || !newSubjectId) {
-      setSubmitError('Title, class, and subject are required.');
-      return;
-    }
-
+  const load = useCallback(async () => {
+    setSchemes([]); setChoices([]); setTeacherId(null); setLoadError(null);
+    if (!schoolId) { setLoadError('No school selected. Sign in again or contact the school office.'); setIsLoading(false); return; }
+    setIsLoading(true);
     try {
-      setIsSubmitting(true);
-      setSubmitError(null);
-
-      // Resolve academic year, term, and stage
-      const [yearRes, termRes, stageRes, empRes] = await Promise.all([
-        supabase.from('academic_years').select('id').eq('school_id', schoolId).limit(1).single(),
-        supabase.from('terms').select('id').limit(1).single(),
-        supabase.from('curriculum_stages').select('id').eq('stage_number', 5).limit(1).maybeSingle(),
-        supabase.from('employees').select('id').limit(1).maybeSingle(),
+      const me = await resolveMyEmployeeId(schoolId);
+      const [rows, mine] = await Promise.all([
+        academicPlanningService.getSchemesOfWork(schoolId),
+        me || leadership ? teachingCurriculumService.getTeachingChoices(schoolId, me ?? '', leadership) : Promise.resolve([]),
       ]);
+      setTeacherId(me); setChoices(mine); setSchemes(rows);
+      setNewPair(mine[0] ? pairKey(mine[0].classId, mine[0].subjectId) : '');
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Term plans could not be loaded.');
+    } finally { setIsLoading(false); }
+  }, [schoolId, leadership, user?.id]);
 
-      const stageId = stageRes.data?.id;
-      if (!stageId) throw new Error('Stage 5 curriculum standard not found.');
+  useEffect(() => { void load(); }, [load]);
 
-      const newScheme = await academicPlanningService.createSchemeOfWork({
-        schoolId,
-        academicYearId: yearRes.data!.id,
-        termId: termRes.data!.id,
-        classId: newClassId,
-        subjectId: newSubjectId,
-        stageId,
-        createdByEmployeeId: empRes.data?.id ?? '00000000-0000-0000-0000-000000000000',
-        title: newTitle,
-        overviewText: newOverview.trim() || undefined,
+  const choiceByPair = useMemo(() => new Map(choices.map((c) => [pairKey(c.classId, c.subjectId), c])), [choices]);
+  // Teachers see plans for what they teach or wrote; leadership sees the school, drafts first.
+  const visible = useMemo(() => schemes
+    .filter((s) => leadership || s.createdByEmployeeId === teacherId || choiceByPair.has(pairKey(s.classId, s.subjectId)))
+    .sort((a, b) => Number(b.status === 'draft') - Number(a.status === 'draft')), [schemes, leadership, teacherId, choiceByPair]);
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const choice = choiceByPair.get(newPair);
+    if (!schoolId || !newTitle.trim() || !choice) { setSubmitError('Give the plan a title and choose a class and subject.'); return; }
+    if (!teacherId) { setSubmitError('Your staff record could not be found, so the plan cannot be saved under your name. Ask the school office to check your account.'); return; }
+    setIsSubmitting(true); setSubmitError(null);
+    try {
+      const [term, curriculum] = await Promise.all([
+        academicPlanningService.getCurrentTerm(schoolId),
+        teachingCurriculumService.getTeachingCurriculum(schoolId, choice.classId, choice.subjectId),
+      ]);
+      const stage = (await curriculumService.getStages(curriculum.versionId)).find((s) => s.stageNumber === curriculum.stageNumber);
+      if (!stage) throw new Error('The curriculum level for this class is not set up. Ask the school office to check it.');
+      const created = await academicPlanningService.createSchemeOfWork({
+        schoolId, academicYearId: term.academicYearId, termId: term.termId,
+        classId: choice.classId, subjectId: choice.subjectId, stageId: stage.id,
+        createdByEmployeeId: teacherId, title: newTitle.trim(), overviewText: newOverview.trim() || undefined,
       });
-
-      // Also create a starter Medium-Term Unit 1 & Teaching Sequence
-      const unit = await academicPlanningService.createMediumTermPlan({
-        schemeId: newScheme.id,
-        unitNumber: 1,
-        title: 'Unit 1: Number & Calculating Foundations',
-        weekStart: 1,
-        weekEnd: 3,
-        learningFocus: 'Developing conceptual understanding of fraction equivalence and place value.',
-        estimatedPeriods: 12,
-      });
-
-      // Resolve objective 5Nn.01 to link to sequence
-      const { data: obj } = await supabase
-        .from('learning_objectives')
-        .select('id')
-        .eq('code', '5Nn.01')
-        .maybeSingle();
-
-      await academicPlanningService.createTeachingSequence({
-        mediumTermPlanId: unit.id,
-        sequenceNumber: 1,
-        title: 'Lesson 1: Visualizing Equivalent Fractions with Bar Models',
-        suggestedActivities: 'Use fraction strips and bar models to demonstrate 1/2 = 2/4 = 4/8.',
-        recommendedDurationMins: 45,
-        objectiveIds: obj?.id ? [obj.id] : [],
-      });
-
-      setSchemes((prev) => [newScheme, ...prev]);
-      setIsCreateModalOpen(false);
-      setNewTitle('');
-      setNewOverview('');
-    } catch (err: any) {
-      setSubmitError(err?.message ?? 'Failed to create scheme of work.');
-    } finally {
-      setIsSubmitting(false);
-    }
+      setSchemes((prev) => [created, ...prev]);
+      setIsCreateOpen(false); setNewTitle(''); setNewOverview('');
+      navigate(`/planning/schemes/${created.id}`);
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'The plan could not be saved.');
+    } finally { setIsSubmitting(false); }
   };
 
-  const filteredSchemes = schemes.filter((s) => {
-    if (selectedClassId !== 'all' && s.classId !== selectedClassId) return false;
-    if (selectedSubjectId !== 'all' && s.subjectId !== selectedSubjectId) return false;
-    return true;
-  });
+  const decide = async (scheme: SchemeOfWork, decision: 'approve' | 'return') => {
+    if (!leadership || deciding) return;
+    if (decision === 'return' && !returnNote.trim()) { setDecisionError('Add a note so the teacher knows what to change.'); return; }
+    setDeciding(scheme.id); setDecisionError(null);
+    try {
+      await academicPlanningService.decideSchemeOfWork(scheme.id, decision, decision === 'return' ? returnNote : undefined);
+      setReturning(null); setReturnNote('');
+      await load();
+    } catch (err) {
+      setDecisionError(err instanceof Error ? err.message : 'The decision could not be saved.');
+    } finally { setDeciding(null); }
+  };
 
-  if (isLoading) {
-    return <LoadingState label="Loading schemes of work..." />;
-  }
+  if (isLoading) return <LoadingState label="Loading term plans..." />;
 
+  const canCreate = choices.length > 0 && Boolean(teacherId);
   return (
-    <div className="space-y-6 animate-in fade-in duration-300">
+    <div className="space-y-6">
       <PageHeader
-        eyebrow="Academic Planning"
+        eyebrow="Term Planning"
         title="Schemes of Work"
-        description="Term-long curriculum roadmaps, medium-term units, and teaching sequences."
-        chips={
-          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-surface-tint text-primary border border-primary/20">
-            Term Planning
-          </span>
-        }
-        actions={
-          <Button
-            variant="primary"
-            size="md"
-            onClick={() => setIsCreateModalOpen(true)}
-            className="flex items-center gap-2"
-          >
-            <Plus className="w-4 h-4" />
-            <span>New Scheme of Work</span>
-          </Button>
-        }
+        description={leadership
+          ? 'Review each teacher’s plan for the term, then approve it or return it with a note.'
+          : 'Write your plan for the term for each class and subject you teach. School leadership approves it.'}
+        actions={canCreate ? <Button variant="primary" onClick={() => { setSubmitError(null); setIsCreateOpen(true); }} leftIcon={<Plus className="w-4 h-4" />}>New term plan</Button> : undefined}
       />
 
-      {/* Filter Bar */}
-      <div className="flex flex-wrap items-center gap-3 bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm text-xs">
-        <div className="flex items-center gap-2">
-          <Filter className="w-3.5 h-3.5 text-slate-400" />
-          <span className="font-semibold text-slate-600">Filter by:</span>
-        </div>
+      {loadError && <div role="alert" className="rounded-xl border border-critical/20 bg-critical-tint p-4 text-sm text-critical-text">{loadError}<button className="ml-3 underline font-semibold" onClick={() => void load()}>Try again</button></div>}
+      {!loadError && !canCreate && <p className="rounded-xl border border-line bg-surface p-4 text-sm text-text-muted">{teacherId ? 'No class or subject is assigned to you yet, so there is nothing to plan. Ask the school office to check your teaching assignments.' : 'A staff record is needed to write a term plan.'}</p>}
+      {decisionError && <p role="alert" className="text-sm text-critical-text">{decisionError}</p>}
 
-        <select
-          value={selectedClassId}
-          onChange={(e) => setSelectedClassId(e.target.value)}
-          className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
-        >
-          <option value="all">All Classes</option>
-          {classes.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-
-        <select
-          value={selectedSubjectId}
-          onChange={(e) => setSelectedSubjectId(e.target.value)}
-          className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
-        >
-          <option value="all">All Subjects</option>
-          {subjects.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name} ({s.code})
-            </option>
-          ))}
-        </select>
-
-        <div className="ml-auto text-slate-400 font-medium">
-          Showing {filteredSchemes.length} {filteredSchemes.length === 1 ? 'scheme' : 'schemes'}
-        </div>
-      </div>
-
-      {/* Schemes Grid */}
-      {filteredSchemes.length === 0 ? (
-        <Card>
-          <CardContent className="py-12 text-center text-xs text-slate-400 space-y-3">
-            <p>No schemes of work found for the selected criteria.</p>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setIsCreateModalOpen(true)}
-              className="border-primary/20 text-primary hover:bg-surface-tint"
-            >
-              + Create First Scheme of Work
-            </Button>
-          </CardContent>
-        </Card>
+      {!loadError && visible.length === 0 ? (
+        <Card><CardContent className="py-10 text-center text-sm text-text-muted">No term plans yet.</CardContent></Card>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {filteredSchemes.map((scheme) => {
-            const cls = classes.find((c) => c.id === scheme.classId);
-            const subj = subjects.find((s) => s.id === scheme.subjectId);
-
+          {visible.map((scheme) => {
+            const choice = choiceByPair.get(pairKey(scheme.classId, scheme.subjectId));
+            const status = STATUS[scheme.status];
             return (
-              <Card key={scheme.id} className="hover:border-primary/30 transition-all hover:shadow-xs">
-                <CardHeader className="flex flex-row items-start justify-between pb-2">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="px-2 py-0.5 rounded-md font-bold text-[10px] uppercase tracking-wider bg-surface-tint text-primary border border-primary/20">
-                        {subj?.code ?? 'SUBJECT'}
-                      </span>
-                      <span className="px-2 py-0.5 rounded-md font-bold text-[10px] bg-slate-100 text-slate-700">
-                        {cls?.name ?? 'Class'}
-                      </span>
-                    </div>
-                    <CardTitle className="text-base font-bold text-slate-900 mt-1">
-                      {scheme.title}
-                    </CardTitle>
+              <Card key={scheme.id}>
+                <CardHeader className="flex flex-row items-start justify-between gap-3 pb-2">
+                  <div>
+                    {choice && <p className="text-xs font-semibold text-primary">{choice.className} · {choice.subjectName}</p>}
+                    <CardTitle className="text-base font-bold text-ink mt-1">{scheme.title}</CardTitle>
                   </div>
-                  <StatusPill status="success" label={scheme.status} />
+                  <StatusPill status={status.variant} label={status.label} />
                 </CardHeader>
-
                 <CardContent className="space-y-3 pt-1">
-                  {scheme.overviewText && (
-                    <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
-                      {scheme.overviewText}
-                    </p>
-                  )}
-
-                  <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs text-slate-500">
-                    <span className="flex items-center gap-1 font-medium">
-                      <Layers className="w-3.5 h-3.5 text-slate-400" /> Cambridge Stage 5
-                    </span>
-                    <Link
-                      to={`/planning/schemes/${scheme.id}`}
-                      className="text-primary font-bold hover:underline flex items-center gap-1"
-                    >
-                      <span>View Units &amp; Lessons</span>
-                      <ChevronRight className="w-3.5 h-3.5" />
-                    </Link>
-                  </div>
+                  {scheme.overviewText && <p className="text-sm text-text-muted line-clamp-3">{scheme.overviewText}</p>}
+                  {scheme.status === 'draft' && scheme.reviewNote && <p className="rounded-lg bg-warning-tint border border-warning/20 p-3 text-sm text-warning-text">Returned by leadership: {scheme.reviewNote}</p>}
+                  <Link to={`/planning/schemes/${scheme.id}`} className="inline-flex items-center gap-1 min-h-11 text-sm font-semibold text-primary hover:underline">Open plan <ChevronRight className="w-4 h-4" /></Link>
+                  {leadership && scheme.status === 'draft' && (returning === scheme.id ? (
+                    <div className="space-y-2 border-t border-line pt-3">
+                      <label className="block text-sm font-medium">What should the teacher change?
+                        <textarea value={returnNote} onChange={(e) => setReturnNote(e.target.value)} rows={2} className="block mt-1 w-full border border-line-field rounded-lg p-2 text-sm" />
+                      </label>
+                      <div className="flex gap-2">
+                        <Button variant="outline" isLoading={deciding === scheme.id} onClick={() => void decide(scheme, 'return')}>Return to teacher</Button>
+                        <Button variant="ghost" onClick={() => { setReturning(null); setReturnNote(''); }}>Cancel</Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex gap-2 border-t border-line pt-3">
+                      <Button variant="primary" isLoading={deciding === scheme.id} onClick={() => void decide(scheme, 'approve')}>Approve plan</Button>
+                      <Button variant="outline" disabled={Boolean(deciding)} onClick={() => { setReturning(scheme.id); setReturnNote(''); setDecisionError(null); }}>Return with a note</Button>
+                    </div>
+                  ))}
                 </CardContent>
               </Card>
             );
@@ -278,104 +173,28 @@ export const SchemesOfWorkPage: React.FC = () => {
         </div>
       )}
 
-      {/* Create Scheme Modal */}
-      {isCreateModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full flex flex-col overflow-hidden border border-slate-200">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50/70">
-              <div className="flex items-center gap-2">
-                <BookOpen className="w-4 h-4 text-primary" />
-                <h3 className="text-sm font-bold text-slate-900">New Scheme of Work</h3>
-              </div>
-              <button
-                onClick={() => setIsCreateModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600 text-sm font-bold"
-              >
-                &times;
-              </button>
+      {isCreateOpen && (
+        <Modal isOpen onClose={() => { if (!isSubmitting) setIsCreateOpen(false); }} title="New term plan" maxWidth="max-w-lg">
+          <form onSubmit={handleCreate} className="p-5 space-y-4 text-sm">
+            <label className="block font-medium">Class and subject
+              <select aria-label="Class and subject" value={newPair} onChange={(e) => setNewPair(e.target.value)} className="block mt-1 w-full border border-line-field rounded-lg p-2 bg-surface">
+                {choices.map((c) => <option key={pairKey(c.classId, c.subjectId)} value={pairKey(c.classId, c.subjectId)}>{c.className} · {c.subjectName}</option>)}
+              </select>
+            </label>
+            <label className="block font-medium">Plan title
+              <input value={newTitle} onChange={(e) => setNewTitle(e.target.value)} placeholder="For example, Year 3 Science, Term 1" className="block mt-1 w-full border border-line-field rounded-lg p-2" required />
+            </label>
+            <label className="block font-medium">What will pupils learn this term?
+              <textarea value={newOverview} onChange={(e) => setNewOverview(e.target.value)} rows={4} placeholder="The main topics and what you want pupils to be able to do by the end of term." className="block mt-1 w-full border border-line-field rounded-lg p-2" />
+            </label>
+            <p className="text-text-muted">The plan is saved as a draft for the current term. Next you add photos or a PDF of your handwritten plan, and school leadership approves it.</p>
+            {submitError && <p role="alert" className="text-critical-text">{submitError}</p>}
+            <div className="flex justify-end gap-2 pt-2 border-t border-line">
+              <Button type="button" variant="ghost" onClick={() => setIsCreateOpen(false)} disabled={isSubmitting}>Cancel</Button>
+              <Button type="submit" variant="primary" isLoading={isSubmitting}>Save draft</Button>
             </div>
-
-            <form onSubmit={handleCreateScheme} className="p-6 space-y-4 text-xs">
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Scheme Title</label>
-                <input
-                  type="text"
-                  value={newTitle}
-                  onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="e.g. Stage 5 Mathematics — Term 1 Curriculum Plan"
-                  className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/40 focus:border-primary/50 outline-none"
-                  required
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Class / Stage</label>
-                  <select
-                    value={newClassId}
-                    onChange={(e) => setNewClassId(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 focus:ring-2 focus:ring-primary/40 focus:border-primary/50 outline-none"
-                  >
-                    {classes.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Subject</label>
-                  <select
-                    value={newSubjectId}
-                    onChange={(e) => setNewSubjectId(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-xl bg-slate-50 focus:ring-2 focus:ring-primary/40 focus:border-primary/50 outline-none"
-                  >
-                    {subjects.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Overview &amp; Rationale</label>
-                <textarea
-                  value={newOverview}
-                  onChange={(e) => setNewOverview(e.target.value)}
-                  placeholder="Describe key learning intentions, major units, and progression targets..."
-                  rows={3}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/40 focus:border-primary/50 outline-none"
-                />
-              </div>
-
-              {submitError && (
-                <p className="text-red-600 font-semibold">{submitError}</p>
-              )}
-
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setIsCreateModalOpen(false)}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  variant="primary"
-                  size="sm"
-                  isLoading={isSubmitting}
-                >
-                  Create Scheme
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>
+          </form>
+        </Modal>
       )}
     </div>
   );

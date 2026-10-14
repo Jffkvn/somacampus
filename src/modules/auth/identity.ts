@@ -42,3 +42,20 @@ export async function resolveMyEmployeeId(schoolId: string): Promise<string | nu
   if (empError) throw empError;
   return (employment as any)?.id ?? null;
 }
+
+/**
+ * The teaching level set by the school office at hire: kindergarten or primary.
+ * It only decides which menus a teacher is shown; access is decided elsewhere.
+ */
+export async function resolveMyTeachingLevel(schoolId: string): Promise<'kindergarten' | 'primary' | null> {
+  const employeeId = await resolveMyEmployeeId(schoolId);
+  if (!employeeId) return null;
+  const { data, error } = await supabase
+    .from('employees')
+    .select('teaching_level')
+    .eq('id', employeeId)
+    .maybeSingle();
+  if (error) throw error;
+  const level = (data as any)?.teaching_level;
+  return level === 'kindergarten' || level === 'primary' ? level : null;
+}

@@ -63,6 +63,7 @@ export const HireStaffWizardPage: React.FC<HireStaffWizardPageProps> = ({
   const [jobRole, setJobRole] = useState('Primary Teacher');
   const [department, setDepartment] = useState('Academics');
   const [isTeacher, setIsTeacher] = useState(true);
+  const [teachingLevel, setTeachingLevel] = useState<'kindergarten' | 'primary'>('primary');
   const [hireDate, setHireDate] = useState(new Date().toISOString().split('T')[0]);
   const [contractType, setContractType] = useState<HireStaffPayload['contractType']>('permanent');
   const [qualification, setQualification] = useState('');
@@ -156,6 +157,7 @@ export const HireStaffWizardPage: React.FC<HireStaffWizardPageProps> = ({
         role: jobRole.trim(),
         department: department.trim(),
         isTeacher,
+        teachingLevel: isTeacher ? teachingLevel : null,
         hireDate: hireDate || new Date().toISOString().split('T')[0],
         contractType,
         qualification: qualification.trim() || null,
@@ -435,6 +437,24 @@ export const HireStaffWizardPage: React.FC<HireStaffWizardPageProps> = ({
                 <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
               </label>
             </div>
+
+            {isTeacher && (
+              <div>
+                <label className={labelClass}>Teacher Category *</label>
+                <select
+                  aria-label="Teacher category"
+                  value={teachingLevel}
+                  onChange={(e) => setTeachingLevel(e.target.value as 'kindergarten' | 'primary')}
+                  className={inputClass}
+                >
+                  <option value="primary">Primary teacher (Years 1–6)</option>
+                  <option value="kindergarten">Kindergarten teacher</option>
+                </select>
+                <p className="text-xs text-slate-500 mt-1">
+                  Kindergarten teachers get a short menu: their HR, school notices, calendar and worksheets.
+                </p>
+              </div>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>

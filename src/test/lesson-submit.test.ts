@@ -223,6 +223,7 @@ describe('lesson completion wiring (Phase 2 Task 3)', () => {
       builder.select = () => builder;
       builder.eq = () => builder;
       builder.gte = () => builder;
+      builder.lt = () => builder;
       builder.order = () => builder;
       builder.limit = () => builder;
       builder.lte = () => builder;
@@ -237,10 +238,14 @@ describe('lesson completion wiring (Phase 2 Task 3)', () => {
       builder.then = (resolve: any, reject: any) => respond().then(resolve, reject);
       return builder;
     });
+    tableResponses.timetable_entries = { data: [], error: null };
+    tableResponses.class_teachers = { data: [], error: null };
+    tableResponses.teacher_attendance = { data: null, error: null };
     tableResponses.lessons = { data: [{ timetable_entry_id: 'X' }], error: null };
     const vm = await teacherService.getTeacherToday(
       '99999999-9999-9999-9999-999999999991',
-      '2026-09-03'
+      '2026-09-03',
+      '22222222-2222-2222-2222-222222222222'
     );
     expect(vm.completedLessonIds).toEqual(['X']);
   });

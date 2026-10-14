@@ -8,12 +8,14 @@ import {
   X,
 } from 'lucide-react';
 import { SomaCampusLogo } from '../brand/SomaCampusLogo';
-import { NAVIGATION_CONFIG } from '../../config/navigation';
+import { NAVIGATION_CONFIG, navigationFor, type TeachingLevel } from '../../config/navigation';
 import { UserRole } from '../../config/permissions';
 import { cn } from '../../lib/utils';
 
 export interface SidebarProps {
   currentRole: UserRole;
+  /** Teachers only: narrows the menu for kindergarten staff. */
+  teachingLevel?: TeachingLevel | 'loading';
   isCollapsed?: boolean;
   onToggleCollapse?: () => void;
   isMobileOpen?: boolean;
@@ -25,6 +27,7 @@ export interface SidebarProps {
 
 export const Sidebar: React.FC<SidebarProps> = ({
   currentRole,
+  teachingLevel = 'primary',
   isCollapsed = false,
   onToggleCollapse,
   isMobileOpen = false,
@@ -36,9 +39,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const location = useLocation();
 
   // Filter top-level navigation groups by current role
-  const visibleGroups = NAVIGATION_CONFIG.filter(
-    (group) => !group.roles || group.roles.includes(currentRole)
-  );
+  const visibleGroups = navigationFor(currentRole, teachingLevel);
 
   // Track expanded accordion groups
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>(() => {

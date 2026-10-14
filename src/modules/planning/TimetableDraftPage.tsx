@@ -23,6 +23,8 @@ import { StatusPill } from '@/components/ui/StatusPill';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/authContext';
+import { hasPermission } from '@/config/permissions';
+import { TeacherWeekPage } from '../teacher/TeacherWeekPage';
 import {
   timetableSolverService,
   type SolverClassRequirement,
@@ -52,76 +54,23 @@ export interface TimetableDraftPageProps {
   initialView?: 'schedule' | 'allocation' | 'solver';
 }
 
-const DEFAULT_MOCK_ASSIGNMENTS: ScheduledAssignment[] = [
-  {
-    classId: '55555555-5555-5555-5555-555555555551',
-    className: 'Stage 5 Blue',
-    subjectId: '77777777-7777-7777-7777-777777777771',
-    subjectName: 'Mathematics',
-    teacherId: '99999999-9999-9999-9999-999999999992',
-    teacherName: 'David Musoke',
-    slot: { dayOfWeek: 1, periodNumber: 1, startTime: '08:00', endTime: '09:00', isMorning: true, isAfternoon: false },
-  },
-  {
-    classId: '55555555-5555-5555-5555-555555555551',
-    className: 'Stage 5 Blue',
-    subjectId: '77777777-7777-7777-7777-777777777772',
-    subjectName: 'English Literature',
-    teacherId: '99999999-9999-9999-9999-999999999991',
-    teacherName: 'Florence Nabakooza',
-    slot: { dayOfWeek: 1, periodNumber: 2, startTime: '09:00', endTime: '10:00', isMorning: true, isAfternoon: false },
-  },
-  {
-    classId: '55555555-5555-5555-5555-555555555551',
-    className: 'Stage 5 Blue',
-    subjectId: '77777777-7777-7777-7777-777777777773',
-    subjectName: 'Integrated Science',
-    teacherId: '99999999-9999-9999-9999-999999999992',
-    teacherName: 'David Musoke',
-    slot: { dayOfWeek: 2, periodNumber: 1, startTime: '08:00', endTime: '09:00', isMorning: true, isAfternoon: false },
-  },
-  {
-    classId: '55555555-5555-5555-5555-555555555552',
-    className: 'Stage 6 Red',
-    subjectId: '77777777-7777-7777-7777-777777777771',
-    subjectName: 'Mathematics',
-    teacherId: '99999999-9999-9999-9999-999999999992',
-    teacherName: 'David Musoke',
-    slot: { dayOfWeek: 2, periodNumber: 2, startTime: '09:00', endTime: '10:00', isMorning: true, isAfternoon: false },
-  },
-  {
-    classId: '55555555-5555-5555-5555-555555555552',
-    className: 'Stage 6 Red',
-    subjectId: '77777777-7777-7777-7777-777777777772',
-    subjectName: 'English Literature',
-    teacherId: '99999999-9999-9999-9999-999999999991',
-    teacherName: 'Florence Nabakooza',
-    slot: { dayOfWeek: 3, periodNumber: 1, startTime: '08:00', endTime: '09:00', isMorning: true, isAfternoon: false },
-  },
-  {
-    classId: '55555555-5555-5555-5555-555555555551',
-    className: 'Stage 5 Blue',
-    subjectId: '77777777-7777-7777-7777-777777777774',
-    subjectName: 'Social Studies',
-    teacherId: '99999999-9999-9999-9999-999999999991',
-    teacherName: 'Florence Nabakooza',
-    slot: { dayOfWeek: 4, periodNumber: 2, startTime: '09:00', endTime: '10:00', isMorning: true, isAfternoon: false },
-  },
-  {
-    classId: '55555555-5555-5555-5555-555555555552',
-    className: 'Stage 6 Red',
-    subjectId: '77777777-7777-7777-7777-777777777773',
-    subjectName: 'Integrated Science',
-    teacherId: '99999999-9999-9999-9999-999999999992',
-    teacherName: 'David Musoke',
-    slot: { dayOfWeek: 5, periodNumber: 1, startTime: '08:00', endTime: '09:00', isMorning: true, isAfternoon: false },
-  },
-];
-
 export const TimetableDraftPage: React.FC<TimetableDraftPageProps> = ({ initialView = 'schedule' }) => {
+  const { role } = useAuth();
+  if (role === 'teacher') return <TeacherWeekPage />;
+  if (!hasPermission(role, 'timetable.manage')) {
+    return <div role="alert" className="p-6">School leadership manages the timetable. You do not have access to this workspace.</div>;
+  }
+  // The authoring component is never mounted for a read-only viewer,
+  // including a direct route requesting allocation or solver mode.
+  return <TimetableManagementPage initialView={initialView} />;
+};
+
+const TimetableManagementPage: React.FC<TimetableDraftPageProps> = ({ initialView = 'schedule' }) => {
   const { user, schoolId: authSchoolId } = useAuth();
-  const effectiveSchoolId = authSchoolId || '22222222-2222-2222-2222-222222222222';
+  const effectiveSchoolId = authSchoolId ?? '';
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadToken, setReloadToken] = useState(0);
   const [activeStep, setActiveStep] = useState<'schedule' | 'allocation' | 'solver'>(initialView);
   const [filterClassId, setFilterClassId] = useState<string>('all');
   const [filterTeacherId, setFilterTeacherId] = useState<string>('all');
@@ -170,11 +119,11 @@ export const TimetableDraftPage: React.FC<TimetableDraftPageProps> = ({ initialV
   const [historicalPatterns, setHistoricalPatterns] = useState<any[]>([]);
 
   const [activeTimetableId, setActiveTimetableId] = useState<string | null>(null);
-  const [timetableStatus, setTimetableStatus] = useState<TimetableStatus>('published');
+  const [timetableStatus, setTimetableStatus] = useState<TimetableStatus>('draft');
   const [governanceTargetName, setGovernanceTargetName] = useState('');
   const [loadedScorecard, setLoadedScorecard] = useState<TimetableConstraintScorecard | null>(null);
   const [approveNote, setApproveNote] = useState('');
-  const [assignments, setAssignments] = useState<ScheduledAssignment[]>(DEFAULT_MOCK_ASSIGNMENTS);
+  const [assignments, setAssignments] = useState<ScheduledAssignment[]>([]);
   const [scheduleLayout, setScheduleLayout] = useState<'grid' | 'cards'>('grid');
 
   const bellPeriods = useMemo(() => {
@@ -203,175 +152,112 @@ export const TimetableDraftPage: React.FC<TimetableDraftPageProps> = ({ initialV
   const [solverError, setSolverError] = useState<string | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
     async function load() {
       try {
         setIsLoading(true);
-        let sId = effectiveSchoolId;
-        if (!sId) {
-          const { data: schools } = await supabase.from('schools').select('id').limit(1);
-          sId = schools?.[0]?.id ?? '22222222-2222-2222-2222-222222222222';
+        setLoadError(null);
+        setAssignments([]);
+        setActiveTimetableId(null);
+        setTimetableStatus('draft');
+        if (!effectiveSchoolId || !user?.id) {
+          throw new Error('Your school and staff account could not be verified. Please sign in again.');
         }
+        const sId = effectiveSchoolId;
         setSchoolId(sId);
-
-        const fallbackClasses = [
-          { id: '55555555-5555-5555-5555-555555555551', name: 'Stage 5 Blue' },
-          { id: '55555555-5555-5555-5555-555555555552', name: 'Stage 6 Red' },
-        ];
-        const fallbackTeachers = [
-          { id: '99999999-9999-9999-9999-999999999992', name: 'David Musoke' },
-          { id: '99999999-9999-9999-9999-999999999991', name: 'Florence Nabakooza' },
-        ];
-
-        if (sId) {
-          const [
-            termsRes,
-            yrRes,
-            clsRes,
-            subRes,
-            empRes,
-            prefList,
-            policyList,
-            pastTtRes,
-            schemesRes,
-            officialSubs,
-          ] = await Promise.all([
-            supabase.from('terms').select('id, name, academic_year_id, academic_years!inner(school_id)').eq('academic_years.school_id', sId).limit(1),
-            supabase.from('academic_years').select('id, name').eq('school_id', sId).limit(1),
-            supabase.from('classes').select('id, name').eq('school_id', sId).order('name'),
-            supabase.from('subjects').select('id, name').eq('school_id', sId).order('name'),
-            supabase.from('employees').select('id, person_id, people(auth_user_id, first_name, last_name)').eq('school_id', sId),
-            timetablePolicyService.getSubjectPreferences(sId),
-            timetablePolicyService.getPolicies(sId),
-            supabase
-              .from('timetables')
-              .select('id, name, updated_at, terms(name)')
-              .eq('school_id', sId)
-              .order('updated_at', { ascending: false }),
-            supabase
-              .from('schemes_of_work')
-              .select('id, class_id, subject_id, created_by_employee_id, medium_term_plans(estimated_periods, week_start, week_end)')
-              .eq('school_id', sId),
-            timetablePolicyService.getOfficialTeachingSubjects(sId),
-          ]);
-
-          const term = termsRes.data?.[0];
-          const aYearId = term?.academic_year_id ?? yrRes.data?.[0]?.id ?? '';
-          setTermId(term?.id ?? '');
-          setAcademicYearId(aYearId);
-          setClasses(clsRes.data && clsRes.data.length > 0 ? clsRes.data : fallbackClasses);
-          setSubjects(subRes.data && subRes.data.length > 0 ? subRes.data : [
-            { id: '77777777-7777-7777-7777-777777777771', name: 'Mathematics' },
-            { id: '77777777-7777-7777-7777-777777777772', name: 'English Literature' },
-            { id: '77777777-7777-7777-7777-777777777773', name: 'Integrated Science' },
-          ]);
-          setPreferences(prefList);
-          setPolicies(policyList);
-          setSchemesOfWork(schemesRes.data ?? []);
-          setOfficialSubjects(officialSubs);
-
-          const teacherList = (empRes.data ?? []).map((e: any) => ({
-            id: e.id,
-            name: `${e.people?.first_name ?? 'Teacher'} ${e.people?.last_name ?? ''}`.trim(),
-          }));
-          setTeachers(teacherList.length > 0 ? teacherList : fallbackTeachers);
-
-          const currentEmp = (empRes.data ?? []).find((e: any) => e.people?.auth_user_id === user?.id);
-          setCurrentEmployeeId(currentEmp?.id ?? teacherList[0]?.id ?? fallbackTeachers[0].id);
-
-          const pastList = (pastTtRes.data ?? []).map((t: any) => ({
-            id: t.id,
-            name: t.name,
-            termName: t.terms?.name ?? 'Previous Term',
-            createdAt: t.updated_at,
-          }));
-          setPastTimetables(pastList);
-
-          const allocList = await timetablePolicyService.getTeachingAllocations(sId, aYearId || undefined);
-          setAllocations(allocList);
-
-          try {
-            // Governance target: prefer the newest non-archived timetable that
-            // still needs leadership action (draft/reviewed/approved) so a
-            // submitted week is never lost after navigating away; fall back to
-            // the active published week.
-            const { data: ttCandidates, error: ttCandidatesErr } = await supabase
-              .from('timetables')
-              .select('id, name, status, is_active, updated_at, constraint_scorecard')
-              .eq('school_id', sId)
-              .neq('status', 'archived')
-              .order('updated_at', { ascending: false })
-              .limit(4);
-            if (ttCandidatesErr) throw ttCandidatesErr;
-
-            const activeTt = (ttCandidates ?? []).find((t: any) => t.is_active);
-            const pendingTt = (ttCandidates ?? []).find(
-              (t: any) => !t.is_active && t.status && t.status !== 'published',
-            );
-            const governanceTarget = pendingTt ?? activeTt;
-
-            if (governanceTarget) {
-              setActiveTimetableId(governanceTarget.id);
-              if (governanceTarget.status) {
-                setTimetableStatus(governanceTarget.status as TimetableStatus);
-              }
-              setGovernanceTargetName(governanceTarget.name ?? '');
-              setLoadedScorecard((governanceTarget as any).constraint_scorecard ?? null);
-              const { data: activeEntries } = await supabase
-                .from('timetable_entries')
-                .select('id, day_of_week, start_time, end_time, room_name, classes(id, name), subjects(id, name), teacher:employees(id, people(first_name, last_name))')
-                .eq('timetable_id', governanceTarget.id);
-
-              if (activeEntries && activeEntries.length > 0) {
-                const loaded: ScheduledAssignment[] = activeEntries.map((e: any) => {
-                  const cls = Array.isArray(e.classes) ? e.classes[0] : e.classes;
-                  const sub = Array.isArray(e.subjects) ? e.subjects[0] : e.subjects;
-                  const tch = Array.isArray(e.teacher) ? e.teacher[0] : e.teacher;
-                  const p = Array.isArray(tch?.people) ? tch.people[0] : tch?.people;
-                  const teacherName = p ? `${p.first_name || ''} ${p.last_name || ''}`.trim() : 'Teacher';
-                  const startHour = Number((e.start_time || '08:00').slice(0, 2));
-                  const periodNumber = Math.max(1, startHour - 7);
-                  return {
-                    classId: cls?.id || '',
-                    className: cls?.name || 'Class',
-                    subjectId: sub?.id || '',
-                    subjectName: sub?.name || 'Subject',
-                    teacherId: tch?.id || '',
-                    teacherName,
-                    slot: {
-                      dayOfWeek: Number(e.day_of_week),
-                      periodNumber,
-                      startTime: (e.start_time || '08:00').slice(0, 5),
-                      endTime: (e.end_time || '09:00').slice(0, 5),
-                      isMorning: periodNumber <= 4,
-                      isAfternoon: periodNumber > 4,
-                    },
-                  };
-                });
-                setAssignments(loaded);
-              } else {
-                setAssignments(DEFAULT_MOCK_ASSIGNMENTS);
-              }
-            } else {
-              setAssignments(DEFAULT_MOCK_ASSIGNMENTS);
-            }
-          } catch (ttErr) {
-            console.warn('Could not load active timetable entries, using default schedule:', ttErr);
-            setAssignments(DEFAULT_MOCK_ASSIGNMENTS);
-          }
-        } else {
-          setClasses(fallbackClasses);
-          setTeachers(fallbackTeachers);
-          setAssignments(DEFAULT_MOCK_ASSIGNMENTS);
+        const [termsRes, yrRes, clsRes, subRes, empRes, prefList, policyList, pastTtRes, schemesRes, officialSubs] = await Promise.all([
+          supabase.from('terms').select('id, name, academic_year_id, academic_years!inner(school_id)').eq('academic_years.school_id', sId).limit(1),
+          supabase.from('academic_years').select('id, name').eq('school_id', sId).limit(1),
+          supabase.from('classes').select('id, name').eq('school_id', sId).order('name'),
+          supabase.from('subjects').select('id, name').eq('school_id', sId).order('name'),
+          supabase.from('employees').select('id, person_id, people(auth_user_id, first_name, last_name)').eq('school_id', sId),
+          timetablePolicyService.getSubjectPreferences(sId),
+          timetablePolicyService.getPolicies(sId),
+          supabase.from('timetables').select('id, name, updated_at, terms(name)').eq('school_id', sId).order('updated_at', { ascending: false }),
+          supabase.from('schemes_of_work').select('id, class_id, subject_id, created_by_employee_id, medium_term_plans(estimated_periods, week_start, week_end)').eq('school_id', sId),
+          timetablePolicyService.getOfficialTeachingSubjects(sId),
+        ]);
+        if (cancelled) return;
+        for (const response of [termsRes, yrRes, clsRes, subRes, empRes, pastTtRes, schemesRes]) {
+          if (response.error) throw new Error(response.error.message);
         }
+        const term = termsRes.data?.[0];
+        const aYearId = term?.academic_year_id ?? yrRes.data?.[0]?.id ?? '';
+        setTermId(term?.id ?? '');
+        setAcademicYearId(aYearId);
+        setClasses(clsRes.data ?? []);
+        setSubjects(subRes.data ?? []);
+        setPreferences(prefList);
+        setPolicies(policyList);
+        setSchemesOfWork(schemesRes.data ?? []);
+        setOfficialSubjects(officialSubs);
+
+        const employeeRows = (empRes.data ?? []).map((e: any) => ({
+          ...e, person: Array.isArray(e.people) ? e.people[0] : e.people,
+        }));
+        setTeachers(employeeRows.map((e: any) => ({
+          id: e.id, name: `${e.person?.first_name ?? ''} ${e.person?.last_name ?? ''}`.trim() || 'Staff member',
+        })));
+        const currentEmp = employeeRows.find((e: any) => e.person?.auth_user_id === user.id);
+        setCurrentEmployeeId(currentEmp?.id ?? '');
+        setPastTimetables((pastTtRes.data ?? []).map((t: any) => ({
+          id: t.id, name: t.name,
+          termName: (Array.isArray(t.terms) ? t.terms[0] : t.terms)?.name ?? 'Previous term',
+          createdAt: t.updated_at,
+        })));
+        const allocList = await timetablePolicyService.getTeachingAllocations(sId, aYearId || undefined);
+        if (cancelled) return;
+        setAllocations(allocList);
+
+        // Managers can review a pending timetable. Teachers never mount this
+        // component and only read their own active published timetable.
+        const { data: ttCandidates, error: ttError } = await supabase.from('timetables')
+          .select('id, name, status, is_active, updated_at, constraint_scorecard')
+          .eq('school_id', sId).neq('status', 'archived')
+          .order('updated_at', { ascending: false }).limit(4);
+        if (ttError) throw new Error(ttError.message);
+        if (cancelled) return;
+        const activeTt = (ttCandidates ?? []).find((t: any) => t.is_active);
+        const pendingTt = (ttCandidates ?? []).find((t: any) => !t.is_active && t.status && t.status !== 'published');
+        const target = pendingTt ?? activeTt;
+        if (!target) return;
+        setActiveTimetableId(target.id);
+        setTimetableStatus(target.status as TimetableStatus);
+        setGovernanceTargetName(target.name ?? '');
+        setLoadedScorecard(target.constraint_scorecard ?? null);
+        const { data: activeEntries, error: entriesError } = await supabase.from('timetable_entries')
+          .select('id, day_of_week, start_time, end_time, room_name, classes(id, name), subjects(id, name), teacher:employees(id, people(first_name, last_name))')
+          .eq('timetable_id', target.id);
+        if (entriesError) throw new Error(entriesError.message);
+        if (cancelled) return;
+        setAssignments((activeEntries ?? []).map((e: any) => {
+          const cls = Array.isArray(e.classes) ? e.classes[0] : e.classes;
+          const sub = Array.isArray(e.subjects) ? e.subjects[0] : e.subjects;
+          const tch = Array.isArray(e.teacher) ? e.teacher[0] : e.teacher;
+          const person = Array.isArray(tch?.people) ? tch.people[0] : tch?.people;
+          const startHour = Number((e.start_time || '').slice(0, 2));
+          const periodNumber = Math.max(1, startHour - 7);
+          return {
+            classId: cls?.id ?? '', className: cls?.name ?? 'Class',
+            subjectId: sub?.id ?? '', subjectName: sub?.name ?? 'Subject',
+            teacherId: tch?.id ?? '', teacherName: `${person?.first_name ?? ''} ${person?.last_name ?? ''}`.trim() || 'Staff member',
+            slot: { dayOfWeek: Number(e.day_of_week), periodNumber,
+              startTime: (e.start_time ?? '').slice(0, 5), endTime: (e.end_time ?? '').slice(0, 5),
+              isMorning: periodNumber <= 4, isAfternoon: periodNumber > 4 },
+          };
+        }));
       } catch (err) {
-        console.error('Failed to load timetable builder dependencies:', err);
-        setAssignments(DEFAULT_MOCK_ASSIGNMENTS);
+        if (cancelled) return;
+        setAssignments([]);
+        setActiveTimetableId(null);
+        setLoadError(err instanceof Error ? err.message : 'Could not load the school timetable.');
       } finally {
-        setIsLoading(false);
+        if (!cancelled) setIsLoading(false);
       }
     }
-    load();
-  }, [effectiveSchoolId, user?.id]);
+    void load();
+    return () => { cancelled = true; };
+  }, [effectiveSchoolId, user?.id, reloadToken]);
 
   // When base timetable is selected, extract historical patterns
   const handleSelectBaseTimetable = async (baseId: string) => {
@@ -822,7 +708,15 @@ export const TimetableDraftPage: React.FC<TimetableDraftPageProps> = ({ initialV
   const isAllocationComplete = totalPairs > 0 && approvedCount === totalPairs;
 
   if (isLoading) {
-    return <LoadingState label="Initializing Timetable & Teaching Allocations..." />;
+    return <LoadingState label="Loading school timetable..." />;
+  }
+
+  if (loadError) {
+    return <div role="alert" className="p-6 space-y-3 rounded-xl border border-red-200 bg-red-50 text-red-700">
+      <h1 className="font-bold">Could not load the school timetable</h1>
+      <p>{loadError}</p>
+      <Button variant="outline" onClick={() => setReloadToken(token => token + 1)}>Retry</Button>
+    </div>;
   }
 
   return (
@@ -850,11 +744,11 @@ export const TimetableDraftPage: React.FC<TimetableDraftPageProps> = ({ initialV
                   ? 'bg-amber-500'
                   : 'bg-slate-400'
               }`} />
-              Status: {timetableStatus.toUpperCase()}
+              Status: {activeTimetableId ? timetableStatus.toUpperCase() : 'NOT CREATED'}
             </span>
           </div>
           <p className="text-sm text-slate-500">
-            Authoritative Academic Workflow: Official Staff Teaching Subjects → Teaching Allocations → Deterministic CSP Solver.
+            Assign teachers to classes and subjects, build the week, then publish the timetable.
           </p>
           <div className="mt-3 flex items-center gap-2">
             <button

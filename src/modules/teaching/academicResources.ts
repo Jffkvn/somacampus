@@ -12,6 +12,9 @@ export interface AcademicResource {
   usageCount: number;
   rating: number;
   previewText: string;
+  contentText?: string;
+  /** Stored file path for an uploaded resource. */
+  fileUrl?: string;
   tags: string[];
 }
 

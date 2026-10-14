@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search, CornerDownLeft } from 'lucide-react';
-import { NAVIGATION_CONFIG } from '../../config/navigation';
+import { navigationFor, type TeachingLevel } from '../../config/navigation';
 import { UserRole } from '../../config/permissions';
 import { cn } from '../../lib/utils';
 
@@ -9,12 +9,13 @@ export interface CommandPaletteProps {
   open: boolean;
   onClose: () => void;
   role: UserRole;
+  teachingLevel?: TeachingLevel | 'loading';
 }
 
 /**
  * P1 — narrow ⌘K palette: role-filtered nav destinations only.
  */
-export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose, role }) => {
+export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose, role, teachingLevel = 'primary' }) => {
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [index, setIndex] = useState(0);
@@ -24,13 +25,11 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose, r
   const items = useMemo(() => {
     const q = query.trim().toLowerCase();
     const flat: Array<{ label: string; href: string; group: string }> = [];
-    for (const group of NAVIGATION_CONFIG) {
-      if (group.roles && !group.roles.includes(role)) continue;
+    for (const group of navigationFor(role, teachingLevel)) {
       if (group.href) {
         flat.push({ label: group.label, href: group.href, group: group.label });
       }
       for (const sub of group.subItems || []) {
-        if (sub.roles && !sub.roles.includes(role)) continue;
         flat.push({ label: sub.label, href: sub.href, group: group.label });
       }
     }
@@ -43,7 +42,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose, r
           i.group.toLowerCase().includes(q)
       )
       .slice(0, 12);
-  }, [query, role]);
+  }, [query, role, teachingLevel]);
 
   useEffect(() => {
     if (open) {

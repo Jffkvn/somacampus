@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useAuth } from '../../lib/authContext';
 import { resolveMyEmployeeId } from '../auth/identity';
@@ -22,6 +22,7 @@ import { Button } from '../../components/ui/Button';
 import { Card, CardHeader, CardTitle, CardContent } from '../../components/ui/Card';
 import { RubricMarkingPanel } from '../learning/RubricMarkingPanel';
 import { gradebookService, type LearningRubric } from '../learning/gradebookService';
+import { submissionService, type LearningSubmission } from '../learning/submissionService';
 import { LoadingState } from '../../components/ui/LoadingState';
 import {
   Sparkles,
@@ -33,9 +34,150 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 
+/** The uploaded-work journey uses the same assignment and human result domain. */
+const AssignmentUploadedWork: React.FC<{
+  assignment: Assignment;
+  roster: StudentSubmission[];
+  reviewerEmployeeId: string | null;
+  writesBlocked: boolean;
+  onReviewed: (studentId: string, score: number | null, feedback: string) => void;
+}> = ({ assignment, roster, reviewerEmployeeId, writesBlocked, onReviewed }) => {
+  const { user, role, schoolId } = useAuth();
+  const [uploads, setUploads] = useState<LearningSubmission[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [selected, setSelected] = useState<LearningSubmission | null>(null);
+  const [urls, setUrls] = useState<Record<string, string>>({});
+  const [loadingFiles, setLoadingFiles] = useState(false);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const [loadedPhotos, setLoadedPhotos] = useState<Set<string>>(new Set());
+  const [score, setScore] = useState('');
+  const [feedback, setFeedback] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
+  const alive = useRef(true);
+  const selectionSequence = useRef(0);
+  const savingRef = useRef(false);
+  const scope = `${schoolId}:${assignment.id}:${user?.id}:${role}:${reviewerEmployeeId ?? ''}`;
+  const currentScope = useRef(scope);
+  currentScope.current = scope;
+  const names = useMemo(() => new Map(roster.map(row => [row.studentId, row.studentName])), [roster]);
+  const latest = useMemo(() => {
+    const byPupil = new Map<string, LearningSubmission>();
+    for (const item of uploads) {
+      const previous = byPupil.get(item.studentId);
+      if (!previous || item.attempt > previous.attempt ||
+        (item.attempt === previous.attempt && (item.submittedAt ?? '') > (previous.submittedAt ?? ''))) byPupil.set(item.studentId, item);
+    }
+    return [...byPupil.values()];
+  }, [uploads]);
+
+  useEffect(() => {
+    let cancelled = false;
+    alive.current = true;
+    ++selectionSequence.current;
+    setUploads([]); setSelected(null); setError(null); setSuccess(null); setLoading(true);
+    if (!schoolId || assignment.schoolId !== schoolId || !['teacher', 'principal', 'admin'].includes(role)) {
+      setError('This assignment could not be verified for your school and staff role.'); setLoading(false);
+      return () => { cancelled = true; alive.current = false; };
+    }
+    submissionService.listForAssignment(assignment.id, schoolId)
+      .then(rows => {
+        if (cancelled) return;
+        if (rows.some(row => row.schoolId !== schoolId || row.assignmentId !== assignment.id)) throw new Error('The uploaded work does not match this assignment and school.');
+        setUploads(rows);
+      })
+      .catch(err => { if (!cancelled) setError(err instanceof Error ? err.message : 'Uploaded work could not be loaded.'); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; alive.current = false; ++selectionSequence.current; };
+  }, [assignment.id, assignment.schoolId, schoolId, user?.id, role, reload]);
+
+  const open = useCallback(async (work: LearningSubmission) => {
+    if (savingRef.current) return;
+    const sequence = ++selectionSequence.current;
+    const expectedScope = currentScope.current;
+    setSelected(work); setUrls({}); setLoadedPhotos(new Set()); setFileError(null); setLoadingFiles(true);
+    setScore(''); setFeedback(''); setSaveError(null); setSuccess(null);
+    try {
+      const values = await Promise.all(work.attachments.map(async attachment =>
+        [attachment.id, await submissionService.getAttachmentUrl(work, attachment)] as const));
+      if (alive.current && sequence === selectionSequence.current && expectedScope === currentScope.current) setUrls(Object.fromEntries(values));
+    } catch (err) {
+      if (alive.current && sequence === selectionSequence.current && expectedScope === currentScope.current) {
+        setFileError(err instanceof Error ? err.message : 'The uploaded files could not be opened.');
+      }
+    } finally {
+      if (alive.current && sequence === selectionSequence.current && expectedScope === currentScope.current) setLoadingFiles(false);
+    }
+  }, []);
+
+  const formal = assignment.evidenceTrack === 'formal_graded';
+  const reviewable = selected && ['submitted', 'late', 'resubmitted', 'revision_requested'].includes(selected.state);
+  const photosPending = selected?.attachments.some(file => file.kind === 'photo' && !loadedPhotos.has(file.id)) ?? false;
+  const blocked = writesBlocked || !reviewerEmployeeId || loadingFiles || Boolean(fileError) || photosPending || saving || !selected || !names.get(selected.studentId);
+  const save = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (blocked || !selected || !reviewable || savingRef.current) return;
+    const enteredScore = formal && score.trim() ? Number(score) : null;
+    if (formal && (enteredScore === null || !Number.isFinite(enteredScore) || enteredScore < 0 || !Number.isFinite(Number(assignment.maxScore)) || Number(assignment.maxScore) <= 0 || enteredScore > Number(assignment.maxScore))) {
+      setSaveError(`Enter a score between 0 and ${assignment.maxScore ?? 'the assignment maximum'}.`); return;
+    }
+    const work = selected;
+    const expectedScope = currentScope.current;
+    const sequence = selectionSequence.current;
+    savingRef.current = true; setSaving(true); setSaveError(null); setSuccess(null);
+    try {
+      await submissionService.recordHumanReview({ schoolId: assignment.schoolId, assignmentId: assignment.id,
+        studentId: work.studentId, submissionId: work.id, score: enteredScore, feedback: feedback.trim() });
+      if (!alive.current || expectedScope !== currentScope.current || sequence !== selectionSequence.current) return;
+      setUploads(previous => previous.map(item => item.id === work.id ? { ...item, state: 'reviewed' } : item));
+      setSelected(previous => previous?.id === work.id ? { ...previous, state: 'reviewed' } : previous);
+      onReviewed(work.studentId, enteredScore, feedback.trim());
+      setSuccess('Uploaded work review saved.');
+    } catch (err) {
+      if (alive.current && expectedScope === currentScope.current && sequence === selectionSequence.current) setSaveError(err instanceof Error ? err.message : 'The review could not be saved.');
+    } finally {
+      savingRef.current = false;
+      if (alive.current && expectedScope === currentScope.current) setSaving(false);
+    }
+  };
+
+  return <Card>
+    <CardHeader><CardTitle>Uploaded work</CardTitle><p className="text-sm text-slate-500">Open each pupil’s latest attempt, then record your review. Earlier attempts stay in the history.</p></CardHeader>
+    <CardContent className="space-y-4">
+      {loading ? <LoadingState label="Loading uploaded work…" /> : error ? <div role="alert" className="text-sm text-critical-text space-y-2"><p>{error}</p><Button variant="outline" onClick={() => setReload(value => value + 1)}>Retry uploaded work</Button></div> : latest.length === 0 ? <p className="text-sm text-slate-500">No uploaded work has been received for this assignment.</p> :
+        <ul className="divide-y divide-line">{latest.map(work => <li key={work.id} className="py-3 flex flex-wrap justify-between items-center gap-3">
+          <div><p className="font-semibold text-ink">{names.get(work.studentId) ?? 'Pupil name unavailable'}</p><p className="text-sm text-text-muted">Attempt {work.attempt} · {work.state === 'reviewed' ? 'Reviewed' : work.state === 'revision_requested' ? 'Revision requested' : 'Uploaded work'}{work.late ? ' · received late' : ''}</p></div>
+          <Button variant="outline" disabled={saving} onClick={() => void open(work)} aria-label={`Open uploaded work for ${names.get(work.studentId) ?? 'pupil name unavailable'}`}>Open uploaded work</Button>
+        </li>)}</ul>}
+      {selected && <section aria-label="Selected uploaded work" className="rounded-xl border border-line p-4 space-y-4">
+        <h3 className="font-semibold text-ink">{names.get(selected.studentId) ?? 'Pupil name unavailable'} · Attempt {selected.attempt}</h3>
+        {selected.textBody && <p className="text-sm whitespace-pre-wrap text-ink">{selected.textBody}</p>}
+        {loadingFiles && <LoadingState label="Opening private files…" />}
+        {fileError && <div role="alert" className="text-sm text-critical-text space-y-2"><p>{fileError}</p><Button variant="outline" onClick={() => void open(selected)}>Retry files</Button></div>}
+        <div className="space-y-3">{[...selected.attachments].sort((a, b) => a.sortOrder - b.sortOrder).map((file, index) => urls[file.id] && (file.kind === 'photo' ?
+          <img key={`${selected.id}:${file.id}:${selectionSequence.current}`} src={urls[file.id]} alt={`${names.get(selected.studentId) ?? 'Pupil'} — uploaded photo ${index + 1}`} className="max-h-[32rem] max-w-full rounded-lg border border-line object-contain" onLoad={() => setLoadedPhotos(previous => new Set([...previous, file.id]))} onError={() => setFileError('This photo could not be loaded. Please retry before reviewing the work.')} /> :
+          <a key={file.id} href={urls[file.id]} target="_blank" rel="noopener noreferrer" className="block min-h-11 text-primary underline">Open {file.kind} file {index + 1}</a>))}</div>
+        {!selected.textBody && selected.attachments.length === 0 && <p className="text-sm text-warning-text">This attempt contains no text or files. Check with the pupil before recording a review.</p>}
+        {reviewable && <form onSubmit={save} className="space-y-3">
+          {formal && <label className="block text-sm font-semibold">Score for uploaded work<input type="number" min="0" max={assignment.maxScore ?? undefined} step="any" value={score} onChange={event => setScore(event.target.value)} className="block mt-1 w-28 px-3 py-2 border border-line-field rounded-lg" /></label>}
+          <label className="block text-sm font-semibold">Feedback for uploaded work<textarea value={feedback} onChange={event => setFeedback(event.target.value)} className="block mt-1 w-full px-3 py-2 border border-line-field rounded-lg" rows={3} /></label>
+          {!formal && <p className="text-sm text-text-muted">Record feedback for this homework. It does not receive a formal score.</p>}
+          {saveError && <p role="alert" className="text-sm text-critical-text">{saveError}</p>}
+          <Button type="submit" disabled={blocked} isLoading={saving}>Save uploaded work review</Button>
+        </form>}
+        {selected.state === 'reviewed' && <p className="text-sm text-success-text">This latest attempt is reviewed.</p>}
+        {success && <p role="status" className="text-sm text-success-text">{success}</p>}
+      </section>}
+    </CardContent>
+  </Card>;
+};
+
 export const AssignmentReviewPage: React.FC = () => {
   const { assignmentId } = useParams<{ assignmentId: string }>();
-  const { schoolId } = useAuth();
+  const { schoolId, role, user } = useAuth();
 
   const [assignment, setAssignment] = useState<Assignment | null>(null);
   const [submissions, setSubmissions] = useState<StudentSubmission[]>([]);
@@ -131,7 +273,7 @@ export const AssignmentReviewPage: React.FC = () => {
     };
   }, [assignment?.schoolId, schoolId]);
 
-  const writesBlocked = isResolvingIdentity || !myTeacherId;
+  const writesBlocked = isResolvingIdentity || !myTeacherId || !schoolId || assignment?.schoolId !== schoolId || !['teacher', 'principal', 'admin'].includes(role);
 
   const handleUpdateParticipation = async (subId: string, partStatus: ParticipationStatus) => {
     if (!myTeacherId) return;
@@ -474,6 +616,11 @@ export const AssignmentReviewPage: React.FC = () => {
       )}
 
       {/* Roster Review Grid */}
+      <AssignmentUploadedWork key={`${schoolId}:${assignment.id}:${user?.id}`} assignment={assignment} roster={submissions}
+        reviewerEmployeeId={myTeacherId} writesBlocked={writesBlocked}
+        onReviewed={(studentId, score, feedback) => setSubmissions(previous => previous.map(row => row.studentId === studentId
+          ? { ...row, teacherReviewStatus: 'reviewed', score, teacherFeedback: feedback } : row))} />
+
       <Card>
         <CardHeader>
           <CardTitle className="text-lg font-bold text-slate-900">

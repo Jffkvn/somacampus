@@ -6,7 +6,8 @@ vi.mock('../lib/supabase', () => ({
   supabase: { from: mockFrom },
 }));
 
-describe('teacher class sizes from student_enrolments (RED)', () => {
+describe('teacher class sizes from dated student_enrolments', () => {
+  const SCHOOL_ID = '22222222-2222-2222-2222-222222222222';
   const TEACHER_UUID = '99999999-9999-9999-9999-999999999991';
   const CLASS_ID = '55555555-5555-5555-5555-555555555551';
   const STREAM_ID = '66666666-6666-6666-6666-666666666661';
@@ -15,7 +16,7 @@ describe('teacher class sizes from student_enrolments (RED)', () => {
 
   let tableResponses: Record<string, unknown> = {};
 
-  // Records every .eq() call so tests can pin the enrolment status vocabulary.
+  // Records .eq() calls to pin school scope and avoid current-status-only history.
   let eqCalls: Array<{ table: string; args: unknown[] }> = [];
   // Minimal thenable query-builder stub: every chain method returns the builder.
   const builderFor = (table: string) => {
@@ -34,6 +35,8 @@ describe('teacher class sizes from student_enrolments (RED)', () => {
     builder.order = () => builder;
     builder.limit = () => builder;
     builder.lte = () => builder;
+    builder.gte = () => builder;
+    builder.lt = () => builder;
     builder.is = () => builder;
     builder.maybeSingle = () => respond();
     builder.then = (resolve: any, reject: any) => respond().then(resolve, reject);
@@ -63,7 +66,7 @@ describe('teacher class sizes from student_enrolments (RED)', () => {
     day_of_week: 4,
     start_time: '08:00:00',
     end_time: '09:00:00',
-    timetables: { is_active: true, school_id: '22222222-2222-2222-2222-222222222222' },
+    timetables: { is_active: true, status: 'published', school_id: SCHOOL_ID },
     subjects: { id: 'subj-math', name: 'Mathematics' },
     classes: { id: CLASS_ID, name: 'Stage 5' },
     streams: { id: STREAM_ID, name: 'Blue' },
@@ -93,20 +96,21 @@ describe('teacher class sizes from student_enrolments (RED)', () => {
   it('(a) responsibilities get counts from enrolment rows (class+stream match)', async () => {
     tableResponses.student_enrolments = {
       data: [
-        { class_id: CLASS_ID, stream_id: STREAM_ID, status: 'active' },
-        { class_id: CLASS_ID, stream_id: STREAM_ID, status: 'active' },
-        { class_id: CLASS_ID, stream_id: STREAM_ID, status: 'active' },
-        { class_id: CLASS_ID, stream_id: OTHER_STREAM, status: 'active' }, // other stream: not counted
-        { class_id: OTHER_CLASS, stream_id: STREAM_ID, status: 'active' }, // other class: not counted
+        { student_id: 'pupil-1', class_id: CLASS_ID, stream_id: STREAM_ID, start_date: '2026-01-01', end_date: null },
+        { student_id: 'pupil-2', class_id: CLASS_ID, stream_id: STREAM_ID, start_date: '2026-01-01', end_date: null },
+        { student_id: 'pupil-3', class_id: CLASS_ID, stream_id: STREAM_ID, start_date: '2026-01-01', end_date: '2026-09-03', status: 'withdrawn' },
+        { student_id: 'pupil-other-stream', class_id: CLASS_ID, stream_id: OTHER_STREAM, start_date: '2026-01-01', end_date: null },
+        { student_id: 'pupil-other-class', class_id: OTHER_CLASS, stream_id: STREAM_ID, start_date: '2026-01-01', end_date: null },
+        { student_id: 'pupil-future', class_id: CLASS_ID, stream_id: STREAM_ID, start_date: '2026-09-04', end_date: null },
+        { student_id: 'pupil-former', class_id: CLASS_ID, stream_id: STREAM_ID, start_date: '2026-01-01', end_date: '2026-09-02' },
+        { student_id: 'pupil-1', class_id: CLASS_ID, stream_id: STREAM_ID, start_date: '2026-01-01', end_date: null }, // repeated enrolment does not add a pupil
       ],
       error: null,
     };
-    const vm = await teacherService.getTeacherToday(TEACHER_UUID, '2026-09-03');
-    // CHECK-conformant vocabulary: the query must filter status='active', not 'enrolled'
-    expect(eqCalls).toContainEqual({
-      table: 'student_enrolments',
-      args: ['status', 'active'],
-    });
+    const vm = await teacherService.getTeacherToday(TEACHER_UUID, '2026-09-03', SCHOOL_ID);
+    // Historical class size comes from effective enrolments, not current status.
+    expect(eqCalls).toContainEqual({ table: 'student_enrolments', args: ['school_id', SCHOOL_ID] });
+    expect(eqCalls.filter(call => call.table === 'student_enrolments').some(call => call.args[0] === 'status')).toBe(false);
     expect(vm.classResponsibilities).toHaveLength(1);
     expect(vm.classResponsibilities[0].studentCount).toBe(3);
     // Live timetable mapping picks up the derived count via classId/streamId match
@@ -114,22 +118,13 @@ describe('teacher class sizes from student_enrolments (RED)', () => {
     expect(vm.schedule[0].studentCount).toBe(3);
   });
 
-  it('(b) enrolments error falls back without throwing (view still loads)', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  it('(b) enrolment read failure rejects instead of inventing a class size of 24', async () => {
     tableResponses.student_enrolments = new Error('enrolments read denied');
-    let vm: any;
-    await expect(
-      (async () => {
-        vm = await teacherService.getTeacherToday(TEACHER_UUID, '2026-09-03');
-      })(),
-    ).resolves.toBeUndefined();
-    expect(vm.classResponsibilities).toHaveLength(1);
-    expect(vm.classResponsibilities[0].studentCount).toBe(24);
-    expect(vm.schedule).toHaveLength(1);
-    warn.mockRestore();
+    await expect(teacherService.getTeacherToday(TEACHER_UUID, '2026-09-03', SCHOOL_ID))
+      .rejects.toThrow('enrolments read denied');
   });
 
-  it('(c) enrolments error falls back to today session total_students when present', async () => {
+  it('(c) an old session total cannot mask a failed current enrolment read', async () => {
     tableResponses.student_enrolments = new Error('enrolments read denied');
     tableResponses.student_attendance_sessions = {
       data: {
@@ -146,7 +141,7 @@ describe('teacher class sizes from student_enrolments (RED)', () => {
       },
       error: null,
     };
-    const vm = await teacherService.getTeacherToday(TEACHER_UUID, '2026-09-03');
-    expect(vm.classResponsibilities[0].studentCount).toBe(8);
+    await expect(teacherService.getTeacherToday(TEACHER_UUID, '2026-09-03', SCHOOL_ID))
+      .rejects.toThrow('enrolments read denied');
   });
 });

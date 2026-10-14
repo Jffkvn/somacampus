@@ -248,6 +248,7 @@ export const staffService = {
       p_qualification: payload.qualification?.trim() || null,
       p_employee_number: payload.employeeNumber?.trim() || null,
       p_subject_ids: payload.subjectIds && payload.subjectIds.length > 0 ? payload.subjectIds : null,
+      p_teaching_level: payload.isTeacher ? payload.teachingLevel ?? 'primary' : null,
     });
 
     if (error) {
@@ -353,6 +354,7 @@ export const staffService = {
           role,
           department,
           is_teacher,
+          teaching_level,
           status,
           hire_date,
           exit_date,
@@ -620,6 +622,7 @@ export const staffService = {
         role: emp.role || 'Staff',
         department: emp.department || 'Academics',
         isTeacher: Boolean(emp.is_teacher),
+        teachingLevel: emp.teaching_level ?? null,
         status: emp.status || 'active',
         hireDate: emp.hire_date ?? null,
         exitDate: emp.exit_date ?? null,
@@ -655,6 +658,7 @@ export const staffService = {
       role?: string;
       department?: string;
       isTeacher?: boolean;
+      teachingLevel?: 'kindergarten' | 'primary' | null;
       contractType?: string;
       qualification?: string | null;
       notes?: string | null;
@@ -690,6 +694,7 @@ export const staffService = {
     if (payload.role !== undefined) empUpdates.role = payload.role.trim();
     if (payload.department !== undefined) empUpdates.department = payload.department.trim();
     if (payload.isTeacher !== undefined) empUpdates.is_teacher = payload.isTeacher;
+    if (payload.teachingLevel !== undefined) empUpdates.teaching_level = payload.teachingLevel;
     if (payload.contractType !== undefined) empUpdates.contract_type = payload.contractType;
     if (payload.qualification !== undefined) empUpdates.qualification = payload.qualification?.trim() || null;
     if (payload.notes !== undefined) empUpdates.notes = payload.notes?.trim() || null;

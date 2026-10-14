@@ -15,13 +15,15 @@ import {
   HttpError,
 } from "./guard.ts";
 import {
-  resolveProviderConfig,
-  geminiTransportError,
+  resolveProviderFromSecrets,
+  callProviderJson,
   invalidAiOutputError,
   type ProviderConfig,
 } from "./provider.ts";
 import {
   AssignmentDraftEdgeSchema,
+  WorksheetDraftEdgeSchema,
+  WORKSHEET_PICTURE_NAMES,
   ObservationDraftEdgeSchema,
   InterventionDraftEdgeSchema,
 } from "./aiSchemas.ts";
@@ -43,6 +45,8 @@ const corsHeaders = {
 interface RequestPayload {
   action:
     | "generate_assignment"
+    | "generate_assignment_draft"
+    | "generate_worksheet"
     | "extract_work_observation"
     | "suggest_intervention"
     | "payroll_run_brief"
@@ -62,92 +66,6 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
-/**
- * Call Gemini generateContent and return the parsed JSON payload.
- * Transport failures -> 500 AI_PROVIDER_ERROR; malformed JSON -> 500 AI_INVALID_OUTPUT.
- */
-async function callGeminiJson(cfg: ProviderConfig, prompt: string, photoDataUrl?: string | null): Promise<unknown> {
-  let response: Response;
-  try {
-    if (cfg.provider === "openai") {
-      response = await fetch(
-        `https://api.openai.com/v1/chat/completions`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${cfg.apiKey}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            model: cfg.model,
-            response_format: { type: "json_object" },
-            messages: [
-              {
-                role: "user",
-                content: photoDataUrl
-                  ? [
-                      { type: "text", text: prompt },
-                      { type: "image_url", image_url: { url: photoDataUrl } },
-                    ]
-                  : prompt,
-              },
-            ],
-          }),
-        },
-      );
-    } else {
-    const contents = photoDataUrl
-      ? [
-          {
-            role: "user",
-            parts: [
-              { text: prompt },
-              {
-                inline_data: {
-                  mime_type: photoDataUrl.slice(5, photoDataUrl.indexOf(";")) || "image/jpeg",
-                  data: photoDataUrl.slice(photoDataUrl.indexOf(",") + 1),
-                },
-              },
-            ],
-          },
-        ]
-      : [{ parts: [{ text: prompt }] }];
-    response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${cfg.model}:generateContent?key=${cfg.apiKey}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents,
-          generationConfig: { responseMimeType: "application/json", temperature: 0.2 },
-        }),
-      }
-    );
-    }
-  } catch (e) {
-    throw geminiTransportError(e instanceof Error ? e.message : "network failure");
-  }
-
-  if (!response.ok) {
-    throw geminiTransportError(`HTTP ${response.status} ${response.statusText}`);
-  }
-
-  let resJson: any;
-  try {
-    resJson = await response.json();
-  } catch {
-    throw invalidAiOutputError("provider response was not valid JSON");
-  }
-  const rawText = resJson.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (typeof rawText !== "string" || !rawText.trim()) {
-    throw invalidAiOutputError("provider returned no content text");
-  }
-  try {
-    return JSON.parse(rawText);
-  } catch {
-    throw invalidAiOutputError("provider content was not valid JSON");
-  }
-}
 
 function supabaseUrl(): string {
   return Deno.env.get("SUPABASE_URL") ?? "";
@@ -259,6 +177,40 @@ function buildStore(): GroundingStore {
         .maybeSingle();
       return (data?.school_id as string | undefined) ?? null;
     },
+    async classMatchesWorksheetLevel(schoolId: string, classId: string, level: string) {
+      const { data, error } = await admin.from('classes').select('stage_level').eq('school_id', schoolId).eq('id', classId).maybeSingle();
+      if (error || !data) return false;
+      const configured = String(data.stage_level).trim();
+      if (level === 'Kindergarten') return /^(kindergarten|kg|nursery|reception|early years)\b/i.test(configured);
+      const match = configured.match(/^(?:(?:stage|year|primary|p)\s*)?([1-6])(?:\b|$)/i);
+      return Boolean(match) && level === `Year ${match?.[1]}`;
+    },
+    async canTeachClassSubject(teacherId: string, schoolId: string, classId: string, subjectId: string) {
+      const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Kampala' });
+      const { data, error } = await admin.from('teaching_allocations').select('id').eq('school_id', schoolId)
+        .eq('teacher_id', teacherId).eq('class_id', classId).eq('subject_id', subjectId)
+        .in('status', ['approved', 'active']).or(`effective_from.is.null,effective_from.lte.${today}`)
+        .or(`effective_to.is.null,effective_to.gte.${today}`).limit(1);
+      if (error) throw new HttpError(403, 'TEACHING_ALLOCATION_REQUIRED', 'Could not verify your teaching assignment.');
+      return Boolean(data?.length);
+    },
+    async objectiveMatchesTeachingContext(schoolId: string, classId: string, subjectId: string, objectiveId: string, code: string) {
+      const [objective, cls, adoptions] = await Promise.all([
+        admin.from('learning_objectives').select('id,code,version_id,subject_id,stage_id').eq('id', objectiveId).eq('code', code).maybeSingle(),
+        admin.from('classes').select('stage_level').eq('id', classId).eq('school_id', schoolId).maybeSingle(),
+        admin.from('school_curriculum_adoptions').select('id,version_id').eq('school_id', schoolId).eq('status', 'active'),
+      ]);
+      if (objective.error || cls.error || adoptions.error || !objective.data || !cls.data) return false;
+      const adoptedIds = (adoptions.data ?? []).filter((a) => a.version_id === objective.data.version_id).map((a) => a.id);
+      if (!adoptedIds.length) return false;
+      const [mapping, stage] = await Promise.all([
+        admin.from('school_curriculum_subject_maps').select('id').eq('school_id', schoolId).eq('subject_id', subjectId)
+          .eq('curriculum_subject_id', objective.data.subject_id).in('adoption_id', adoptedIds).limit(1),
+        admin.from('curriculum_stages').select('stage_number').eq('id', objective.data.stage_id).maybeSingle(),
+      ]);
+      const year = String(cls.data.stage_level).trim().match(/^(?:(?:stage|year|primary|p)\s*)?([1-6])(?:\b|$)/i);
+      return !mapping.error && !stage.error && Boolean(mapping.data?.length) && Boolean(year) && stage.data?.stage_number === Number(year?.[1]);
+    },
     async objectiveExists(code: string) {
       const { data } = await admin
         .from("learning_objectives")
@@ -316,17 +268,33 @@ serve(async (req) => {
       throw e;
     }
 
+    // Use stored curriculum text after authorization; caller-supplied descriptions
+    // and year labels cannot replace the selected school's reference.
+    if ((action === 'generate_assignment' || action === 'generate_assignment_draft') && payload.objectiveId) {
+      const admin = createClient(supabaseUrl(), serviceRoleKey());
+      const objective = await admin.from('learning_objectives').select('code,title,description,is_authoritative,stage_id,version_id').eq('id', payload.objectiveId).maybeSingle();
+      if (objective.error || !objective.data) return json({ error: 'OBJECTIVE_UNAVAILABLE', message: 'Could not load the selected learning goal.' }, 400);
+      const [stage, cls, subject, version] = await Promise.all([
+        admin.from('curriculum_stages').select('stage_number').eq('id', objective.data.stage_id).maybeSingle(),
+        admin.from('classes').select('name').eq('id', payload.classId).eq('school_id', payload.schoolId).maybeSingle(),
+        admin.from('subjects').select('name').eq('id', payload.subjectId).eq('school_id', payload.schoolId).maybeSingle(),
+        admin.from('curriculum_versions').select('framework_id').eq('id', objective.data.version_id).maybeSingle(),
+      ]);
+      if (stage.error || cls.error || subject.error || version.error || !stage.data || !cls.data || !subject.data || !version.data) return json({ error: 'TEACHING_CONTEXT_UNAVAILABLE', message: 'Could not load the selected teaching context.' }, 400);
+      const framework = await admin.from('curriculum_frameworks').select('name').eq('id', version.data.framework_id).maybeSingle();
+      if (framework.error || !framework.data) return json({ error: 'CURRICULUM_UNAVAILABLE', message: 'Could not load the school curriculum.' }, 400);
+      Object.assign(payload, { objectiveCode: objective.data.code, objectiveTitle: objective.data.title,
+        objectiveDescription: objective.data.description, objectiveProvenance: objective.data.is_authoritative ? 'school curriculum' : 'demonstration content',
+        stageNumber: stage.data.stage_number, className: cls.data.name, subjectName: subject.data.name, frameworkName: framework.data.name });
+    }
+
     // --- Phase B gate: explicit provider seam (no silent fallbacks) ---
-    // AI_PROVIDER selects the backend (default 'gemini'; interface extensible,
-    // only gemini implemented). Missing key -> 503; missing model -> 500.
+    // AI_PROVIDER selects the existing gemini/openai transport. Missing key
+    // returns typed503; missing model returns typed500. No settings are inferred.
     // There is NO canned deterministic synthesis in production Edge.
     let provider: ProviderConfig;
     try {
-      provider = resolveProviderConfig({
-        AI_PROVIDER: Deno.env.get("AI_PROVIDER"),
-        GEMINI_API_KEY: Deno.env.get("GEMINI_API_KEY"),
-        GEMINI_MODEL: Deno.env.get("GEMINI_MODEL"),
-      });
+      provider = resolveProviderFromSecrets((name) => Deno.env.get(name));
     } catch (e) {
       if (e instanceof HttpError) {
         return json({ error: e.code, message: e.message }, e.status);
@@ -334,10 +302,56 @@ serve(async (req) => {
       throw e;
     }
 
+    if (action === 'generate_worksheet') {
+      const kindText: Record<string, string> = {
+        short: 'short answer on lines', choices: 'circle the correct answer', fill: 'fill in the blank (write ____ in the prompt, answer on 1 line)',
+        truefalse: 'true or false', match: 'match pairs', label: 'label the parts of a picture or diagram', draw: 'draw',
+      };
+      const requestedKinds: string[] = Array.isArray(payload.questionKinds) && payload.questionKinds.length ? payload.questionKinds : ['short', 'choices'];
+      const figureCount: number = payload.figureCount ?? 0;
+      const prompt = `You help a Cambridge Primary school teacher prepare a printable worksheet.
+Year group: ${payload.level}; subject: ${payload.subject || 'General learning'}.
+Teacher-entered topic: ${payload.topic}.${payload.objective ? `\nLearning goal chosen by the teacher: ${payload.objective}.` : ''}${payload.note ? `\nTeacher's extra request: ${payload.note}` : ''}
+Difficulty: ${payload.difficulty}. Exactly ${payload.questionCount} questions.${payload.title ? ` Use this title: ${payload.title}` : ''}
+Use only these kinds of question, mixed sensibly: ${requestedKinds.map((k) => kindText[k] ?? k).join('; ')}.
+Exactly ${figureCount} of the questions must have a picture or diagram; the others must have none.
+The topic is teacher-entered, not a verified official curriculum objective. Do not claim Cambridge or other official approval.
+Use plain text only in every text field: no HTML, markdown, tables, links, scripts, emoji or symbols used as pictures.
+Questions must be age-appropriate and self-contained. Do not assess a real child, assign pupil scores or generate personal information.
+
+How each question is answered ("answer"): "lines" (set answerLines 1-6), "choices" (give "choices": 2-4 short options including the correct one), "truefalse", "match" (give "pairs": 2-6 objects {"left","right"}, correctly paired), "label" (give "labelCount": how many parts to label; needs a figure), "draw" (blank space), "box" (one number in a box).
+Pictures and diagrams, one at most per question:
+- For maths, use "diagram", which the application draws exactly from numbers: {"type":"numberLine","from":0,"to":20,"step":2,"hidden":[6,14]} (hidden values become boxes to fill), {"type":"clock","hour":3,"minute":30,"showHands":true}, {"type":"shape","shape":"triangle|square|rectangle|circle|pentagon|hexagon","count":3}, {"type":"fraction","parts":4,"shaded":3}, {"type":"barChart","labels":["Mon","Tue"],"values":[3,5]}, {"type":"tenFrame","filled":7}, {"type":"ruler","length":10,"objectLength":7,"object":"pencil|crayon|ribbon"} (a centimetre ruler with the object lying from 0; leave out objectLength for a ruler only). Use the ruler for measuring length. Values must be consistent with the question.
+- For simple counting pictures: "picture": one of ${WORKSHEET_PICTURE_NAMES.join(', ')} with "pictureCount" 1-20.
+- For anything else (for example a plant, the human body, a map, the water cycle): "imageNeeded": a short description of the picture the teacher should add, such as "Diagram of a flowering plant showing roots, stem, leaves and flower". Never describe the picture inside the prompt text.
+Quality rules, check every question against them:
+- The question must not give its own answer away: never state the number or fact the pupil is asked for (bad: "A ribbon is 9 cm long. How long is the ribbon?"; bad: "6 votes for bananas and 4 for strawberries. How many for strawberries?").
+- For "choices", write the options only in "choices"; never list them again in the prompt.
+- Word each prompt for how the pupil answers: "Circle..." for choices and truefalse, "Write..." for lines and box, "Draw..." for draw, "Match..." for match, "Label..." for label.
+- The prompt must agree with its diagram: numbers in "hidden" are empty boxes, so never say the pupil can see them.
+- Vary the numbers and answers across questions.
+Always include answerLines (use 2 when the answer is not on lines).
+
+Return strictly JSON: {"title":"string","instructions":"one short sentence for the pupil","questions":[{"prompt":"string","answerLines":2,"answer":"lines"}],"teacherNotes":"short answer guide for the teacher only"}.
+Title max120 characters, instructions max1200, each prompt max800, teacherNotes max1600. This is a draft requiring teacher review.`;
+      const parsed = WorksheetDraftEdgeSchema.safeParse(await callProviderJson(provider, prompt, null, 4000));
+      // Structure must be valid. A different number of questions or pictures is
+      // returned for the teacher to adjust; the app shows a note rather than discarding it.
+      if (!parsed.success || parsed.data.questions.length > 20) {
+        // Field locations only (no content), so the cause can be found and fixed.
+        const where = parsed.success ? 'too many questions' : parsed.error.issues.slice(0, 3).map((i) => i.path.join('.') || 'top level').join(', ');
+        throw invalidAiOutputError(`Worksheet content was invalid (${where}).`);
+      }
+      return json({ ...parsed.data, provider: provider.provider, isAiDrafted: true, requiresHumanApproval: true, status: 'draft', approvalState: 'unreviewed' });
+    }
+
     if (action === "generate_assignment" || action === "generate_assignment_draft") {
       const prompt = `
-You are an expert Cambridge Primary teacher assistant.
-Generate a structured, age-appropriate assignment grounded in the Cambridge Primary curriculum standard:
+You help a school teacher prepare age-appropriate homework.
+Use the supplied learning goal and class context. Do not claim official curriculum approval for demonstration content.
+Framework: ${payload.frameworkName || "School-selected curriculum"}
+Reference status: ${payload.objectiveProvenance || "Not independently verified"}
+Teaching year: ${payload.stageNumber || "As shown in class context"}
 Standard Code: ${payload.objectiveCode}
 Standard Description: ${payload.objectiveDescription}
 Class Context: ${payload.className} (${payload.subjectName})
@@ -347,7 +361,7 @@ ${payload.strugglingConcept ? `Student Evidence Note to Scaffold: ${payload.stru
 
 Requirements:
 1. Provide a clear, child-friendly title.
-2. Provide step-by-step instructions with hints/tape diagram guidance for struggling learners.
+2. Provide subject-appropriate instructions and hints. Do not assume Mathematics when the chosen subject is different.
 3. Provide 4 clear rubric criteria (criteria, maxPoints, guidance).
 4. Output strictly valid JSON matching this schema:
 {
@@ -362,7 +376,7 @@ Requirements:
 
       let validated;
       try {
-        const parsed = await callGeminiJson(provider, prompt);
+        const parsed = await callProviderJson(provider, prompt);
         const checked = AssignmentDraftEdgeSchema.safeParse(parsed);
         if (!checked.success) {
           throw invalidAiOutputError(checked.error.issues.map((i) => i.message).join("; "));
@@ -420,7 +434,7 @@ Output strictly valid JSON matching this schema:
 
       let validated;
       try {
-        const parsed = await callGeminiJson(provider, prompt);
+        const parsed = await callProviderJson(provider, prompt);
         const checked = ObservationDraftEdgeSchema.safeParse(parsed);
         if (!checked.success) {
           throw invalidAiOutputError(checked.error.issues.map((i) => i.message).join("; "));
@@ -470,7 +484,7 @@ Output strictly valid JSON:
 
       let validated;
       try {
-        const parsed = await callGeminiJson(provider, prompt);
+        const parsed = await callProviderJson(provider, prompt);
         const checked = InterventionDraftEdgeSchema.safeParse(parsed);
         if (!checked.success) {
           throw invalidAiOutputError(checked.error.issues.map((i) => i.message).join("; "));
@@ -515,7 +529,7 @@ Output strictly valid JSON:
 `;
       let validated;
       try {
-        const parsed = await callGeminiJson(provider, prompt);
+        const parsed = await callProviderJson(provider, prompt);
         const checked = PayrollBriefEdgeSchema.safeParse(parsed);
         if (!checked.success) {
           throw invalidAiOutputError(checked.error.issues.map((i) => i.message).join("; "));
@@ -559,7 +573,7 @@ Output strictly valid JSON:
 `;
       let validated;
       try {
-        const parsed = await callGeminiJson(provider, prompt);
+        const parsed = await callProviderJson(provider, prompt);
         const checked = ExamPaperDraftEdgeSchema.safeParse(parsed);
         if (!checked.success) {
           throw invalidAiOutputError(checked.error.issues.map((i) => i.message).join("; "));
@@ -603,7 +617,7 @@ Output strictly valid JSON:
 `;
       let validated;
       try {
-        const parsed = await callGeminiJson(provider, prompt, payload.photoDataUrl ?? null);
+        const parsed = await callProviderJson(provider, prompt, payload.photoDataUrl ?? null);
         const checked = ExtractMarksEdgeSchema.safeParse(parsed);
         if (!checked.success) {
           throw invalidAiOutputError(checked.error.issues.map((i) => i.message).join("; "));
@@ -643,7 +657,7 @@ Output strictly valid JSON:
 `;
       let validated;
       try {
-        const parsed = await callGeminiJson(provider, prompt);
+        const parsed = await callProviderJson(provider, prompt);
         const checked = ExplainResultsEdgeSchema.safeParse(parsed);
         if (!checked.success) {
           throw invalidAiOutputError(checked.error.issues.map((i) => i.message).join("; "));
@@ -680,7 +694,7 @@ Output strictly valid JSON:
 `;
       let validated;
       try {
-        const parsed = await callGeminiJson(provider, prompt);
+        const parsed = await callProviderJson(provider, prompt);
         const checked = ReportCommentEdgeSchema.safeParse(parsed);
         if (!checked.success) {
           throw invalidAiOutputError(checked.error.issues.map((i) => i.message).join("; "));
@@ -711,7 +725,7 @@ Output strictly valid JSON:
 `;
       let validated;
       try {
-        const parsed = await callGeminiJson(provider, prompt);
+        const parsed = await callProviderJson(provider, prompt);
         const checked = TimetableExplainEdgeSchema.safeParse(parsed);
         if (!checked.success) {
           throw invalidAiOutputError(checked.error.issues.map((i) => i.message).join("; "));
@@ -741,7 +755,7 @@ Output strictly valid JSON:
 `;
       let validated;
       try {
-        const parsed = await callGeminiJson(provider, prompt);
+        const parsed = await callProviderJson(provider, prompt);
         const checked = ExamPaperQuestionEdgeSchema.safeParse({ ...parsed, n: payload.n ?? 1, marks: payload.marks ?? 1, topic: payload.topic ?? 'topic' });
         if (!checked.success) {
           throw invalidAiOutputError(checked.error.issues.map((i) => i.message).join("; "));

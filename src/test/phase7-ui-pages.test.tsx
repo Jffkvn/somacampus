@@ -4,6 +4,8 @@ import { MemoryRouter } from 'react-router-dom';
 import { FeesPage } from '../modules/fees/FeesPage';
 import { PayrollDashboardPage } from '../modules/payroll/PayrollDashboardPage';
 import { MyHRPage } from '../modules/hr/MyHRPage';
+import { activityService } from '../modules/activities/activityService';
+import { INITIAL_ACTIVITIES, INITIAL_ACTIVITY_ENROLMENTS } from '../modules/activities/fixtures/activityFixtures';
 import { ActivitiesPage } from '../modules/activities/ActivitiesPage';
 import { ExpensesPage } from '../modules/expenses/ExpensesPage';
 import { SchoolDashboardPage } from '../modules/leadership/SchoolDashboardPage';
@@ -62,10 +64,21 @@ describe('Phase 7 UI Pages & Components Suite', () => {
   beforeEach(() => {
     vi.stubEnv('VITE_SUPABASE_URL', 'https://mock.supabase.co');
     vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.mock');
+    vi.spyOn(activityService, 'getActivitiesForMembers').mockResolvedValue(INITIAL_ACTIVITIES.map((activity) => ({
+      id: activity.id, schoolId: activity.schoolId, academicYearId: activity.academicYearId,
+      termId: activity.termId, name: activity.name, category: activity.category,
+      status: activity.status, capacity: activity.capacity ?? null, enrolledCount: activity.enrolledCount ?? 0,
+    })));
+    vi.spyOn(activityService, 'getRosterForTeacher').mockResolvedValue(INITIAL_ACTIVITY_ENROLMENTS.map((p) => ({
+      studentId: p.studentId, studentName: p.studentName!, className: p.className!, streamName: p.streamName ?? null,
+      activityId: p.activityId, activityName: 'Competitive Swimming Squad', membershipStatus: p.status,
+    })));
   });
 
   afterEach(() => {
     vi.unstubAllEnvs();
+    vi.mocked(activityService.getActivitiesForMembers).mockRestore();
+    vi.mocked(activityService.getRosterForTeacher).mockRestore();
   });
 
   describe('FeesPage (School Finance & Student Accounts)', () => {
@@ -183,8 +196,8 @@ describe('Phase 7 UI Pages & Components Suite', () => {
     });
   });
 
-  describe('ActivitiesPage (Co-Curricular & Teacher Financial Firewall)', () => {
-    it('renders activity selector and enforces teacher financial privacy firewall on roster', async () => {
+  describe('ActivitiesPage (class membership)', () => {
+    it('renders class memberships without office approval details', async () => {
       render(
         <MemoryRouter>
           <ActivitiesPage />
@@ -192,21 +205,17 @@ describe('Phase 7 UI Pages & Components Suite', () => {
       );
 
       await waitFor(() => {
-        expect(screen.getByText('School Activities & Co-Curricular Roster')).toBeInTheDocument();
+        expect(screen.getByText('My Class Activities')).toBeInTheDocument();
       });
 
-      // Teacher Financial Firewall banner
-      expect(
-        screen.getByText(/Teacher & Coach Financial Privacy Firewall Active/i)
-      ).toBeInTheDocument();
+      expect(screen.queryByText(/Financial Privacy Firewall/i)).not.toBeInTheDocument();
 
       // Activities list (using getAllByText since name appears in selector card and active header)
       expect(screen.getAllByText('Competitive Swimming Squad').length).toBeGreaterThan(0);
       expect(screen.getByText('Junior Robotics & STEM Club')).toBeInTheDocument();
 
-      // Operational clearances on roster
-      expect(screen.getByText('Operational Status')).toBeInTheDocument();
-      expect(screen.getByText('Clearance Basis')).toBeInTheDocument();
+      expect(screen.getByText('Membership')).toBeInTheDocument();
+      expect(screen.queryByText('Clearance Basis')).not.toBeInTheDocument();
 
       // Verify ZERO fee balances or currency symbols in the participant table
       const participantRosterTable = screen.getByRole('table');

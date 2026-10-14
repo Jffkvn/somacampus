@@ -8,10 +8,15 @@ import { Card, CardContent } from '@/components/ui/Card';
 import { StatusPill } from '@/components/ui/StatusPill';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { academicPlanningService } from './academicPlanningService';
+import { TermPlanFiles } from './TermPlanFiles';
+import { useAuth } from '@/lib/authContext';
+import { resolveMyEmployeeId } from '../auth/identity';
 import type { SchemeOfWork, MediumTermPlan, TeachingSequence, LearningObjective } from '@/types/domain';
 
 export const SchemeDetailPage: React.FC = () => {
   const { schemeId } = useParams<{ schemeId: string }>();
+  const { schoolId, role } = useAuth();
+  const [myEmployeeId, setMyEmployeeId] = useState<string | null>(null);
   const [data, setData] = useState<{
     scheme: SchemeOfWork;
     units: Array<MediumTermPlan & { sequences: Array<TeachingSequence & { objectives: LearningObjective[] }> }>;
@@ -38,6 +43,14 @@ export const SchemeDetailPage: React.FC = () => {
     loadScheme();
   }, [schemeId]);
 
+  useEffect(() => {
+    let cancelled = false;
+    setMyEmployeeId(null);
+    if (!schoolId) return;
+    resolveMyEmployeeId(schoolId).then((id) => { if (!cancelled) setMyEmployeeId(id); }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [schoolId]);
+
   if (isLoading) {
     return <LoadingState label="Loading scheme roadmap..." />;
   }
@@ -56,6 +69,9 @@ export const SchemeDetailPage: React.FC = () => {
   }
 
   const { scheme, units } = data;
+  const isDraft = scheme.status === 'draft';
+  // Shows the controls only; the server decides who may change the plan's files.
+  const canEditFiles = role === 'admin' || role === 'principal' || (isDraft && myEmployeeId === scheme.createdByEmployeeId);
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
@@ -74,7 +90,7 @@ export const SchemeDetailPage: React.FC = () => {
               <span className="px-2 py-0.5 rounded-md font-bold text-[10px] uppercase tracking-wider bg-surface-tint text-primary border border-primary/20">
                 Cambridge Primary
               </span>
-              <StatusPill status="success" label={scheme.status} />
+              <StatusPill status={isDraft ? 'pending' : scheme.status === 'archived' ? 'neutral' : 'success'} label={isDraft ? 'Draft · awaiting approval' : scheme.status === 'archived' ? 'Archived' : 'Approved'} />
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-1">
               {scheme.title}
@@ -88,15 +104,13 @@ export const SchemeDetailPage: React.FC = () => {
         </div>
       </div>
 
+      {schoolId && scheme.schoolId === schoolId && (
+        <TermPlanFiles schoolId={schoolId} schemeId={scheme.id} canEdit={canEditFiles} />
+      )}
+
       {/* Units & Teaching Sequences Roadmap */}
       <div className="space-y-6">
-        {units.length === 0 ? (
-          <Card>
-            <CardContent className="py-12 text-center text-xs text-slate-400">
-              No medium-term units planned yet in this scheme of work.
-            </CardContent>
-          </Card>
-        ) : (
+        {units.length === 0 ? null : (
           units.map((unit) => (
             <Card key={unit.id} className="overflow-hidden border-slate-200 shadow-sm">
               {/* Unit Header */}

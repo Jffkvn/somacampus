@@ -53,6 +53,7 @@ describe('teacher live schedule branch (Task 3 follow-up, supabase mocked)', () 
 
   // Minimal thenable query-builder stub: every chain method returns the builder.
   let tableResponses: Record<string, unknown> = {};
+  let filters: Array<{ table: string; method: string; args: unknown[] }> = [];
   const builderFor = (table: string) => {
     const respond = () => {
       const r: any = tableResponses[table];
@@ -61,10 +62,12 @@ describe('teacher live schedule branch (Task 3 follow-up, supabase mocked)', () 
     };
     const builder: any = {};
     builder.select = () => builder;
-    builder.eq = () => builder;
+    builder.eq = (...args: unknown[]) => { filters.push({ table, method: 'eq', args }); return builder; };
     builder.order = () => builder;
     builder.limit = () => builder;
     builder.lte = () => builder;
+    builder.in = () => builder;
+    for (const method of ['gte', 'lt']) builder[method] = (...args: unknown[]) => { filters.push({ table, method, args }); return builder; };
     builder.is = () => builder;
     builder.maybeSingle = () => respond();
     builder.then = (resolve: any, reject: any) => respond().then(resolve, reject);
@@ -83,7 +86,7 @@ describe('teacher live schedule branch (Task 3 follow-up, supabase mocked)', () 
       day_of_week: 4,
       start_time: '08:00:00',
       end_time: '09:00:00',
-      timetables: { is_active: true, school_id: SCHOOL_ID },
+      timetables: { is_active: true, status: 'published', school_id: SCHOOL_ID },
       subjects: { id: 'subj-math', name: 'Mathematics' },
       classes: { id: CLASS_ID, name: 'Stage 5' },
       streams: null,
@@ -101,7 +104,7 @@ describe('teacher live schedule branch (Task 3 follow-up, supabase mocked)', () 
       day_of_week: 4,
       start_time: '10:00:00',
       end_time: '11:00:00',
-      timetables: { is_active: true, school_id: SCHOOL_ID },
+      timetables: { is_active: true, status: 'published', school_id: SCHOOL_ID },
       // subjects/classes/people as array form
       subjects: [{ id: 'subj-eng', name: 'English' }],
       classes: [{ id: CLASS_ID, name: 'Stage 5' }],
@@ -114,8 +117,9 @@ describe('teacher live schedule branch (Task 3 follow-up, supabase mocked)', () 
     vi.stubEnv('VITE_SUPABASE_URL', 'https://test.supabase.co');
     vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'test-anon-key');
     mockFrom.mockImplementation((table: string) => builderFor(table));
+    filters = [];
     tableResponses = {
-      employees: { data: [], error: null },
+      employees: { data: null, error: null },
       class_teachers: { data: [], error: null },
       timetable_entries: { data: liveRows(), error: null },
       teacher_attendance: { data: null, error: null },
@@ -133,7 +137,7 @@ describe('teacher live schedule branch (Task 3 follow-up, supabase mocked)', () 
     vi.setSystemTime(new Date(2026, 8, 3, 7, 30, 0)); // 07:30 local, before both periods
     const today = toLocalYYYYMMDD(new Date());
 
-    const vm = await teacherService.getTeacherToday(TEACHER_UUID, today);
+    const vm = await teacherService.getTeacherToday(TEACHER_UUID, today, SCHOOL_ID);
 
     expect(vm.schedule).toHaveLength(2);
     const [first, second] = vm.schedule;
@@ -162,36 +166,53 @@ describe('teacher live schedule branch (Task 3 follow-up, supabase mocked)', () 
     vi.setSystemTime(new Date(2026, 8, 3, 9, 30, 0)); // 09:30 local, first period over
     const today = toLocalYYYYMMDD(new Date());
 
-    const vm = await teacherService.getTeacherToday(TEACHER_UUID, today);
+    const vm = await teacherService.getTeacherToday(TEACHER_UUID, today, SCHOOL_ID);
     expect(vm.schedule).toHaveLength(2);
     expect(vm.activeTimetableEntry?.id).toBe('tte-live-002');
   });
 
-  it('uses schedule[0] when viewing a past date (not time-aware)', async () => {
-    const vm = await teacherService.getTeacherToday(TEACHER_UUID, '2020-01-05');
+  it('uses schedule[0] for a past Thursday while retaining the selected weekday query', async () => {
+    const vm = await teacherService.getTeacherToday(TEACHER_UUID, '2020-01-02', SCHOOL_ID);
     expect(vm.schedule).toHaveLength(2);
     expect(vm.activeTimetableEntry?.id).toBe('tte-live-001');
+    expect(filters).toContainEqual({ table: 'timetable_entries', method: 'eq', args: ['day_of_week', 4] });
   });
 
   it('serves an honest empty schedule on empty rows (no fixture fallback)', async () => {
     tableResponses.timetable_entries = { data: [], error: null };
-    const vm = await teacherService.getTeacherToday(TEACHER_UUID, '2020-01-05');
+    const vm = await teacherService.getTeacherToday(TEACHER_UUID, '2020-01-02', SCHOOL_ID);
     expect(vm.schedule).toHaveLength(0);
     expect(vm.activeTimetableEntry).toBeUndefined();
   });
 
-  it('serves an honest empty schedule without throwing when the query rejects', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  it('rejects a failed timetable read rather than showing an empty or fixture schedule', async () => {
     tableResponses.timetable_entries = new Error('timetable read failed');
-    let vm;
-    await expect(
-      (async () => {
-        vm = await teacherService.getTeacherToday(TEACHER_UUID, '2020-01-05');
-      })()
-    ).resolves.toBeUndefined();
-    expect(vm!.schedule).toHaveLength(0);
-    expect(vm!.activeTimetableEntry).toBeUndefined();
-    warn.mockRestore();
+    await expect(teacherService.getTeacherToday(TEACHER_UUID, '2020-01-02', SCHOOL_ID))
+      .rejects.toThrow('timetable read failed');
+  });
+
+  it('rejects a PostgREST timetable error rather than treating it as no lessons', async () => {
+    tableResponses.timetable_entries = { data: null, error: { message: 'permission denied' } };
+    await expect(teacherService.getTeacherToday(TEACHER_UUID, '2026-09-03', SCHOOL_ID))
+      .rejects.toThrow('Published timetable could not be loaded: permission denied');
+  });
+
+  it('rejects an unresolved school without using the pilot school', async () => {
+    await expect(teacherService.getTeacherToday(TEACHER_UUID, '2026-09-03'))
+      .rejects.toThrow('No school is linked to this staff account');
+    expect(filters.some(filter => filter.table === 'timetable_entries')).toBe(false);
+  });
+
+  it('queries only the selected school, published own timetable and selected-day lesson records', async () => {
+    const date = '2026-09-03';
+    await teacherService.getTeacherToday(TEACHER_UUID, date, SCHOOL_ID);
+    for (const [column, value] of [['timetables.school_id', SCHOOL_ID], ['timetables.status', 'published'], ['teacher_id', TEACHER_UUID], ['day_of_week', 4]]) {
+      expect(filters).toContainEqual({ table: 'timetable_entries', method: 'eq', args: [column, value] });
+    }
+    const dayStart = new Date(`${date}T00:00:00`);
+    expect(filters).toContainEqual({ table: 'lessons', method: 'gte', args: ['submitted_at', dayStart.toISOString()] });
+    expect(filters).toContainEqual({ table: 'lessons', method: 'lt', args: ['submitted_at', new Date(dayStart.getTime() + 86_400_000).toISOString()] });
+    expect(filters).toContainEqual({ table: 'lessons', method: 'eq', args: ['school_id', SCHOOL_ID] });
   });
 
   it('skips rows with invalid dayOfWeek and guards empty people', async () => {
@@ -202,7 +223,7 @@ describe('teacher live schedule branch (Task 3 follow-up, supabase mocked)', () 
       ],
       error: null,
     };
-    const vm = await teacherService.getTeacherToday(TEACHER_UUID, '2020-01-05');
+    const vm = await teacherService.getTeacherToday(TEACHER_UUID, '2020-01-02', SCHOOL_ID);
     expect(vm.schedule).toHaveLength(1);
     expect(vm.schedule[0].id).toBe('tte-live-002');
     expect(vm.schedule[0].teacherName).toBe('Teacher');

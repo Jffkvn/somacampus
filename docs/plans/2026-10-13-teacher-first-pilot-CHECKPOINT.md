@@ -1,0 +1,18 @@
+# Teacher-first pilot — safe stop and continuation checkpoint
+
+## Update — 14 October 2026 (owner-reviewed, committed on this branch)
+
+Completed after the safe stop, with the owner reviewing each step in the running app:
+
+- The two interrupted patches were finished (parent child-switch bug fixed; uploaded-work review kept). Gate: `npm run verify:all` 1,204 passed / 26 skipped; build passes.
+- Teacher menu reorganised (Today, Teaching, Term Planning, School Life, Students, Marks & Reports, Communication, My HR). Online lessons and Online Centre are hidden from the menu by one switch (`SHOW_ONLINE_IN_MENU` in `src/config/navigation.ts`); routes are unchanged. Replace it with a per-school setting before onboarding an online school.
+- Teacher category at hire (`employees.teaching_level`: kindergarten | primary). Kindergarten teachers get a short menu (Today, Worksheets, Calendar, Announcements, Messages, My HR). Menu only, not an access rule.
+- Term plans (Schemes of Work): teacher drafts for own class/subject and real term; no invented starter unit; leadership approves or returns with a note (server-enforced); handwritten plan photos/PDF attach (`term-plans` bucket).
+- Resource library clean-up: teacher asks to remove with a reason; leadership removes (archived, never deleted).
+- Worksheets: guided form for Years 1–6 (class, topic, optional learning goal, number of questions and of pictures, kinds of question, note, title, answer guide). Built-in maths diagrams drawn by the system (number line, clock, shapes, fraction bar, bar chart, ten-frame, ruler), simple counting pictures, and teacher-uploaded pictures (`teaching-files` bucket). Edit on the sheet per question (edit, redo with AI, move, remove, add) and for the whole sheet (answer lines ±1, spacing, text size). Print, and Download PDF (A4, breaks between questions). Kindergarten: no AI; upload or write own.
+- AI provider: OpenAI `gpt-6-luna` (reasoning low, `max_completion_tokens`), configured by the owner in Supabase secrets. Twelve real runs on the test class: all answer guides correct; about 1 in 11 drafts rejected for format and retried successfully.
+- Demo data added with owner approval: class "Year 2 Test" with Sarah Namukasa as Mathematics teacher (and Mathematics as her official subject). One test picture (pencils) in the demo school's `teaching-files` store.
+
+Migrations applied live with `supabase db push` and verified with rolled-back proofs in `supabase/tests/`: `20261013000007`–`20261013000009`, `20261014000001`, `20261014000002` (live catalog: 148 versions).
+
+Still open: push/merge to GitHub `main`; per-school online setting; Twinkl licence check before sharing uploaded sheets school-wide; "Read my plan" AI step for handwritten plans; quick "note on a pupil" screen; switching off pupil/parent homework upload for the pilot.

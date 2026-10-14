@@ -1,10 +1,9 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { activityService } from './activityService';
 import { feeSetupService, FeeTerm } from '../finance/feeSetupService';
 import { studentService, StudentDirectoryRow } from '../students/studentService';
 import {
   SchoolActivity,
-  ActivityParticipantProjection,
   ClearanceStatus,
   ClearanceBasis,
 } from '../../types/domain';
@@ -14,13 +13,13 @@ import { StatusPill } from '../../components/ui/StatusPill';
 import { LoadingState } from '../../components/ui/LoadingState';
 import { formatCurrency } from '../../lib/utils';
 import { useAuth } from '../../lib/authContext';
+import { hasPermission } from '../../config/permissions';
+import { membershipLabel, type ActivityMembership, type ActivityMembershipSummary, type ActivityFinanceParticipant } from './activityMembership';
 import {
   Trophy,
   Users,
-  ShieldCheck,
   Calendar,
   X,
-  Lock,
   PlusCircle,
   UserPlus,
   Search,
@@ -40,13 +39,13 @@ export const ActivitiesPage: React.FC = () => {
   const { schoolId, role } = useAuth();
   // Enrolment + activity creation create money obligations: finance roles only.
   // Teachers keep the read-only firewall (RLS enforces the same server-side).
-  const isFinance = role === 'admin' || role === 'principal' || role === 'bursar';
+  const isFinance = hasPermission(role, 'fees.view_accounts');
 
   const [terms, setTerms] = useState<FeeTerm[]>([]);
   const [selectedTermId, setSelectedTermId] = useState('');
-  const [activities, setActivities] = useState<SchoolActivity[]>([]);
+  const [activities, setActivities] = useState<(SchoolActivity | ActivityMembershipSummary)[]>([]);
   const [selectedActivityId, setSelectedActivityId] = useState('');
-  const [roster, setRoster] = useState<ActivityParticipantProjection[]>([]);
+  const [roster, setRoster] = useState<(ActivityMembership | ActivityFinanceParticipant)[]>([]);
   const [pupils, setPupils] = useState<StudentDirectoryRow[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [pageError, setPageError] = useState<string | null>(null);
@@ -57,7 +56,7 @@ export const ActivitiesPage: React.FC = () => {
   const [newName, setNewName] = useState('');
   const [newCategory, setNewCategory] = useState<string>('sports');
   const [newIsPaid, setNewIsPaid] = useState(true);
-  const [newFee, setNewFee] = useState('50000');
+  const [newFee, setNewFee] = useState('');
   const [newCapacity, setNewCapacity] = useState('');
   const [isCreating, setIsCreating] = useState(false);
 
@@ -69,38 +68,48 @@ export const ActivitiesPage: React.FC = () => {
   const [isEnrolling, setIsEnrolling] = useState(false);
 
   // Clearance Update Modal state
-  const [editingStudent, setEditingStudent] = useState<ActivityParticipantProjection | null>(null);
+  const [editingStudent, setEditingStudent] = useState<ActivityFinanceParticipant | null>(null);
   const [newStatus, setNewStatus] = useState<ClearanceStatus>('cleared');
   const [newBasis, setNewBasis] = useState<ClearanceBasis>('promise_to_pay');
-  const [validUntil, setValidUntil] = useState('2026-10-31');
+  const [validUntil, setValidUntil] = useState('');
   const [operationalNote, setOperationalNote] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
-  const loadRoster = useCallback(async (activityId: string) => {
-    if (!activityId) {
-      setRoster([]);
-      return;
-    }
-    const rost = await activityService.getRosterForTeacher(activityId, schoolId ?? undefined);
-    setRoster(rost);
-  }, [schoolId]);
+  const requestSeq = useRef(0);
+
+  const loadRoster = useCallback(async (activityId: string, request = ++requestSeq.current) => {
+    setRoster([]);
+    if (!schoolId) throw new Error('No school selected. Sign in first.');
+    if (!activityId) return;
+    const rows = isFinance
+      ? await activityService.getFinanceRoster(activityId, schoolId)
+      : role === 'parent'
+        ? await activityService.getMemberships(schoolId, { activityId })
+        : await activityService.getRosterForTeacher(activityId, schoolId);
+    if (request === requestSeq.current) setRoster(rows);
+  }, [schoolId, isFinance, role]);
 
   const loadActivities = useCallback(async (termId: string, preferredActivityId?: string) => {
+    const request = ++requestSeq.current;
+    setRoster([]); setActivities([]); setPupils([]); setPageError(null);
     if (!schoolId || !termId) return;
-    const [acts, dir] = await Promise.all([
-      activityService.getActivities(schoolId, termId),
-      studentService.getStudentDirectory(schoolId),
-    ]);
+    const acts = isFinance
+      ? await activityService.getActivities(schoolId, termId)
+      : await activityService.getActivitiesForMembers(schoolId, termId, role === 'parent' ? 'family' : 'class');
+    if (request !== requestSeq.current) return;
     setActivities(acts);
-    setPupils(dir);
+    if (isFinance) {
+      const directory = await studentService.getStudentDirectory(schoolId);
+      if (request !== requestSeq.current) return;
+      setPupils(directory);
+    }
     const nextId = (
       preferredActivityId && acts.some((a) => a.id === preferredActivityId)
-        ? preferredActivityId
-        : acts[0]?.id
+        ? preferredActivityId : acts[0]?.id
     ) ?? '';
     setSelectedActivityId(nextId);
-    await loadRoster(nextId);
-  }, [schoolId, loadRoster]);
+    await loadRoster(nextId, request);
+  }, [schoolId, isFinance, role, loadRoster]);
 
   useEffect(() => {
     async function load() {
@@ -129,8 +138,9 @@ export const ActivitiesPage: React.FC = () => {
       }
     }
     load();
+    return () => { requestSeq.current += 1; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [schoolId]);
+  }, [schoolId, isFinance, role]);
 
   const onTermChange = async (termId: string) => {
     setSelectedTermId(termId);
@@ -149,8 +159,11 @@ export const ActivitiesPage: React.FC = () => {
   const onSelectActivity = async (activityId: string) => {
     setSelectedActivityId(activityId);
     setIsLoading(true);
+    setPageError(null);
     try {
       await loadRoster(activityId);
+    } catch (err) {
+      setPageError(err instanceof Error ? err.message : 'Could not load memberships.');
     } finally {
       setIsLoading(false);
     }
@@ -160,7 +173,7 @@ export const ActivitiesPage: React.FC = () => {
 
   const handleCreateActivity = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!schoolId || !selectedTermId) return;
+    if (!isFinance || !schoolId || !selectedTermId) return;
     const term = terms.find((t) => t.id === selectedTermId);
     if (!term) return;
     if (!newName.trim()) {
@@ -231,7 +244,7 @@ export const ActivitiesPage: React.FC = () => {
   };
 
   const handleEnrol = async () => {
-    if (!enrolTarget || !schoolId || enrolSelected.size === 0) return;
+    if (!isFinance || !enrolTarget || !schoolId || enrolSelected.size === 0) return;
     setIsEnrolling(true);
     setPageError(null);
     try {
@@ -255,7 +268,7 @@ export const ActivitiesPage: React.FC = () => {
 
   const handleUpdateClearance = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editingStudent || !selectedActivity) return;
+    if (!isFinance || !editingStudent || !selectedActivity) return;
 
     try {
       setIsSaving(true);
@@ -269,7 +282,7 @@ export const ActivitiesPage: React.FC = () => {
         operationalNote,
       });
 
-      const updated = await activityService.getRosterForTeacher(selectedActivity.id, schoolId ?? undefined);
+      const updated = await activityService.getFinanceRoster(selectedActivity.id, schoolId ?? undefined);
       setRoster(updated);
       setEditingStudent(null);
     } catch (err) {
@@ -303,15 +316,12 @@ export const ActivitiesPage: React.FC = () => {
             <span className="px-2 py-0.5 text-xs font-semibold rounded bg-sky-100 text-sky-800">
               Co-Curricular & Sports
             </span>
-            <span className="px-2 py-0.5 text-xs font-semibold rounded bg-emerald-100 text-emerald-800 flex items-center gap-1">
-              <Lock className="w-3 h-3" /> Teacher Financial Firewall
-            </span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-            School Activities & Co-Curricular Roster
+            {isFinance ? 'School Activities' : role === 'parent' ? 'My Child’s Activities' : 'My Class Activities'}
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Enrol pupils into clubs. Paid clubs bill automatically through the fees platform — parents see the charge right away.
+            {isFinance ? 'Manage clubs, pupil enrolment and activity fees.' : role === 'parent' ? 'See the clubs and activities your child is enrolled in.' : 'See which pupils in your class are enrolled in each club or activity.'}
           </p>
         </div>
         {isFinance && (
@@ -430,24 +440,13 @@ export const ActivitiesPage: React.FC = () => {
         </Card>
       )}
 
-      {/* Teacher Financial Privacy Firewall Notice */}
-      <div className="bg-sky-50 border border-sky-200 rounded-xl p-4 flex items-start gap-3">
-        <ShieldCheck className="w-5 h-5 text-sky-700 shrink-0 mt-0.5" />
-        <div className="text-xs text-sky-900 leading-relaxed">
-          <strong className="font-semibold block text-sky-950 mb-0.5">
-            Teacher & Coach Financial Privacy Firewall Active
-          </strong>
-          Participation authorization is strictly decoupled from ledger debts. Teachers and coaches view operational status
-          (e.g., <span className="font-mono font-medium text-emerald-800 bg-emerald-50 px-1 py-0.5 rounded">✓ Cleared • Promise to Pay</span> or <span className="font-mono font-medium text-sky-800 bg-sky-50 px-1 py-0.5 rounded">✓ Cleared • Sponsored</span>). Student fee balances, arrears, and parent payment histories are strictly concealed.
-        </div>
-      </div>
-
       {/* Activity Selector Cards */}
       {activities.length === 0 ? (
         <Card>
           <CardContent className="p-8 text-center text-slate-500">
-            No activities for this term yet.
-            {isFinance ? ' Use "New Activity" to create the first club.' : ' Ask the school office to create clubs.'}
+            {isFinance ? 'No activities for this term yet. Use "New Activity" to create the first club.'
+              : role === 'parent' ? 'No club memberships to show for your family this term.'
+              : 'No club memberships to show for your assigned class this term. If your class is missing, ask the school office to confirm your class responsibility.'}
           </CardContent>
         </Card>
       ) : (
@@ -457,7 +456,6 @@ export const ActivitiesPage: React.FC = () => {
             return (
               <div
                 key={act.id}
-                onClick={() => void onSelectActivity(act.id)}
                 className={`cursor-pointer rounded-xl border p-4 transition-all duration-200 ${
                   isSelected
                     ? 'border-primary bg-surface-tint/50 shadow-sm ring-2 ring-primary/20'
@@ -466,7 +464,12 @@ export const ActivitiesPage: React.FC = () => {
               >
                 <div className="flex items-start justify-between">
                   <div>
-                    <h3 className="font-bold text-slate-900">{act.name}</h3>
+                    <button
+                      type="button"
+                      onClick={() => void onSelectActivity(act.id)}
+                      aria-pressed={isSelected}
+                      className="font-bold text-left text-slate-900 hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+                    >{act.name}</button>
                     <p className="text-xs text-slate-500 mt-0.5 capitalize">{act.category.replace('_', ' ')}</p>
                   </div>
                   <Trophy className={`w-5 h-5 ${isSelected ? 'text-primary' : 'text-slate-400'}`} />
@@ -475,11 +478,13 @@ export const ActivitiesPage: React.FC = () => {
                 <div className="mt-3 flex items-center justify-between text-xs text-slate-600 border-t border-slate-100 pt-2.5">
                   <span className="flex items-center gap-1">
                     <Users className="w-3.5 h-3.5 text-slate-400" />
-                    {act.enrolledCount ?? 0}{act.capacity ? ` / ${act.capacity}` : ''} Enrolled
+                    {act.enrolledCount ?? 0}{isFinance && act.capacity ? ` / ${act.capacity}` : ''} {isFinance ? 'Enrolled' : role === 'parent' ? 'family members enrolled' : `${act.enrolledCount === 1 ? 'pupil' : 'pupils'} from my class enrolled`}
                   </span>
-                  <span className={`font-semibold ${act.isPaid ? 'text-primary' : 'text-slate-400'}`}>
-                    {act.isPaid ? `Paid • ${formatCurrency(act.feeAmount)}` : 'Free'}
-                  </span>
+                  {isFinance && 'feeAmount' in act && (
+                    <span className={`font-semibold ${act.isPaid ? 'text-primary' : 'text-slate-400'}`}>
+                      {act.isPaid ? `Paid • ${formatCurrency(act.feeAmount)}` : 'Free'}
+                    </span>
+                  )}
                 </div>
 
                 {isFinance && (
@@ -489,7 +494,7 @@ export const ActivitiesPage: React.FC = () => {
                     className="mt-3 w-full"
                     onClick={(e: React.MouseEvent) => {
                       e.stopPropagation();
-                      setEnrolTarget(act);
+                      setEnrolTarget(act as SchoolActivity);
                       setEnrolSelected(new Set());
                       setEnrolSearch('');
                       setEnrolClassFilter('all');
@@ -518,15 +523,13 @@ export const ActivitiesPage: React.FC = () => {
                 </span>
               </div>
               <CardDescription>
-                Lead Teacher: {selectedActivity.leadTeacherName || 'Staff Coach'} • Max Capacity: {selectedActivity.capacity ?? 'Unlimited'}
+                {isFinance ? `Maximum capacity: ${selectedActivity.capacity ?? 'Unlimited'}` : role === 'parent' ? 'Your child’s club membership.' : 'Memberships for pupils in your assigned class.'}
               </CardDescription>
             </div>
 
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-slate-400 font-medium hidden sm:inline">
-                Click any student to adjust operational clearance (Admin/Bursar)
-              </span>
-            </div>
+            {isFinance && <span className="text-xs text-slate-400 font-medium">
+              Use Clearance to update an office approval.
+            </span>}
           </CardHeader>
 
           <CardContent>
@@ -536,11 +539,14 @@ export const ActivitiesPage: React.FC = () => {
                   <tr>
                     <th className="py-3 px-4">Participant</th>
                     <th className="py-3 px-4">Class</th>
-                    <th className="py-3 px-4">Operational Status</th>
-                    <th className="py-3 px-4">Clearance Basis</th>
-                    <th className="py-3 px-4">Valid Until</th>
-                    <th className="py-3 px-4">Operational Notes</th>
-                    <th className="py-3 px-4 text-right">Actions</th>
+                    <th className="py-3 px-4">Membership</th>
+                    {isFinance && <>
+                      <th className="py-3 px-4">Office Approval</th>
+                      <th className="py-3 px-4">Clearance Basis</th>
+                      <th className="py-3 px-4">Valid Until</th>
+                      <th className="py-3 px-4">Office Notes</th>
+                      <th className="py-3 px-4 text-right">Actions</th>
+                    </>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 font-sans">
@@ -552,6 +558,10 @@ export const ActivitiesPage: React.FC = () => {
                       <td className="py-3 px-4 text-slate-600">
                         {p.className}
                       </td>
+                      <td className="py-3 px-4">
+                        <StatusPill status={p.membershipStatus === 'enrolled' ? 'success' : 'neutral'} label={membershipLabel(p.membershipStatus)} />
+                      </td>
+                      {isFinance && 'clearanceStatus' in p && <>
                       <td className="py-3 px-4">
                         <StatusPill
                           status={getStatusVariant(p.clearanceStatus)}
@@ -583,19 +593,21 @@ export const ActivitiesPage: React.FC = () => {
                           onClick={() => {
                             setEditingStudent(p);
                             setNewStatus(p.clearanceStatus);
+                            setNewBasis(p.clearanceBasis);
                             setOperationalNote(p.operationalNote || '');
-                            setValidUntil(p.validUntil || '2026-10-31');
+                            setValidUntil(p.validUntil || '');
                           }}
                         >
                           Clearance
                         </Button>
                       </td>
+                      </>}
                     </tr>
                   ))}
                   {roster.length === 0 && (
                     <tr>
-                      <td colSpan={7} className="py-8 text-center text-slate-400 text-sm">
-                        No students enrolled in this activity.
+                      <td colSpan={isFinance ? 8 : 3} className="py-8 text-center text-slate-400 text-sm">
+                        {isFinance ? 'No pupils enrolled in this activity.' : role === 'parent' ? 'Your child has no membership in this activity.' : 'No pupils in your assigned class are enrolled in this activity.'}
                         {isFinance && ' Use "Enrol Pupils" on the activity card above.'}
                       </td>
                     </tr>
@@ -608,7 +620,7 @@ export const ActivitiesPage: React.FC = () => {
       )}
 
       {/* Bulk Enrol Dialog */}
-      {enrolTarget && (
+      {isFinance && enrolTarget && (
         <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in">
           <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-2xl w-full max-h-[90vh] flex flex-col">
             <div className="flex items-start justify-between border-b border-slate-100 p-5">
@@ -699,7 +711,7 @@ export const ActivitiesPage: React.FC = () => {
       )}
 
       {/* Clearance Update Modal */}
-      {editingStudent && selectedActivity && (
+      {isFinance && editingStudent && selectedActivity && (
         <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in">
           <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full p-6 space-y-5">
             <div className="flex items-start justify-between border-b border-slate-100 pb-3">
@@ -749,7 +761,7 @@ export const ActivitiesPage: React.FC = () => {
                   <option value="waived">Fee Waived (Principal Discretion)</option>
                   <option value="sponsored">Sponsored (Scholarship / External)</option>
                   <option value="included">Included in Universal Tuition</option>
-                  <option value="admin_override">Administrative Override</option>
+                  <option value="administrative_approval">Administrative Override</option>
                 </select>
               </div>
 
@@ -767,19 +779,19 @@ export const ActivitiesPage: React.FC = () => {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                  Operational Note for Coach/Teacher
+                  Private Office Note
                 </label>
                 <textarea
                   value={operationalNote}
                   onChange={(e) => setOperationalNote(e.target.value)}
                   rows={2}
-                  placeholder="e.g. Cleared to travel for gala; parent promised to complete fee installment next Monday."
+                  placeholder="Optional note for authorised office staff."
                   className="w-full text-sm border border-slate-200 rounded-lg p-2.5"
                 />
               </div>
 
               <div className="p-3 bg-amber-50 rounded-lg border border-amber-200 text-xs text-amber-800">
-                <span className="font-semibold">Teacher Privacy Firewall:</span> This note will be visible to the activity lead/coach, but NO financial figures or debt calculations are transmitted.
+                This note is visible only to authorised office staff. Teachers and parents see membership only.
               </div>
 
               <div className="flex justify-end gap-3 pt-3 border-t border-slate-100">

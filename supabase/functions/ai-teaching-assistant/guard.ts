@@ -29,17 +29,13 @@ export interface GroundingStore {
   isStudentInSchool(studentId: string, schoolId: string): Promise<boolean>;
   getResourceSchool(resourceId: string): Promise<string | null>;
   objectiveExists(code: string): Promise<boolean>;
+  canTeachClassSubject?(teacherId: string, schoolId: string, classId: string, subjectId: string): Promise<boolean>;
+  objectiveMatchesTeachingContext?(schoolId: string, classId: string, subjectId: string, objectiveId: string, code: string): Promise<boolean>;
+  classMatchesWorksheetLevel?(schoolId: string, classId: string, level: string): Promise<boolean>;
 }
 
-export class HttpError extends Error {
-  status: number;
-  code: string;
-  constructor(status: number, code: string, message: string) {
-    super(message);
-    this.status = status;
-    this.code = code;
-  }
-}
+import { HttpError } from './httpError.ts';
+export { HttpError } from './httpError.ts';
 
 export function extractBearerToken(authHeader: string | null | undefined): string | null {
   if (!authHeader) return null;
@@ -112,12 +108,14 @@ export async function authorizeAndValidate(
   const schoolId = ids.schoolId;
 
   const roles = await store.getUserRoles(userId);
-  const match = roles.find((r) => r.school_id === schoolId);
+  const teachingDraft = ['generate_worksheet', 'generate_assignment', 'generate_assignment_draft'].includes(action);
+  const staffRoles = ['teacher', 'admin', 'principal', 'director'];
+  const match = roles.find((r) => r.school_id === schoolId && (!teachingDraft || staffRoles.includes(r.role_id)));
   if (!match) {
     throw new HttpError(
       403,
       "TENANT_FORBIDDEN",
-      "Caller has no role for the requested school."
+      teachingDraft ? "A school staff role is required to prepare teaching work." : "Caller has no role for the requested school."
     );
   }
 
@@ -178,6 +176,44 @@ export async function authorizeAndValidate(
     }
   }
 
+  if (teachingDraft && match.role_id === 'teacher' && ids.classId && ids.subjectId && store.canTeachClassSubject) {
+    if (!callerEmployeeId || !await store.canTeachClassSubject(callerEmployeeId, schoolId, ids.classId, ids.subjectId)) {
+      throw new HttpError(403, "TEACHING_ALLOCATION_REQUIRED", "This class and subject are not assigned to you.");
+    }
+  }
+
+  // Teacher-entered topics are deliberately separate from official curriculum objectives.
+  if (action === 'generate_worksheet') {
+    if (!callerEmployeeId) throw new HttpError(403, 'STAFF_IDENTITY_REQUIRED', 'Your institutional staff identity is required to prepare a worksheet.');
+    const levels = ['Kindergarten', 'Year 1', 'Year 2', 'Year 3', 'Year 4', 'Year 5', 'Year 6'];
+    if (!asString(payload.topic) || payload.topic.length > 200 || !levels.includes(payload.level)
+      || !['simple', 'standard', 'challenge'].includes(payload.difficulty)
+      || !Number.isInteger(payload.questionCount) || payload.questionCount < 1 || payload.questionCount > 20) {
+      throw new HttpError(400, "INVALID_WORKSHEET", "Choose a topic, teaching level, difficulty and 1–20 questions.");
+    }
+    if (payload.subject !== undefined && (typeof payload.subject !== 'string' || payload.subject.length > 80)) {
+      throw new HttpError(400, 'INVALID_WORKSHEET_SUBJECT', 'Keep the learning area within 80 characters.');
+    }
+    if (payload.level === 'Kindergarten') {
+      throw new HttpError(400, 'WORKSHEET_AI_NOT_FOR_KINDERGARTEN', 'Kindergarten worksheets are uploaded or written by the teacher.');
+    }
+    const kinds = ['short', 'choices', 'fill', 'truefalse', 'match', 'label', 'draw'];
+    const figureCount = payload.figureCount ?? 0;
+    if (!Number.isInteger(figureCount) || figureCount < 0 || figureCount > payload.questionCount
+      || (payload.questionKinds !== undefined && (!Array.isArray(payload.questionKinds) || payload.questionKinds.length < 1
+        || payload.questionKinds.length > kinds.length || payload.questionKinds.some((k: unknown) => typeof k !== 'string' || !kinds.includes(k))))
+      || [payload.note, payload.title, payload.objective].some((v, i) => v !== undefined && (typeof v !== 'string' || v.length > [300, 120, 400][i]))) {
+      throw new HttpError(400, 'INVALID_WORKSHEET_OPTIONS', 'Check the number of pictures, the kinds of question and the optional notes.');
+    }
+    if (payload.level !== 'Kindergarten' && (!ids.classId || !ids.subjectId)) {
+      throw new HttpError(400, 'WORKSHEET_CLASS_REQUIRED', 'Choose an allocated class and subject for Years 1–6 worksheets.');
+    }
+    if (ids.classId && store.classMatchesWorksheetLevel && !await store.classMatchesWorksheetLevel(schoolId, ids.classId, payload.level)) {
+      throw new HttpError(400, 'WORKSHEET_LEVEL_MISMATCH', 'The teaching level does not match the selected class.');
+    }
+    return { schoolId, roleId: match.role_id, teacherId: callerEmployeeId };
+  }
+
   const code = extractObjectiveCode(action, payload);
   if (!code) {
     throw new HttpError(400, "MISSING_OBJECTIVE", "objectiveCode/curriculumObjective is required.");
@@ -185,6 +221,12 @@ export async function authorizeAndValidate(
   const known = await store.objectiveExists(code);
   if (!known) {
     throw new HttpError(400, "UNKNOWN_OBJECTIVE", `Unknown curriculum objective code: "${code}".`);
+  }
+  if (teachingDraft && asString(payload.objectiveId)) {
+    if (!ids.classId || !ids.subjectId || !store.objectiveMatchesTeachingContext
+      || !await store.objectiveMatchesTeachingContext(schoolId, ids.classId, ids.subjectId, payload.objectiveId, code)) {
+      throw new HttpError(400, 'OBJECTIVE_CONTEXT_MISMATCH', 'The learning objective does not match this class, subject and school curriculum.');
+    }
   }
 
   return { schoolId, roleId: match.role_id, teacherId: callerEmployeeId };
