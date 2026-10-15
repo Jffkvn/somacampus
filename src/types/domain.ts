@@ -214,6 +214,8 @@ export interface LeadershipLessonSummary {
   studentCount: number;
   /** Recorded on a later day than the lesson. */
   recordedLate?: boolean;
+  /** Who recorded it: the teacher, or the principal/admin for an absent teacher. */
+  recordedByRole?: 'teacher' | 'principal' | 'admin' | null;
 }
 
 // 8. Student Learning Summary Contract (Longitudinal Learner Record)

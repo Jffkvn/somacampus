@@ -286,7 +286,7 @@ export const leadershipService = {
       try {
         const { data } = await supabase
           .from('lessons')
-          .select('id, school_id, teacher_id, class_id, stream_id, subject_id, timetable_entry_id, attendance_session_id, curriculum_topic, visible_lesson_note, lesson_status, submitted_at, recorded_late, classes(id, name), subjects(id, name), streams(id, name), timetable_entries(id, start_time, end_time), teacher:employees!lessons_teacher_id_fkey(id, people(first_name, last_name))')
+          .select('id, school_id, teacher_id, class_id, stream_id, subject_id, timetable_entry_id, attendance_session_id, curriculum_topic, visible_lesson_note, lesson_status, submitted_at, recorded_late, recorded_by_role, classes(id, name), subjects(id, name), streams(id, name), timetable_entries(id, start_time, end_time), teacher:employees!lessons_teacher_id_fkey(id, people(first_name, last_name))')
           .eq('school_id', effectiveSchool)
           .eq('lesson_date', date)
           .order('submitted_at', { ascending: false });
@@ -331,6 +331,7 @@ export const leadershipService = {
           hasAttendanceRecorded: Boolean(r?.attendance_session_id) || lessonCovered,
           studentCount: classCounts.get(String(r?.class_id ?? '')) ?? 0,
           recordedLate: Boolean(r?.recorded_late),
+          recordedByRole: (r?.recorded_by_role as LeadershipLessonSummary['recordedByRole']) ?? null,
         };
       });
       const lessonsCompleted = lessonRows.length;
@@ -507,7 +508,7 @@ export async function getLiveLessonsMonitor(schoolId: string, date: string): Pro
     try {
       const { data } = await supabase
         .from('lessons')
-        .select('id, school_id, teacher_id, class_id, stream_id, subject_id, timetable_entry_id, attendance_session_id, curriculum_topic, visible_lesson_note, lesson_status, submitted_at, recorded_late, classes(id, name), subjects(id, name), streams(id, name), timetable_entries(id, start_time, end_time), teacher:employees!lessons_teacher_id_fkey(id, people(first_name, last_name))')
+        .select('id, school_id, teacher_id, class_id, stream_id, subject_id, timetable_entry_id, attendance_session_id, curriculum_topic, visible_lesson_note, lesson_status, submitted_at, recorded_late, recorded_by_role, classes(id, name), subjects(id, name), streams(id, name), timetable_entries(id, start_time, end_time), teacher:employees!lessons_teacher_id_fkey(id, people(first_name, last_name))')
         .eq('school_id', effectiveSchool)
         .eq('lesson_date', date)
         .order('submitted_at', { ascending: false });
@@ -567,6 +568,7 @@ export async function getLiveLessonsMonitor(schoolId: string, date: string): Pro
         hasAttendanceRecorded: Boolean(r?.attendance_session_id) || summaryCovered,
         studentCount: classCounts.get(String(r?.class_id ?? '')) ?? 0,
         recordedLate: Boolean(r?.recorded_late),
+          recordedByRole: (r?.recorded_by_role as LeadershipLessonSummary['recordedByRole']) ?? null,
       };
     };
 

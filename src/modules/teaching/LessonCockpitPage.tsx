@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { getLessonContext, submitLesson, getRecordedLesson, type RecordedLesson } from './lessonService';
 import { resolveMyEmployeeId } from '../auth/identity';
+import { useAuth } from '../../lib/authContext';
 import { getDailyAttendanceCoverage, type DailyAttendanceCoverage } from '../teacher/attendanceCoverage';
 import { resolveCockpitAttendanceStrip, formatCockpitStripMessage } from './cockpitAttendance';
 import { toHHMM, toLocalYYYYMMDD } from '../teacher/scheduleUtils';
@@ -35,6 +36,9 @@ const longDate = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString('en
  */
 export const LessonCockpitPage: React.FC = () => {
   const { classId, lessonId } = useParams<{ classId: string; lessonId: string }>();
+  const { role } = useAuth();
+  // The principal or admin may record for an absent teacher; the server checks the real role.
+  const leadership = role === 'principal' || role === 'admin';
   const [search] = useSearchParams();
   const entryId = lessonId ?? '';
   const today = toLocalYYYYMMDD();
@@ -135,7 +139,8 @@ export const LessonCockpitPage: React.FC = () => {
     );
   }
 
-  if (recorded || !isOwnLesson) {
+  const recordingForTeacher = !isOwnLesson && leadership;
+  if (recorded || (!isOwnLesson && !leadership)) {
     const OUTCOME: Record<LessonStatus, string> = { completed: 'Completed', partial: 'Partial', not_completed: 'Not completed', struggled: 'Class struggled', advanced: 'Advanced' };
     return (
       <div className="space-y-6 animate-in fade-in duration-300">
@@ -147,7 +152,10 @@ export const LessonCockpitPage: React.FC = () => {
             {recorded && <StatusPill status={recorded.recordedLate ? 'pending' : 'success'} label={recorded.recordedLate ? 'Recorded late' : 'Recorded'} />}
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
-            {!recorded ? <p className="text-slate-600">{context.teacherName} records this lesson after it has started. Only the teacher of the lesson can record it.</p> : <>
+            {!recorded ? <p className="text-slate-600">{context.teacherName} records this lesson after it has started.</p> : <>
+              {recorded.recordedByRole && recorded.recordedByRole !== 'teacher' && (
+                <p className="font-semibold text-amber-800">Recorded by the {recorded.recordedByRole}, not by {context.teacherName}.</p>
+              )}
               <p><span className="font-semibold">How it went:</span> {OUTCOME[recorded.status] ?? recorded.status}</p>
               {recorded.whatWasTaught && <p><span className="font-semibold">What was taught:</span> {recorded.whatWasTaught}</p>}
               {recorded.goals.length > 0 && <div><p className="font-semibold">Goals taught</p><ul className="list-disc pl-5">{recorded.goals.map((g) => <li key={g.code}><span className="font-mono font-bold text-primary">{g.code}</span> {g.description}</li>)}</ul></div>}
@@ -242,6 +250,11 @@ export const LessonCockpitPage: React.FC = () => {
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-5">
+            {recordingForTeacher && (
+              <p role="status" className="text-xs font-semibold rounded-xl border border-amber-300 bg-amber-50 text-amber-800 p-3">
+                You are recording this lesson for {context.teacherName}, for example because they are absent. It will show as recorded by the {role}.
+              </p>
+            )}
             {isLate && (
               <p role="status" className="text-xs font-semibold rounded-xl border border-amber-300 bg-amber-50 text-amber-800 p-3">
                 You are recording the lesson of {longDate(lessonDate)}. It will be shown to school leadership as recorded late.

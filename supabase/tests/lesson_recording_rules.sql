@@ -74,7 +74,7 @@ END $f$;
 
 SET LOCAL ROLE authenticated;
 DO $t$
-DECLARE f RECORD; lesson UUID; late UUID; maths_goal UUID; english_goal UUID; n INT;
+DECLARE f RECORD; lesson UUID; late UUID; covered UUID; maths_goal UUID; english_goal UUID; n INT;
 BEGIN
   SELECT * INTO f FROM lr;
   SELECT lo.id INTO maths_goal FROM public.learning_objectives lo JOIN public.curriculum_subjects cs ON cs.id=lo.subject_id WHERE cs.code='MATH' AND lo.code='2Nc.01';
@@ -158,12 +158,13 @@ BEGIN
   SET LOCAL ROLE authenticated;
   IF (SELECT count(*) FROM public.lessons WHERE id=lesson)<>1 THEN RAISE EXCEPTION 'TEST_FAILURE: a teacher assigned to the class cannot read its lesson record'; END IF;
 
-  -- Leadership reads lesson records but does not record a teacher's lesson.
+  -- The principal may record for an absent teacher; the record says so (20261015000010).
   PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',f.principal_uid,'role','authenticated')::text,true);
-  BEGIN
-    PERFORM public.record_lesson(f.other_day_entry,'completed','On behalf','', NULL, NULL, NULL, '{}', ((now() AT TIME ZONE 'Africa/Kampala')::date - 6));
-    RAISE EXCEPTION 'TEST_FAILURE: the principal recorded a teacher''s lesson';
-  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  covered := public.record_lesson(f.other_day_entry,'completed','On behalf','Teacher absent', NULL, NULL, NULL, '{}', ((now() AT TIME ZONE 'Africa/Kampala')::date - 6));
+  IF (SELECT recorded_by_role <> 'principal' OR recorded_by <> f.principal_uid OR teacher_id <> f.teacher_id FROM public.lessons WHERE id=covered) THEN
+    RAISE EXCEPTION 'TEST_FAILURE: a lesson recorded by the principal was not marked as theirs';
+  END IF;
+  IF (SELECT recorded_by_role FROM public.lessons WHERE id=lesson) <> 'teacher' THEN RAISE EXCEPTION 'TEST_FAILURE: the teacher''s own record was not marked as the teacher''s'; END IF;
   IF (SELECT count(*) FROM public.lessons WHERE id=lesson)<>1 THEN RAISE EXCEPTION 'TEST_FAILURE: the principal cannot read the lesson record'; END IF;
 
   PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',f.outsider_uid,'role','authenticated')::text,true);
@@ -177,7 +178,7 @@ BEGIN
   PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',f.parent_uid,'role','authenticated')::text,true);
   IF (SELECT count(*) FROM public.lessons WHERE id=lesson)<>0 THEN RAISE EXCEPTION 'TEST_FAILURE: a parent can read the class lesson record'; END IF;
 
-  RAISE NOTICE 'PASS: only the lesson''s teacher records (leadership reads); units of the class''s own plan only; up to 7 days late and marked late, not before the lesson was timetabled, not 14 days or future; not from an archived timetable, not before it starts, not on another day, once a day; details from the timetable; only official goals of the subject; no direct insert or edit; colleague and other school cannot record; only the lesson''s teacher, teachers assigned to the class and leadership read; not other teachers or parents';
+  RAISE NOTICE 'PASS: the lesson''s teacher records, or the principal for them (marked as the principal); other teachers cannot; units of the class''s own plan only; up to 7 days late and marked late, not before the lesson was timetabled, not 14 days or future; not from an archived timetable, not before it starts, not on another day, once a day; details from the timetable; only official goals of the subject; no direct insert or edit; colleague and other school cannot record; only the lesson''s teacher, teachers assigned to the class and leadership read; not other teachers or parents';
 END $t$;
 RESET ROLE;
 ROLLBACK;
