@@ -6,7 +6,7 @@ vi.mock('../lib/supabase', () => ({ supabase: {
   functions: { invoke: db.invoke }, rpc: vi.fn(),
   from: (table: string) => {
     const b: Record<string, unknown> = {};
-    for (const m of ['select', 'eq', 'neq', 'in', 'order', 'limit']) b[m] = (...args: unknown[]) => { db.calls.push({ table, method: m, args }); return b; };
+    for (const m of ['select', 'eq', 'neq', 'in', 'order', 'limit', 'gte', 'lte']) b[m] = (...args: unknown[]) => { db.calls.push({ table, method: m, args }); return b; };
     b.then = (ok: (v: unknown) => unknown, bad: (e: unknown) => unknown) => Promise.resolve(db.results[table]).then(ok, bad);
     return b;
   },
@@ -18,7 +18,10 @@ import { PlanCheckPanel } from '../modules/planning/PlanCheckPanel';
 beforeEach(() => {
   db.calls = [];
   db.results = {
-    terms: { data: [{ academic_year_id: 'year-2026' }], error: null },
+    terms: { data: [{ academic_year_id: 'year-2026', academic_years: { start_date: '2026-09-01', end_date: '2027-07-31' } }], error: null },
+    lessons: { data: [{ id: 'l1', lesson_date: '2026-10-01', lesson_status: 'completed' }, { id: 'l2', lesson_date: '2026-10-15', lesson_status: 'struggled' }], error: null },
+    lesson_learning_objectives: { data: [{ lesson_id: 'l1', learning_objective_id: 'fractions' }, { lesson_id: 'l2', learning_objective_id: 'fractions' }], error: null },
+    term_plan_unit_progress: { data: [{ unit_id: 'u3' }], error: null },
     schemes_of_work: { data: [
       { id: 'p3', title: 'Term 3 plan', status: 'draft', terms: { name: 'Term 3', term_number: 3 } },
       { id: 'p1', title: 'Term 1 plan', status: 'approved', terms: { name: 'Term 1', term_number: 1 } },
@@ -38,6 +41,14 @@ describe('year plan per class and subject', () => {
     expect(cov.byObjective.fractions.map(placementLabel)).toEqual(['Term 1 · approved', 'Term 3 · draft']);
     expect(cov.byObjective.time.map(placementLabel)).toEqual(['Term 3 · draft']);
     expect(cov.byObjective.unplanned).toBeUndefined();
+  });
+
+  it('shows a goal as taught from the latest lesson that ticked it, or from a unit marked done', async () => {
+    const cov = await yearCoverageService.getYearCoverage('school', 'class', 'maths');
+    expect(cov.taught.fractions).toEqual({ date: '2026-10-15', outcome: 'struggled' });
+    expect(cov.taught.time).toEqual({ date: null, outcome: null });
+    const lessonCalls = db.calls.filter((c) => c.table === 'lessons');
+    expect(lessonCalls).toContainEqual({ table: 'lessons', method: 'gte', args: ['lesson_date', '2026-09-01'] });
   });
 
   it('counts only this school year and leaves archived plans out', async () => {

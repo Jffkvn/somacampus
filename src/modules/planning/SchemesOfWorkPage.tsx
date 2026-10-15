@@ -13,6 +13,7 @@ import { academicPlanningService } from './academicPlanningService';
 import { curriculumService } from '../curriculum/curriculumService';
 import { teachingCurriculumService, type TeachingChoice } from '../curriculum/teachingCurriculumService';
 import type { SchemeOfWork } from '@/types/domain';
+import { PlanProgressLine } from './TermProgressPanel';
 
 const STATUS: Record<SchemeOfWork['status'], { variant: StatusVariant; label: string }> = {
   draft: { variant: 'pending', label: 'Draft · awaiting approval' },
@@ -149,6 +150,7 @@ export const SchemesOfWorkPage: React.FC = () => {
                 <CardContent className="space-y-3 pt-1">
                   {scheme.overviewText && <p className="text-sm text-text-muted line-clamp-3">{scheme.overviewText}</p>}
                   {scheme.status === 'draft' && scheme.reviewNote && <p className="rounded-lg bg-warning-tint border border-warning/20 p-3 text-sm text-warning-text">Returned by leadership: {scheme.reviewNote}</p>}
+                  <PlanProgressLine schemeId={scheme.id} />
                   <Link to={`/planning/schemes/${scheme.id}`} className="inline-flex items-center gap-1 min-h-11 text-sm font-semibold text-primary hover:underline">Open plan <ChevronRight className="w-4 h-4" /></Link>
                   {leadership && scheme.status === 'draft' && (returning === scheme.id ? (
                     <div className="space-y-2 border-t border-line pt-3">

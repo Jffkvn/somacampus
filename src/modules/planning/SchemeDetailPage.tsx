@@ -11,6 +11,7 @@ import { academicPlanningService } from './academicPlanningService';
 import { TermPlanFiles } from './TermPlanFiles';
 import { PlanUnitsEditor } from './PlanUnitsEditor';
 import { PlanCheckPanel } from './PlanCheckPanel';
+import { TermProgressPanel } from './TermProgressPanel';
 import { termPlanCheckService, type UnitGoalLink } from './termPlanCheckService';
 import { useAuth } from '@/lib/authContext';
 import { resolveMyEmployeeId } from '../auth/identity';
@@ -135,6 +136,11 @@ export const SchemeDetailPage: React.FC = () => {
           units={units.map((u) => ({ id: u.id, unitNumber: u.unitNumber, title: u.title, weekStart: u.weekStart, weekEnd: u.weekEnd, learningFocus: u.learningFocus }))} />
       )}
       {linksError && <p role="alert" className="text-sm text-critical-text">{linksError}</p>}
+
+      {schoolId && scheme.schoolId === schoolId && units.length > 0 && (
+        <TermProgressPanel schemeId={scheme.id} refreshKey={linksKey + reloadKey}
+          canRecord={role === 'admin' || role === 'principal' || (myEmployeeId !== null && myEmployeeId === scheme.createdByEmployeeId)} />
+      )}
 
       {/* Units & Teaching Sequences Roadmap */}
       <div className="space-y-6">

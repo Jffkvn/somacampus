@@ -12,6 +12,7 @@ import {
   type CurriculumStageView, type CurriculumSubjectChoice, type TeachingChoice,
 } from './teachingCurriculumService';
 import { yearCoverageService, placementLabel, type YearCoverage } from '../planning/yearCoverageService';
+import { OUTCOME_LABEL } from '../planning/termProgressService';
 
 const field = 'block mt-1 rounded-lg border border-line p-2 bg-surface font-normal';
 
@@ -110,6 +111,7 @@ export const CurriculumExplorerPage: React.FC = () => {
   })).filter((g) => g.subStrands.length), [view, term, onlyUnplanned, coverage]);
   const allGoals = (view?.groups ?? []).flatMap((g) => g.subStrands.flatMap((ss) => ss.goals));
   const plannedCount = coverage ? allGoals.filter((o) => coverage.byObjective[o.id]?.length).length : 0;
+  const taughtCount = coverage ? allGoals.filter((o) => coverage.taught[o.id]).length : 0;
   const coverageClassName = leadership ? yearClasses.find((c) => c.id === coverageClassId)?.name : myClasses.find((c) => c.classId === coverageClassId)?.className;
   const shown = groups.reduce((n, g) => n + g.subStrands.reduce((m, ss) => m + ss.goals.length, 0), 0);
   // Teaching links need a class, so they appear only for the teacher's own class and year.
@@ -180,7 +182,7 @@ export const CurriculumExplorerPage: React.FC = () => {
       {coverageError && <p role="alert" className="text-sm text-critical-text">{coverageError}</p>}
       {coverage && <div className="rounded-xl border border-line bg-surface p-4 flex flex-wrap items-center justify-between gap-3 print:border-0 print:p-0">
         <div>
-          <p className="font-semibold text-ink">Year plan for {coverageClassName}: {plannedCount} of {allGoals.length} goals planned</p>
+          <p className="font-semibold text-ink">Year plan for {coverageClassName}: {plannedCount} of {allGoals.length} goals planned · {taughtCount} taught</p>
           <p className="text-sm text-text-muted">{coverage.planCount
             ? `From the goals linked in ${coverage.planCount} term plan${coverage.planCount === 1 ? '' : 's'} this school year. The teacher chooses the term and order.`
             : 'No term plans for this class and subject this school year yet.'}</p>
@@ -210,6 +212,10 @@ export const CurriculumExplorerPage: React.FC = () => {
                       ? coverage.byObjective[o.id].map((p) => <Link key={p.schemeId} to={`/planning/schemes/${p.schemeId}`} title={p.title}
                           className="text-xs px-2 py-0.5 rounded-full bg-surface-tint text-primary border border-primary/20">{placementLabel(p)}</Link>)
                       : <span className="text-xs px-2 py-0.5 rounded-full bg-warning-tint text-warning-text border border-warning-border">Not planned yet</span>}
+                    {coverage.taught[o.id] && <span className="text-xs px-2 py-0.5 rounded-full bg-success-tint text-success-text border border-success-border">
+                      {coverage.taught[o.id].date
+                        ? `Taught ${new Date(`${coverage.taught[o.id].date}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} · ${OUTCOME_LABEL[coverage.taught[o.id].outcome!]}`
+                        : 'Taught (unit marked done)'}</span>}
                   </span>}
                 </span>
                 {myClass && <span className="flex gap-3 text-sm shrink-0 print:hidden">
