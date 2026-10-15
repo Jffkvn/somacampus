@@ -68,6 +68,7 @@ export const AppShell: React.FC = () => {
         <Sidebar
           currentRole={role}
           teachingLevel={teachingLevel}
+          teachesOnline={schoolIdentity.features?.teachesOnline === true}
           isMobileOpen={isMobileNavOpen}
           onMobileClose={() => setIsMobileNavOpen(false)}
           isCollapsed={isCollapsed}
@@ -98,7 +99,7 @@ export const AppShell: React.FC = () => {
         </main>
       </div>
 
-      <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} role={role} teachingLevel={teachingLevel} />
+      <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} role={role} teachingLevel={teachingLevel} teachesOnline={schoolIdentity.features?.teachesOnline === true} />
     </div>
     </ToastProvider>
   );

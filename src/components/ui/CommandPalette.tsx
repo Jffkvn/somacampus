@@ -10,12 +10,14 @@ export interface CommandPaletteProps {
   onClose: () => void;
   role: UserRole;
   teachingLevel?: TeachingLevel | 'loading';
+  /** Online lessons and the Online Centre appear only at schools that teach online. */
+  teachesOnline?: boolean;
 }
 
 /**
  * P1 — narrow ⌘K palette: role-filtered nav destinations only.
  */
-export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose, role, teachingLevel = 'primary' }) => {
+export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose, role, teachingLevel = 'primary', teachesOnline = false }) => {
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [index, setIndex] = useState(0);
@@ -25,7 +27,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose, r
   const items = useMemo(() => {
     const q = query.trim().toLowerCase();
     const flat: Array<{ label: string; href: string; group: string }> = [];
-    for (const group of navigationFor(role, teachingLevel)) {
+    for (const group of navigationFor(role, teachingLevel, { teachesOnline })) {
       if (group.href) {
         flat.push({ label: group.label, href: group.href, group: group.label });
       }
@@ -42,7 +44,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, onClose, r
           i.group.toLowerCase().includes(q)
       )
       .slice(0, 12);
-  }, [query, role, teachingLevel]);
+  }, [query, role, teachingLevel, teachesOnline]);
 
   useEffect(() => {
     if (open) {

@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import type { UserRole } from '../config/permissions';
 import { hasPermission } from '../config/permissions';
 import { canAccessPath } from '../lib/teacherPrivacy';
-import { NAVIGATION_CONFIG } from '../config/navigation';
+import { navigationFor } from '../config/navigation';
 
 const mocks = vi.hoisted(() => ({
   role: 'teacher' as UserRole,
@@ -31,9 +31,9 @@ vi.mock('../modules/calendar/calendarService', () => ({ calendarService: {
 import { TimetableDraftPage } from '../modules/planning/TimetableDraftPage';
 import { SchoolCalendarPage } from '../modules/calendar/SchoolCalendarPage';
 
-function visibleLinks(role: UserRole) {
-  return NAVIGATION_CONFIG.filter(g => !g.roles || g.roles.includes(role))
-    .flatMap(g => g.subItems ? g.subItems.filter(s => !s.roles || s.roles.includes(role)) : [{ label: g.label, href: g.href }]);
+function visibleLinks(role: UserRole, teachesOnline = false) {
+  return navigationFor(role, 'primary', { teachesOnline })
+    .flatMap(g => g.subItems ? g.subItems : [{ label: g.label, href: g.href }]);
 }
 
 beforeEach(() => {
@@ -183,10 +183,15 @@ describe('teacher school controls', () => {
     expect(screen.getByText(/school could not be verified/i)).toBeDefined();
   });
 
-  it('teacher navigation has no online lesson entry, school-wide monitor or timetable builder', () => {
+  it('online entries follow the school setting; no school-wide monitor or timetable builder for teachers', () => {
     const links = visibleLinks('teacher');
     expect(links.filter(link => link.href === '/teaching/online')).toHaveLength(0);
     expect(canAccessPath('teacher', '/teaching/online')).toBe(true);
+    // A school that teaches online shows the teacher one online-lessons entry, but never the Online Centre.
+    expect(visibleLinks('teacher', true).filter(link => link.href === '/teaching/online')).toHaveLength(1);
+    expect(visibleLinks('teacher', true).some(link => link.href === '/online/centre')).toBe(false);
+    expect(visibleLinks('principal', true).some(link => link.href === '/online/centre')).toBe(true);
+    expect(visibleLinks('principal', false).some(link => link.href === '/online/centre')).toBe(false);
     expect(links.some(link => link.href === '/teaching/lessons')).toBe(false);
     expect(links.some(link => link.href === '/timetable')).toBe(false);
     expect(links.some(link => link.href === '/teacher/week')).toBe(true);

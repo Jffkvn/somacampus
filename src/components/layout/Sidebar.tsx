@@ -16,6 +16,8 @@ export interface SidebarProps {
   currentRole: UserRole;
   /** Teachers only: narrows the menu for kindergarten staff. */
   teachingLevel?: TeachingLevel | 'loading';
+  /** Online lessons and the Online Centre appear only at schools that teach online. */
+  teachesOnline?: boolean;
   isCollapsed?: boolean;
   onToggleCollapse?: () => void;
   isMobileOpen?: boolean;
@@ -28,6 +30,7 @@ export interface SidebarProps {
 export const Sidebar: React.FC<SidebarProps> = ({
   currentRole,
   teachingLevel = 'primary',
+  teachesOnline = false,
   isCollapsed = false,
   onToggleCollapse,
   isMobileOpen = false,
@@ -39,7 +42,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const location = useLocation();
 
   // Filter top-level navigation groups by current role
-  const visibleGroups = navigationFor(currentRole, teachingLevel);
+  const visibleGroups = navigationFor(currentRole, teachingLevel, { teachesOnline });
 
   // Track expanded accordion groups
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>(() => {

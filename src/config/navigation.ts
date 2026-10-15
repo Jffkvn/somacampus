@@ -18,6 +18,8 @@ export interface NavSubItem {
   label: string;
   href: string;
   roles?: UserRole[];
+  /** Shown only at schools that teach online (School Setup). */
+  online?: boolean;
 }
 
 export interface NavGroup {
@@ -28,14 +30,6 @@ export interface NavGroup {
   subItems?: NavSubItem[];
   roles?: UserRole[];
 }
-
-/**
- * The first pilot is a physical school, so online teaching is kept out of the
- * menu for every role: the teacher's online lessons and the Online Centre.
- * The routes and their access rules are unchanged. Replace this with a
- * per-school setting before onboarding a school that teaches online.
- */
-export const SHOW_ONLINE_IN_MENU = false;
 
 export const NAVIGATION_CONFIG: NavGroup[] = [
   {
@@ -61,9 +55,7 @@ export const NAVIGATION_CONFIG: NavGroup[] = [
       { label: 'My Timetable', href: '/teacher/week', roles: ['teacher', 'admin', 'principal'] },
       { label: 'My Classes', href: '/teacher/classes', roles: ['teacher', 'admin'] },
       { label: 'Today’s teaching', href: '/teaching/lessons', roles: ['admin', 'principal'] },
-      ...(SHOW_ONLINE_IN_MENU
-        ? [{ label: 'My Online Lessons', href: '/teaching/online', roles: ['teacher', 'admin', 'principal'] as UserRole[] }]
-        : []),
+      { label: 'My Online Lessons', href: '/teaching/online', roles: ['teacher', 'admin', 'principal'], online: true },
       { label: 'Homework', href: '/teaching/assignments', roles: ['teacher', 'admin'] },
       { label: 'Worksheets', href: '/teaching/worksheets', roles: ['teacher', 'admin', 'principal'] },
       { label: 'Quizzes', href: '/teaching/quizzes', roles: ['teacher', 'admin', 'principal'] },
@@ -132,9 +124,9 @@ export const NAVIGATION_CONFIG: NavGroup[] = [
     id: 'online_centre',
     label: 'Online Centre',
     icon: Video,
-    roles: SHOW_ONLINE_IN_MENU ? ['admin', 'principal', 'bursar'] : [],
+    roles: ['admin', 'principal', 'bursar'],
     subItems: [
-      { label: 'Centre Operations', href: '/online/centre', roles: ['bursar', 'admin', 'principal'] },
+      { label: 'Centre Operations', href: '/online/centre', roles: ['bursar', 'admin', 'principal'], online: true },
     ],
   },
   {
@@ -232,13 +224,13 @@ const KINDERGARTEN_TEACHER_HREFS = new Set([
  * gets the short menu, and so does a teacher whose level is still 'loading',
  * so the full teaching menu never flashes for them.
  */
-export function navigationFor(role: UserRole, teachingLevel: TeachingLevel | 'loading' = 'primary'): NavGroup[] {
+export function navigationFor(role: UserRole, teachingLevel: TeachingLevel | 'loading' = 'primary', options: { teachesOnline?: boolean } = {}): NavGroup[] {
   const shortMenu = role === 'teacher' && teachingLevel !== 'primary';
   const allowed = (href?: string) => !shortMenu || (href !== undefined && KINDERGARTEN_TEACHER_HREFS.has(href));
   return NAVIGATION_CONFIG
     .filter((group) => !group.roles || group.roles.includes(role))
     .map((group) => group.subItems
-      ? { ...group, subItems: group.subItems.filter((sub) => (!sub.roles || sub.roles.includes(role)) && allowed(sub.href)) }
+      ? { ...group, subItems: group.subItems.filter((sub) => (!sub.roles || sub.roles.includes(role)) && allowed(sub.href) && (!sub.online || options.teachesOnline === true)) }
       : group)
     .filter((group) => group.subItems ? group.subItems.length > 0 : allowed(group.href));
 }

@@ -15,6 +15,7 @@ import { formatUGX } from '../payroll/calculations';
 import { DollarSign, TrendingUp, TrendingDown, ArrowUpRight } from 'lucide-react';
 
 import { useAuth } from '../../lib/authContext';
+import { SchoolFeaturesCard } from '../admin/SchoolFeaturesCard';
 
 const PILOT_SCHOOL_ID = '22222222-2222-2222-2222-222222222222';
 
@@ -366,6 +367,8 @@ export const SchoolDashboardPage: React.FC = () => {
           </Card>
         </div>
       </div>
+
+      <SchoolFeaturesCard />
     </div>
   );
 };

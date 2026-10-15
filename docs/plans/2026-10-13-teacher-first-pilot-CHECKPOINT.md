@@ -15,4 +15,13 @@ Completed after the safe stop, with the owner reviewing each step in the running
 
 Migrations applied live with `supabase db push` and verified with rolled-back proofs in `supabase/tests/`: `20261013000007`–`20261013000009`, `20261014000001`, `20261014000002` (live catalog: 148 versions).
 
-Still open: push/merge to GitHub `main`; per-school online setting; Twinkl licence check before sharing uploaded sheets school-wide; "Read my plan" AI step for handwritten plans; quick "note on a pupil" screen; switching off pupil/parent homework upload for the pilot.
+## Update — 15 October 2026
+
+- Per-school switches replace `SHOW_ONLINE_IN_MENU`: `schools.settings.teachesOnline` and `homeworkUploads`, both off by default. Changed only by the school's principal or admin (`set_school_feature`), from the "School features" card on the School Cockpit and on School Setup.
+- Homework photo hand-in is switched off for the pilot: the button is hidden and the database refuses new hand-ins (`trg_homework_upload_enabled`). Quizzes do not use this table and are unaffected.
+- Quick pupil note: "Add a note" on a pupil's page (subject or general, plain kind of note, share with parents or staff only).
+- Fixed a pre-existing gap: pupil notes could be written or edited by a teacher of any school. Now only the signed-in teacher, at their own school, for pupils enrolled there; notes cannot be deleted.
+
+Migrations `20261014000003`, `20261014000004` applied live and proven by `supabase/tests/school_features_and_pupil_notes.sql`. Gate: 1,212 passed / 26 skipped.
+
+Still open: push/merge to GitHub `main`; Twinkl licence check before sharing uploaded sheets school-wide; "Read my plan" AI step for handwritten plans.

@@ -4,10 +4,18 @@ import { useAuth } from './authContext';
 
 export type SchoolIdentityStatus = 'loading' | 'verified' | 'unavailable';
 
+/** Per-school switches set by the principal or admin (School Setup). Off unless set. */
+export interface SchoolFeatures {
+  teachesOnline: boolean;
+  homeworkUploads: boolean;
+}
+export const NO_SCHOOL_FEATURES: SchoolFeatures = { teachesOnline: false, homeworkUploads: false };
+
 export interface SchoolIdentity {
   schoolId: string | null;
   name: string | null;
   code: string | null;
+  features: SchoolFeatures;
   status: SchoolIdentityStatus;
   error: string | null;
 }
@@ -31,6 +39,7 @@ export function useSchoolIdentity(explicitSchoolId?: string | null): SchoolIdent
     schoolId: targetSchoolId ?? null,
     name: null,
     code: null,
+    features: NO_SCHOOL_FEATURES,
     status: targetSchoolId ? 'loading' : 'unavailable',
     error: targetSchoolId ? null : 'No school identity available',
   });
@@ -45,6 +54,7 @@ export function useSchoolIdentity(explicitSchoolId?: string | null): SchoolIdent
         schoolId: null,
         name: null,
         code: null,
+        features: NO_SCHOOL_FEATURES,
         status: 'unavailable',
         error: 'No school identity available',
       });
@@ -56,6 +66,7 @@ export function useSchoolIdentity(explicitSchoolId?: string | null): SchoolIdent
       schoolId: targetSchoolId,
       name: null,
       code: null,
+      features: NO_SCHOOL_FEATURES,
       status: 'loading',
       error: null,
     });
@@ -66,7 +77,7 @@ export function useSchoolIdentity(explicitSchoolId?: string | null): SchoolIdent
       try {
         const { data, error } = await supabase
           .from('schools')
-          .select('id, name, code')
+          .select('id, name, code, settings')
           .eq('id', targetSchoolId)
           .maybeSingle();
 
@@ -79,6 +90,7 @@ export function useSchoolIdentity(explicitSchoolId?: string | null): SchoolIdent
             schoolId: targetSchoolId,
             name: null,
             code: null,
+            features: NO_SCHOOL_FEATURES,
             status: 'unavailable',
             error: error.message,
           });
@@ -90,6 +102,7 @@ export function useSchoolIdentity(explicitSchoolId?: string | null): SchoolIdent
             schoolId: targetSchoolId,
             name: null,
             code: null,
+            features: NO_SCHOOL_FEATURES,
             status: 'unavailable',
             error: 'School record not found',
           });
@@ -100,6 +113,10 @@ export function useSchoolIdentity(explicitSchoolId?: string | null): SchoolIdent
           schoolId: data.id,
           name: data.name,
           code: data.code || null,
+          features: {
+            teachesOnline: (data as any).settings?.teachesOnline === true,
+            homeworkUploads: (data as any).settings?.homeworkUploads === true,
+          },
           status: 'verified',
           error: null,
         });
@@ -109,6 +126,7 @@ export function useSchoolIdentity(explicitSchoolId?: string | null): SchoolIdent
           schoolId: targetSchoolId,
           name: null,
           code: null,
+          features: NO_SCHOOL_FEATURES,
           status: 'unavailable',
           error: err?.message || 'Failed to resolve school identity',
         });
