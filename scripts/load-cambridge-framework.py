@@ -3,7 +3,8 @@
 Builds the SQL that loads an official Cambridge Primary curriculum framework into
 a school's own database, from the school's own copy of the framework PDF.
 
-Supported: English 0058 and Mathematics 0096 (both version 2.0, September 2020).
+Supported: English 0058 and Mathematics 0096 (version 2.0) and Science 0097
+(version 1), all published September 2020.
 
 Cambridge allows registered centres to copy a framework for their own internal
 use, so its text is never stored in this repository: it is read from the PDF on
@@ -25,7 +26,7 @@ import pypdf
 
 FRAMEWORKS = {
     '0058': dict(
-        name='English', subject_code='ENG', expected=581,
+        name='English', subject_code='ENG', expected=581, version='2.0', first_code='1Rw.01',
         provenance='Cambridge Primary English 0058 Curriculum Framework, version 2.0 (September 2020)',
         strands={'R': 'Reading', 'W': 'Writing', 'SL': 'Speaking and Listening'},
         code_pattern=r'(\d)(R|W|SL)([a-z])\.(\d\d)',
@@ -43,7 +44,7 @@ FRAMEWORKS = {
         demo_links={},
     ),
     '0096': dict(
-        name='Mathematics', subject_code='MATH', expected=None,
+        name='Mathematics', subject_code='MATH', expected=None, version='2.0', first_code='1Nc.01',
         provenance='Cambridge Primary Mathematics 0096 Curriculum Framework, version 2.0 (September 2020)',
         strands={'N': 'Number', 'G': 'Geometry and Measure', 'S': 'Statistics and Probability'},
         code_pattern=r'(\d)(N|G|S)([a-z])\.(\d\d)',
@@ -58,15 +59,34 @@ FRAMEWORKS = {
         column_labels=(),
         demo_links={'5Nn.01': '5Nf.04'},
     ),
+    '0097': dict(
+        name='Science', subject_code='SCI', expected=None, version='1', first_code='1TWSp.01',
+        provenance='Cambridge Primary Science 0097 Curriculum Framework, version 1 (September 2020)',
+        strands={'TWS': 'Thinking and Working Scientifically', 'B': 'Biology', 'C': 'Chemistry', 'P': 'Physics',
+                 'ES': 'Earth and Space', 'SIC': 'Science in Context'},
+        code_pattern=r'(\d)(TWS|SIC|ES|B|C|P)([a-z]?)\.(\d\d)',
+        sub_strands=[
+            ('TWS', 'TWSm', 'Models and representations'), ('TWS', 'TWSp', 'Scientific enquiry: purpose and planning'),
+            ('TWS', 'TWSc', 'Carrying out scientific enquiry'), ('TWS', 'TWSa', 'Scientific enquiry: analysis, evaluation and conclusions'),
+            ('B', 'Bs', 'Structure and function'), ('B', 'Bp', 'Life processes'), ('B', 'Be', 'Ecosystems'),
+            ('C', 'Cm', 'Materials and their structure'), ('C', 'Cp', 'Properties of materials'), ('C', 'Cc', 'Changes to materials'),
+            ('P', 'Pf', 'Forces and energy'), ('P', 'Ps', 'Light and sound'), ('P', 'Pe', 'Electricity and magnetism'),
+            ('ES', 'ESp', 'Planet Earth'), ('ES', 'ESc', 'Cycles on Earth'), ('ES', 'ESs', 'Earth in space'),
+        ],
+        extra_headings=['Thinking and Working Scientifically', 'Biology', 'Chemistry', 'Physics', 'Earth and Space', 'Science in Context'],
+        furniture=('Cambridge Primary Science 0097 Curriculum Framework', 'Back to contents page'),
+        column_labels=(),
+        demo_links={},
+    ),
 }
 
 
 def detect(reader):
     first = reader.pages[0].extract_text() or ''
     for code, cfg in FRAMEWORKS.items():
-        if f"{cfg['name']} {code}" in first and 'Version 2.0' in first:
+        if f"{cfg['name']} {code}" in first and re.search(rf"Version {re.escape(cfg['version'])}\s*$", first, re.M):
             return code, cfg
-    sys.exit('This is not a supported Cambridge Primary framework (English 0058 or Mathematics 0096, version 2.0).')
+    sys.exit('This is not a supported Cambridge Primary framework (English 0058 v2.0, Mathematics 0096 v2.0 or Science 0097 v1).')
 
 
 def read_goals(pdf_path):
@@ -89,8 +109,7 @@ def read_goals(pdf_path):
     # a blank line can then split the sentence that continues after them.
     text = re.sub(r'\n(\d{1,2})\n(\d{1,2})(?=\s*[\n,])', r' \1/\2', text)
     text = re.sub(r'(\d/\d{1,2})\n\s*\n(?=[a-z])', r'\1 ', text)
-    first_code = '1' + cfg['sub_strands'][0][1] + '.01'
-    body = text[text.index(first_code) - 10:]
+    body = text[re.search(r'•\s*\*?\s*' + re.escape(cfg['first_code']), text).start():]
     pattern = re.compile(r'•\s*(\*?)\s*' + cfg['code_pattern'] + r'\s+(.*?)(?=•|\x00|\n\s*\n|$)', re.S)
     goals = collections.OrderedDict()
     for star, stage, strand, sub, num, desc in pattern.findall(body):
@@ -105,10 +124,10 @@ def read_goals(pdf_path):
                     d, trimmed = d[:-len(h) - 1].rstrip(), True
         if code in goals:
             sys.exit(f'Duplicate code {code}.')
-        goals[code] = dict(code=code, stage=int(stage), strand=strand, sub=strand + sub, recurring=bool(star), description=d)
+        goals[code] = dict(code=code, stage=int(stage), strand=strand, sub=strand + sub if sub else None, recurring=bool(star), description=d)
     by_group = collections.defaultdict(list)
     for g in goals.values():
-        by_group[(g['stage'], g['sub'])].append(int(g['code'].split('.')[1]))
+        by_group[(g['stage'], g['sub'] or g['strand'])].append(int(g['code'].split('.')[1]))
     gaps = [k for k, v in by_group.items() if sorted(v) != list(range(1, len(v) + 1))]
     in_pdf = {c for c in re.findall(cfg['code_pattern'].replace('(', '(?:'), text)}
     expected = cfg['expected'] or len(in_pdf)
@@ -160,8 +179,8 @@ ON CONFLICT (strand_id, code) DO UPDATE SET name = EXCLUDED.name, description = 
     order = collections.Counter()
     for g in goals:
         order[g['stage']] += 1
-        meta = '{"framework_code":"' + framework + '","framework_version":"2.0","recurring":' + ('true' if g['recurring'] else 'false') + '}'
-        rows.append(f"({q(g['code'])}, {g['stage']}, {q(g['strand'])}, {q(g['sub'])}, {q(short_title(g['description']))}, {q(g['description'])}, {order[g['stage']]}, {q(meta)}::jsonb)")
+        meta = '{"framework_code":"' + framework + '","framework_version":"' + cfg['version'] + '","recurring":' + ('true' if g['recurring'] else 'false') + '}'
+        rows.append(f"({q(g['code'])}, {g['stage']}, {q(g['strand'])}, {q(g['sub']) if g['sub'] else 'NULL'}, {q(short_title(g['description']))}, {q(g['description'])}, {order[g['stage']]}, {q(meta)}::jsonb)")
     out.append(f'''INSERT INTO public.learning_objectives(version_id, subject_id, stage_id, strand_id, sub_strand_id, code, title, description,
   progression_order, is_authoritative, provenance_source, metadata)
 SELECT c.version_id, c.subject_id, st.id, s.id, ss.id, g.code, g.title, g.description, g.progression_order, true, {q(cfg['provenance'])}, g.meta
@@ -171,7 +190,7 @@ FROM (VALUES
 CROSS JOIN fw_ctx c
 JOIN public.curriculum_stages st ON st.version_id = c.version_id AND st.stage_number = g.stage_number
 JOIN public.curriculum_strands s ON s.subject_id = c.subject_id AND s.code = g.strand_code
-JOIN public.curriculum_sub_strands ss ON ss.strand_id = s.id AND ss.code = g.sub_code;''')
+LEFT JOIN public.curriculum_sub_strands ss ON ss.strand_id = s.id AND ss.code = g.sub_code;''')
     for demo, official in cfg['demo_links'].items():
         out.append(f'''-- Lessons linked to demonstration goal {demo} now point to the official {official}.
 UPDATE public.teaching_sequence_objectives t SET learning_objective_id = off.id
