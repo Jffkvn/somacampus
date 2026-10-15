@@ -209,9 +209,9 @@ describe('teacher live schedule branch (Task 3 follow-up, supabase mocked)', () 
     for (const [column, value] of [['timetables.school_id', SCHOOL_ID], ['timetables.status', 'published'], ['teacher_id', TEACHER_UUID], ['day_of_week', 4]]) {
       expect(filters).toContainEqual({ table: 'timetable_entries', method: 'eq', args: [column, value] });
     }
-    const dayStart = new Date(`${date}T00:00:00`);
-    expect(filters).toContainEqual({ table: 'lessons', method: 'gte', args: ['submitted_at', dayStart.toISOString()] });
-    expect(filters).toContainEqual({ table: 'lessons', method: 'lt', args: ['submitted_at', new Date(dayStart.getTime() + 86_400_000).toISOString()] });
+    // The lesson's own day, not when it was saved (late records must not tick today's lesson).
+    expect(filters.some((f) => f.table === 'lessons' && f.method === 'eq' && f.args[0] === 'lesson_date')).toBe(true);
+    expect(filters.some((f) => f.table === 'lessons' && f.args[0] === 'submitted_at')).toBe(false);
     expect(filters).toContainEqual({ table: 'lessons', method: 'eq', args: ['school_id', SCHOOL_ID] });
   });
 

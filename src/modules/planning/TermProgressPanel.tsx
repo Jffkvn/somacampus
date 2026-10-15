@@ -5,6 +5,7 @@ import { termProgressService, OUTCOME_LABEL, type PlanProgress, type UnitState }
 
 const STATE: Record<UnitState, { label: string; tone: string }> = {
   done: { label: 'Done', tone: 'bg-success-tint text-success-text border-success-border' },
+  covered: { label: 'Taught', tone: 'bg-success-tint text-success-text border-success-border' },
   moved: { label: 'Moved to a later term', tone: 'bg-surface-tint text-text-muted border-line' },
   this_week: { label: 'Being taught now', tone: 'bg-surface-tint text-primary border-primary/20' },
   behind: { label: 'Behind', tone: 'bg-warning-tint text-warning-text border-warning-border' },
@@ -47,10 +48,11 @@ export const TermProgressPanel: React.FC<{ schemeId: string; canRecord: boolean;
           <CardTitle>Term progress</CardTitle>
           <p className="text-sm text-text-muted mt-1">
             {progress.termOver ? `${progress.termName} has ended.` : progress.weekNumber ? `${progress.termName}, week ${progress.weekNumber}.` : `${progress.termName} has not started.`}
-            {' '}{t.goals ? `${t.taught} of ${t.goals} planned goals taught` : 'No official goals linked to the units yet'}
+            {' '}{t.goals ? `${t.taught} of ${t.goals} planned goals taught` : `${t.unitsTaught} of ${progress.units.length} units taught`}
             {t.moved ? ` · ${t.moved} moved to a later term` : ''}
             {' · '}{t.unitsBehind ? `${t.unitsBehind} unit${t.unitsBehind === 1 ? '' : 's'} behind` : 'on track'}
             {' · '}{progress.lessonsRecorded} lesson{progress.lessonsRecorded === 1 ? '' : 's'} recorded
+            {t.lateLessons ? ` (${t.lateLessons} recorded late)` : ''}
           </p>
         </div>
       </CardHeader>
@@ -62,13 +64,14 @@ export const TermProgressPanel: React.FC<{ schemeId: string; canRecord: boolean;
             <span className={`text-xs px-2 py-0.5 rounded-full border ${STATE[u.state].tone}`}>{STATE[u.state].label}</span>
           </div>
           {u.mark?.status === 'moved' && u.mark.note && <p className="text-sm text-text-muted">Reason: {u.mark.note}</p>}
+          {u.lessons > 0 && <p className="text-sm text-text-muted">{u.lessons} lesson{u.lessons === 1 ? '' : 's'} recorded for this unit{u.lateLessons ? ` (${u.lateLessons} recorded late)` : ''}</p>}
           {u.goals.length > 0 ? <ul className="space-y-1">{u.goals.map((g) => <li key={g.id} className="text-sm flex flex-col sm:flex-row sm:items-start gap-1 sm:gap-3">
             <span className="flex-1"><span className="font-mono font-bold text-primary">{g.code}</span> {g.description}</span>
             <span className="text-xs shrink-0 text-text-muted sm:text-right">
               {g.lessons.length ? `Taught ${date(g.lessons[0].date)} · ${OUTCOME_LABEL[g.lessons[0].outcome]}${g.lessons.length > 1 ? ` (${g.lessons.length} lessons)` : ''}`
                 : g.byUnitMark ? 'Taught (unit marked done)' : g.moved ? 'Moved to a later term' : 'Not taught yet'}
             </span>
-          </li>)}</ul> : <p className="text-sm text-text-muted">No official goals linked to this unit.</p>}
+          </li>)}</ul> : null}
           {canRecord && <div className="flex flex-wrap gap-2 pt-1">
             {u.mark ? <Button variant="ghost" size="sm" disabled={busy !== null} onClick={() => void mark(u.id, 'open')}>Undo "{u.mark.status === 'done' ? 'done' : 'moved'}"</Button> : <>
               <Button variant="outline" size="sm" isLoading={busy === u.id && moving !== u.id} disabled={busy !== null} onClick={() => void mark(u.id, 'done')}>Mark unit done</Button>
@@ -102,13 +105,14 @@ export const PlanProgressLine: React.FC<{ schemeId: string }> = ({ schemeId }) =
   const t = progress.totals;
   return (
     <p className="text-sm text-text-muted">
-      {t.goals ? `${t.taught} of ${t.goals} goals taught` : 'No goals linked yet'}
+      {t.goals ? `${t.taught} of ${t.goals} goals taught` : `${t.unitsTaught} of ${progress.units.length} units taught`}
       {t.moved ? ` · ${t.moved} moved` : ''}
       {' · '}
       <span className={t.unitsBehind ? 'font-semibold text-warning-text' : 'font-semibold text-success-text'}>
         {t.unitsBehind ? `${t.unitsBehind} unit${t.unitsBehind === 1 ? '' : 's'} behind` : 'on track'}
       </span>
       {' · '}{progress.lessonsRecorded} lesson{progress.lessonsRecorded === 1 ? '' : 's'} recorded
+      {t.lateLessons ? ` (${t.lateLessons} late)` : ''}
     </p>
   );
 };

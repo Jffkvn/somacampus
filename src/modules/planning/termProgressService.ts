@@ -16,15 +16,17 @@ export interface GoalProgress {
   byUnitMark: boolean;
   moved: boolean;
 }
-export type UnitState = 'done' | 'moved' | 'this_week' | 'behind' | 'coming';
+export type UnitState = 'done' | 'covered' | 'moved' | 'this_week' | 'behind' | 'coming';
 export interface UnitProgress {
   id: string; unitNumber: number; title: string; weekStart: number; weekEnd: number;
   state: UnitState; mark: { status: 'done' | 'moved'; note: string | null } | null; goals: GoalProgress[];
+  /** Lessons recorded against this unit, and how many of them were recorded late. */
+  lessons: number; lateLessons: number;
 }
 export interface PlanProgress {
   termName: string; weekNumber: number | null; termOver: boolean; lessonsRecorded: number;
   units: UnitProgress[];
-  totals: { goals: number; taught: number; moved: number; notYet: number; unitsBehind: number };
+  totals: { goals: number; taught: number; moved: number; notYet: number; unitsBehind: number; unitsTaught: number; lateLessons: number };
 }
 
 const todayIn = (timeZone: string) => new Date().toLocaleDateString('en-CA', { timeZone });
@@ -48,11 +50,11 @@ export const termProgressService = {
     const [links, marks, lessons] = await Promise.all([
       unitIds.length ? supabase.from('term_plan_unit_goals').select('unit_id, objective_id, learning_objectives(code, description)').in('unit_id', unitIds).eq('is_active', true) : Promise.resolve({ data: [], error: null }),
       unitIds.length ? supabase.from('term_plan_unit_progress').select('unit_id, status, note').in('unit_id', unitIds).eq('is_active', true) : Promise.resolve({ data: [], error: null }),
-      supabase.from('lessons').select('id, lesson_date, lesson_status').eq('class_id', plan.data.class_id).eq('subject_id', plan.data.subject_id)
+      supabase.from('lessons').select('id, lesson_date, lesson_status, plan_unit_id, recorded_late').eq('class_id', plan.data.class_id).eq('subject_id', plan.data.subject_id)
         .gte('lesson_date', term.start_date).lte('lesson_date', term.end_date),
     ]);
     for (const r of [links, marks, lessons]) if (r.error) throw new Error(`Could not load the term progress: ${r.error.message}`);
-    const lessonRows = (lessons.data ?? []) as Array<{ id: string; lesson_date: string; lesson_status: LessonOutcome }>;
+    const lessonRows = (lessons.data ?? []) as Array<{ id: string; lesson_date: string; lesson_status: LessonOutcome; plan_unit_id: string | null; recorded_late: boolean }>;
     const ticks = lessonRows.length
       ? await supabase.from('lesson_learning_objectives').select('lesson_id, learning_objective_id').in('lesson_id', lessonRows.map((l) => l.id))
       : { data: [], error: null };
@@ -85,18 +87,24 @@ export const termProgressService = {
           taught: taughtIn.length > 0 || byUnitMark, byUnitMark, moved: !taughtIn.length && mark?.status === 'moved' };
       }).sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
       const allTaught = goals.length > 0 && goals.every((g) => g.taught);
+      // Lessons count towards their unit even when no goals were ticked or linked.
+      const unitLessons = lessonRows.filter((l) => l.plan_unit_id === u.id);
+      const started = unitLessons.length > 0 || goals.some((g) => g.taught);
       const state: UnitState = mark?.status === 'moved' ? 'moved'
         : mark?.status === 'done' || allTaught ? 'done'
+        : started && pastWeek > u.week_end ? 'covered'
         : pastWeek > u.week_end ? 'behind'
-        : pastWeek >= u.week_start ? 'this_week' : 'coming';
+        : started || pastWeek >= u.week_start ? 'this_week' : 'coming';
       return { id: u.id, unitNumber: u.unit_number, title: u.title, weekStart: u.week_start, weekEnd: u.week_end,
-        state, mark: mark ? { status: mark.status, note: mark.note } : null, goals };
+        state, mark: mark ? { status: mark.status, note: mark.note } : null, goals,
+        lessons: unitLessons.length, lateLessons: unitLessons.filter((l) => l.recorded_late).length };
     });
     const all = result.flatMap((u) => u.goals);
     return {
       termName: term.name, weekNumber, termOver, lessonsRecorded: lessonRows.length, units: result,
       totals: { goals: all.length, taught: all.filter((g) => g.taught).length, moved: all.filter((g) => g.moved).length,
-        notYet: all.filter((g) => !g.taught && !g.moved).length, unitsBehind: result.filter((u) => u.state === 'behind').length },
+        notYet: all.filter((g) => !g.taught && !g.moved).length, unitsBehind: result.filter((u) => u.state === 'behind').length,
+        unitsTaught: result.filter((u) => ['done', 'covered'].includes(u.state)).length, lateLessons: lessonRows.filter((l) => l.recorded_late).length },
     };
   },
 

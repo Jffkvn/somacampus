@@ -14,7 +14,8 @@ CREATE TEMP TABLE lr AS SELECT
   gen_random_uuid() year_id, gen_random_uuid() term_id, gen_random_uuid() timetable_id,
   gen_random_uuid() class_id, gen_random_uuid() other_class_id, gen_random_uuid() subject_id,
   gen_random_uuid() started_entry, gen_random_uuid() later_entry, gen_random_uuid() other_day_entry,
-  gen_random_uuid() pupil_id, gen_random_uuid() other_pupil_id, gen_random_uuid() old_timetable_id, gen_random_uuid() old_entry;
+  gen_random_uuid() pupil_id, gen_random_uuid() other_pupil_id, gen_random_uuid() old_timetable_id, gen_random_uuid() old_entry,
+  gen_random_uuid() scheme_id, gen_random_uuid() unit_id, gen_random_uuid() other_scheme_id, gen_random_uuid() other_unit_id;
 GRANT SELECT ON lr TO authenticated;
 
 DO $f$
@@ -42,9 +43,16 @@ BEGIN
     (f.started_entry,f.timetable_id,f.class_id,f.subject_id,f.teacher_id,dow,(local_now - interval '20 minutes')::time,(local_now + interval '20 minutes')::time),
     (f.later_entry,f.timetable_id,f.class_id,f.subject_id,f.teacher_id,dow,(local_now + interval '60 minutes')::time,(local_now + interval '100 minutes')::time),
     (f.other_day_entry,f.timetable_id,f.class_id,f.subject_id,f.teacher_id,(dow % 7) + 1,'08:00','09:00');
+  UPDATE public.timetable_entries SET created_at = now() - interval '30 days' WHERE timetable_id = f.timetable_id AND id <> f.later_entry;
   INSERT INTO public.timetables(id,school_id,term_id,name,is_active,status) VALUES (f.old_timetable_id,f.school_id,f.term_id,'Old timetable',false,'archived');
   INSERT INTO public.timetable_entries(id,timetable_id,class_id,subject_id,teacher_id,day_of_week,start_time,end_time) VALUES
     (f.old_entry,f.old_timetable_id,f.class_id,f.subject_id,f.teacher_id,dow,(local_now - interval '20 minutes')::time,(local_now + interval '20 minutes')::time);
+  -- A term plan with a unit for this class and subject, and one for another class.
+  INSERT INTO public.schemes_of_work(id,school_id,academic_year_id,term_id,class_id,subject_id,stage_id,created_by_employee_id,title,status) VALUES
+    (f.scheme_id,f.school_id,f.year_id,f.term_id,f.class_id,f.subject_id,(SELECT id FROM public.curriculum_stages ORDER BY stage_number LIMIT 1),f.teacher_id,'Plan','draft'),
+    (f.other_scheme_id,f.school_id,f.year_id,f.term_id,f.other_class_id,f.subject_id,(SELECT id FROM public.curriculum_stages ORDER BY stage_number LIMIT 1),f.teacher_id,'Other plan','draft');
+  INSERT INTO public.medium_term_plans(id,scheme_id,unit_number,title,week_start,week_end) VALUES
+    (f.unit_id,f.scheme_id,1,'Numbers',1,3),(f.other_unit_id,f.other_scheme_id,1,'Other',1,3);
   -- Parent of a pupil in the class, and a parent of a pupil in another class.
   INSERT INTO public.people(auth_user_id,first_name,last_name) VALUES (f.parent_uid,'Par','Ent') RETURNING id INTO pid;
   INSERT INTO public.people(first_name,last_name) VALUES ('Pu','Pil') RETURNING id INTO adoption;
@@ -66,7 +74,7 @@ END $f$;
 
 SET LOCAL ROLE authenticated;
 DO $t$
-DECLARE f RECORD; lesson UUID; maths_goal UUID; english_goal UUID; n INT;
+DECLARE f RECORD; lesson UUID; late UUID; maths_goal UUID; english_goal UUID; n INT;
 BEGIN
   SELECT * INTO f FROM lr;
   SELECT lo.id INTO maths_goal FROM public.learning_objectives lo JOIN public.curriculum_subjects cs ON cs.id=lo.subject_id WHERE cs.code='MATH' AND lo.code='2Nc.01';
@@ -91,7 +99,29 @@ BEGIN
     PERFORM public.record_lesson(f.started_entry,'completed','Counting','', NULL, NULL, NULL, ARRAY[english_goal]);
     RAISE EXCEPTION 'TEST_FAILURE: an English goal was ticked on a Maths lesson';
   EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
-  lesson := public.record_lesson(f.started_entry,'completed','Counting to 100','We counted in tens.', NULL, NULL, NULL, ARRAY[maths_goal]);
+  BEGIN
+    PERFORM public.record_lesson(f.started_entry,'completed','x','', NULL, NULL, NULL, '{}', NULL, f.other_unit_id);
+    RAISE EXCEPTION 'TEST_FAILURE: another class''s unit was accepted';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+  lesson := public.record_lesson(f.started_entry,'completed','Counting to 100','We counted in tens.', NULL, NULL, NULL, ARRAY[maths_goal], NULL, f.unit_id);
+  IF (SELECT plan_unit_id<>f.unit_id OR recorded_late FROM public.lessons WHERE id=lesson) THEN
+    RAISE EXCEPTION 'TEST_FAILURE: today''s lesson did not keep its unit or was marked late';
+  END IF;
+  -- Late: the same weekday last week is accepted and marked late; two weeks ago and next week are refused.
+  late := public.record_lesson(f.started_entry,'partial','Forgot to record','', NULL, NULL, NULL, '{}', ((now() AT TIME ZONE 'Africa/Kampala')::date - 7));
+  IF NOT (SELECT recorded_late FROM public.lessons WHERE id=late) THEN RAISE EXCEPTION 'TEST_FAILURE: a late lesson was not marked late'; END IF;
+  BEGIN
+    PERFORM public.record_lesson(f.later_entry,'partial','Before timetabled','', NULL, NULL, NULL, '{}', ((now() AT TIME ZONE 'Africa/Kampala')::date - 7));
+    RAISE EXCEPTION 'TEST_FAILURE: a lesson was recorded for a day before it was on the timetable';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+  BEGIN
+    PERFORM public.record_lesson(f.started_entry,'partial','Too late','', NULL, NULL, NULL, '{}', ((now() AT TIME ZONE 'Africa/Kampala')::date - 14));
+    RAISE EXCEPTION 'TEST_FAILURE: a lesson 14 days late was accepted';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+  BEGIN
+    PERFORM public.record_lesson(f.started_entry,'completed','Future','', NULL, NULL, NULL, '{}', ((now() AT TIME ZONE 'Africa/Kampala')::date + 7));
+    RAISE EXCEPTION 'TEST_FAILURE: a future lesson was accepted';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
   IF (SELECT count(*) FROM public.lesson_learning_objectives WHERE lesson_id=lesson AND learning_objective_id=maths_goal)<>1 THEN
     RAISE EXCEPTION 'TEST_FAILURE: the ticked goal was not recorded';
   END IF;
@@ -139,7 +169,7 @@ BEGIN
   PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',f.parent_uid,'role','authenticated')::text,true);
   IF (SELECT count(*) FROM public.lessons WHERE id=lesson)<>0 THEN RAISE EXCEPTION 'TEST_FAILURE: a parent can read the class lesson record'; END IF;
 
-  RAISE NOTICE 'PASS: not from an archived timetable, not before it starts, not on another day, once a day; details from the timetable; only official goals of the subject; no direct insert or edit; colleague and other school cannot record; only the lesson''s teacher, teachers assigned to the class and leadership read; not other teachers or parents';
+  RAISE NOTICE 'PASS: units of the class''s own plan only; up to 7 days late and marked late, not before the lesson was timetabled, not 14 days or future; not from an archived timetable, not before it starts, not on another day, once a day; details from the timetable; only official goals of the subject; no direct insert or edit; colleague and other school cannot record; only the lesson''s teacher, teachers assigned to the class and leadership read; not other teachers or parents';
 END $t$;
 RESET ROLE;
 ROLLBACK;

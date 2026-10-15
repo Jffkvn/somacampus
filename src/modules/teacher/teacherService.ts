@@ -63,7 +63,8 @@ export const teacherService = {
       supabase.from('class_teachers').select('id, class_id, stream_id, teacher_id, effective_from, effective_to, classes!inner(id, name, school_id), streams(id, name)').eq('teacher_id', employeeId).eq('classes.school_id', resolvedSchool).lte('effective_from', date),
       supabase.from('timetable_entries').select('id, timetable_id, class_id, stream_id, subject_id, teacher_id, room_name, day_of_week, start_time, end_time, timetables!inner(is_active, status, school_id, terms!inner(start_date, end_date, academic_years!inner(school_id))), subjects(id,name), classes(id,name), streams(id,name), teacher:employees!timetable_entries_teacher_id_fkey(id, people(first_name,last_name))').eq('timetables.is_active', true).eq('timetables.status', 'published').eq('timetables.school_id', resolvedSchool).lte('timetables.terms.start_date', date).gte('timetables.terms.end_date', date).eq('timetables.terms.academic_years.school_id', resolvedSchool).eq('day_of_week', toDayOfWeek(date)).eq('teacher_id', employeeId).order('start_time'),
       supabase.from('teacher_attendance').select('clock_in, verification_status').eq('employee_id', employeeId).eq('school_id', resolvedSchool).eq('date', date).maybeSingle(),
-      supabase.from('lessons').select('timetable_entry_id').eq('teacher_id', employeeId).eq('school_id', resolvedSchool).gte('submitted_at', new Date(`${date}T00:00:00`).toISOString()).lt('submitted_at', new Date(new Date(`${date}T00:00:00`).getTime() + 86_400_000).toISOString()),
+      // The lesson's own day, not when it was saved: a late record of last week's lesson must not tick today's.
+      supabase.from('lessons').select('timetable_entry_id').eq('teacher_id', employeeId).eq('school_id', resolvedSchool).eq('lesson_date', date),
     ]);
     for (let i = 0; i < results.length; i++) {
       const result = results[i];

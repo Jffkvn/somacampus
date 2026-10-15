@@ -182,6 +182,7 @@ export const LiveLessonsMonitorPage: React.FC = () => {
                           <span className="text-xs font-medium text-slate-600">{p.subjectName}</span>
                           <span className="text-slate-300">•</span>
                           <span className="text-xs text-slate-500">{p.teacherName}</span>
+                          {p.recordedLate && <span className="text-xs px-2 py-0.5 rounded-full bg-warning-tint text-warning-text border border-warning-border">Recorded late</span>}
                         </div>
                         <div className="flex items-center gap-2">
                           {p.periodState === 'submitted' && !p.hasAttendanceRecorded && (

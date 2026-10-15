@@ -42,14 +42,14 @@ describe('lesson card: goals from the teacher\'s plan', () => {
     const onChange = show();
     expect(await screen.findByText('In your plan this week')).toBeDefined();
     fireEvent.click(screen.getByLabelText('Taught 2Ni.04'));
-    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(['g2']));
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith({ unitId: 'u2', unitTitle: 'Adding', objectiveIds: ['g2'] }));
   });
   it('clears ticks when the teacher switches unit', async () => {
     plan.get.mockResolvedValue(lessonPlan);
     const onChange = show();
     fireEvent.click(await screen.findByLabelText('Taught 2Ni.04'));
     fireEvent.change(screen.getByLabelText('Unit taught'), { target: { value: 'u1' } });
-    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith([]));
+    await waitFor(() => expect(onChange).toHaveBeenLastCalledWith({ unitId: 'u1', unitTitle: 'Numbers', objectiveIds: [] }));
     expect(screen.getByLabelText('Taught 2Nc.01')).toBeDefined();
   });
   it('lets the lesson be recorded when there is no plan', async () => {

@@ -2,6 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { lessonPlanService, type LessonPlan } from './lessonPlanService';
 
+/** What the teacher chose on the lesson card: the unit taught and any goals ticked. */
+export interface PlanSelection { unitId: string | null; unitTitle: string | null; objectiveIds: string[] }
+
 /**
  * On the lesson card: the unit of the teacher's own term plan due this week, with
  * its official goals to tick as taught in this lesson. Ticking is optional; the
@@ -9,7 +12,7 @@ import { lessonPlanService, type LessonPlan } from './lessonPlanService';
  */
 export const LessonPlanTicks: React.FC<{
   schoolId: string; classId: string; subjectId: string; date: string; disabled?: boolean;
-  onChange: (objectiveIds: string[]) => void;
+  onChange: (selection: PlanSelection) => void;
 }> = ({ schoolId, classId, subjectId, date, disabled, onChange }) => {
   const [plan, setPlan] = useState<LessonPlan | null | undefined>(undefined);
   const [unitId, setUnitId] = useState<string>('');
@@ -25,7 +28,10 @@ export const LessonPlanTicks: React.FC<{
     return () => { cancelled = true; };
   }, [schoolId, classId, subjectId, date]);
 
-  useEffect(() => { onChange(ticked); }, [ticked, onChange]);
+  useEffect(() => {
+    const unit = plan?.units.find((u) => u.id === unitId);
+    onChange({ unitId: unit?.id ?? null, unitTitle: unit?.title ?? null, objectiveIds: ticked });
+  }, [ticked, unitId, plan, onChange]);
 
   if (plan === undefined) return <p className="text-xs text-slate-500">Loading your term plan…</p>;
   if (error) return <p role="alert" className="text-xs text-red-700">{error}</p>;
@@ -48,13 +54,13 @@ export const LessonPlanTicks: React.FC<{
             {plan.units.map((u) => <option key={u.id} value={u.id}>Unit {u.unitNumber}: {u.title} (weeks {u.weekStart}–{u.weekEnd})</option>)}
           </select></label>
         {unit && (unit.goals.length ? <div className="space-y-1">
-          <p className="text-xs font-semibold text-slate-800">Taught in this lesson (tick any)</p>
+          <p className="text-xs font-semibold text-slate-800">Goals taught in this lesson (tick any). The lesson counts towards this unit either way.</p>
           {unit.goals.map((g) => <label key={g.id} className="flex items-start gap-2 text-xs text-slate-700 min-h-9 cursor-pointer">
             <input type="checkbox" className="mt-0.5 w-4 h-4" aria-label={`Taught ${g.code}`} disabled={disabled} checked={ticked.includes(g.id)}
               onChange={(e) => setTicked((t) => (e.target.checked ? [...t, g.id] : t.filter((id) => id !== g.id)))} />
             <span><span className="font-mono font-bold text-primary">{g.code}</span> {g.description}</span>
           </label>)}
-        </div> : <p className="text-xs text-slate-500">No official goals are linked to this unit yet. Link them with "Check my plan" on the term plan.</p>)}
+        </div> : <p className="text-xs text-slate-500">This lesson will count towards this unit.</p>)}
       </>}
     </fieldset>
   );

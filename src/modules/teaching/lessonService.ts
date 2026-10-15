@@ -16,7 +16,6 @@
 import { supabase } from '../../lib/supabase';
 import type { LessonContext, LessonSubmission } from '../../types/domain';
 import { toHHMM } from '../teacher/scheduleUtils';
-import { academicPlanningService } from '../planning/academicPlanningService';
 
 const CURRICULUM_FRAMEWORK = 'Cambridge Primary';
 
@@ -126,21 +125,7 @@ export async function getLessonContext(
     console.warn('getLessonContext prior-lesson lookup failed, using defaults:', err);
   }
 
-  // Academic Planning Lookup: check if an active scheme/sequence is planned
-  let planned: any = null;
-  try {
-    planned = await academicPlanningService.getPlannedObjectiveForLesson(classId, subjectId);
-  } catch (planErr) {
-    console.warn('getLessonContext academic planning lookup failed, using fallback:', planErr);
-  }
-
-  const plannedTopic = planned?.hasPlan
-    ? (planned.unitTitle || planned.schemeTitle)
-    : undefined;
-  const plannedObjText = planned?.hasPlan && planned.primaryObjective
-    ? `${planned.primaryObjective.code} — ${planned.primaryObjective.title}`
-    : undefined;
-
+  // The teacher's own term plan is shown on the lesson card (LessonPlanTicks).
   return {
     timetableEntryId: r.id,
     schoolId: tt?.school_id ?? '',
@@ -159,13 +144,9 @@ export async function getLessonContext(
     curriculum: {
       framework: CURRICULUM_FRAMEWORK,
       level: cls?.stage_level ?? className,
-      topic: plannedTopic || latest?.curriculum_topic || subjectName,
-      objective: plannedObjText || latest?.curriculum_objective || '',
+      topic: latest?.curriculum_topic || subjectName,
+      objective: latest?.curriculum_objective || '',
     },
-    curriculumObjectiveId: planned?.primaryObjective?.id,
-    curriculumObjectiveCode: planned?.primaryObjective?.code,
-    curriculumObjectiveTitle: planned?.primaryObjective?.title,
-    teachingSequenceId: planned?.sequenceId,
     previousLessonSummary: latest?.visible_lesson_note ?? undefined,
     relevantResourcesCount: 0,
   };
@@ -199,6 +180,8 @@ export async function submitLesson(
     p_curriculum_objective: ctx.curriculumObjective ?? null,
     p_attendance_session_id: sub.attendanceSessionId ?? null,
     p_objective_ids: objectiveIds,
+    p_lesson_date: sub.lessonDate ?? null,
+    p_unit_id: sub.unitId ?? null,
   });
   if (error || typeof data !== 'string') {
     // The server's reason is written for the teacher (for example, the lesson has not started yet).

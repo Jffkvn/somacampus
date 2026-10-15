@@ -187,6 +187,10 @@ export interface LessonSubmission {
   attendanceSessionId?: string;
   objectiveIds?: string[];
   teachingSequenceId?: string;
+  /** Unit of the teacher's term plan taught in this lesson. */
+  unitId?: string;
+  /** Day the lesson took place (YYYY-MM-DD); omitted for today. Earlier days are recorded late. */
+  lessonDate?: string;
   submittedAt: string;
   submittedBy: string;
 }
@@ -208,6 +212,8 @@ export interface LeadershipLessonSummary {
   visibleLessonNote: string;
   hasAttendanceRecorded: boolean;
   studentCount: number;
+  /** Recorded on a later day than the lesson. */
+  recordedLate?: boolean;
 }
 
 // 8. Student Learning Summary Contract (Longitudinal Learner Record)

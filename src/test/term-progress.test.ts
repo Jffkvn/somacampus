@@ -24,6 +24,7 @@ beforeEach(() => {
       { id: 'u3', unit_number: 3, title: 'Shapes', week_start: 8, week_end: 9 },
       { id: 'u4', unit_number: 4, title: 'Time', week_start: 2, week_end: 3 },
       { id: 'u5', unit_number: 5, title: 'Money', week_start: 1, week_end: 2 },
+      { id: 'u6', unit_number: 6, title: 'Patterns', week_start: 1, week_end: 2 },
     ], error: null },
     term_plan_unit_goals: { data: [
       { unit_id: 'u1', objective_id: 'count', learning_objectives: { code: '2Nc.01', description: 'Count.' } },
@@ -33,7 +34,12 @@ beforeEach(() => {
       { unit_id: 'u5', objective_id: 'coins', learning_objectives: { code: '2Nm.01', description: 'Coins.' } },
     ], error: null },
     term_plan_unit_progress: { data: [{ unit_id: 'u4', status: 'moved', note: 'Sports week' }, { unit_id: 'u5', status: 'done', note: null }], error: null },
-    lessons: { data: [{ id: 'l1', lesson_date: '2026-10-08', lesson_status: 'completed' }, { id: 'l2', lesson_date: '2026-10-15', lesson_status: 'struggled' }], error: null },
+    lessons: { data: [
+      { id: 'l1', lesson_date: '2026-10-08', lesson_status: 'completed', plan_unit_id: 'u2', recorded_late: false },
+      { id: 'l2', lesson_date: '2026-10-15', lesson_status: 'struggled', plan_unit_id: 'u2', recorded_late: false },
+      // A unit with no linked goals still counts as taught from its lessons.
+      { id: 'l3', lesson_date: '2026-09-08', lesson_status: 'completed', plan_unit_id: 'u6', recorded_late: true },
+    ], error: null },
     lesson_learning_objectives: { data: [{ lesson_id: 'l1', learning_objective_id: 'add' }, { lesson_id: 'l2', learning_objective_id: 'add' }], error: null },
   };
 });
@@ -44,15 +50,17 @@ describe('term progress for a plan', () => {
     const p = await termProgressService.getPlanProgress('plan');
     expect(p.weekNumber).toBe(7);
     const state = Object.fromEntries(p.units.map((u) => [u.unitNumber, u.state]));
-    expect(state).toEqual({ 1: 'behind', 2: 'this_week', 3: 'coming', 4: 'moved', 5: 'done' });
+    expect(state).toEqual({ 1: 'behind', 2: 'this_week', 3: 'coming', 4: 'moved', 5: 'done', 6: 'covered' });
+    expect(p.units[5]).toMatchObject({ lessons: 1, lateLessons: 1, goals: [] });
+    expect(p.units[1]).toMatchObject({ lessons: 2, lateLessons: 0 });
     const add = p.units[1].goals.find((g) => g.code === '2Ni.04')!;
     expect(add).toMatchObject({ taught: true, byUnitMark: false });
     expect(add.lessons[0]).toEqual({ date: '2026-10-15', outcome: 'struggled' });
     expect(p.units[1].goals.find((g) => g.code === '2Ni.03')!.taught).toBe(false);
     expect(p.units[4].goals[0]).toMatchObject({ taught: true, byUnitMark: true });
     expect(p.units[3].goals[0]).toMatchObject({ taught: false, moved: true });
-    expect(p.totals).toEqual({ goals: 5, taught: 2, moved: 1, notYet: 2, unitsBehind: 1 });
-    expect(p.lessonsRecorded).toBe(2);
+    expect(p.totals).toEqual({ goals: 5, taught: 2, moved: 1, notYet: 2, unitsBehind: 1, unitsTaught: 2, lateLessons: 1 });
+    expect(p.lessonsRecorded).toBe(3);
   });
 
   it('fails closed when lessons cannot be read', async () => {
