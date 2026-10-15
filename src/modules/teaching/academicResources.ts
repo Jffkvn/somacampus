@@ -42,7 +42,7 @@ export const SEED_ACADEMIC_RESOURCES: AcademicResource[] = [
     subject: 'English',
     stageLevel: 'Stage 5',
     topic: 'Non-Fiction & Persuasive Writing',
-    curriculumObjective: '5Ri.01: Distinguish between explicit facts and implied meanings.',
+    curriculumObjective: '5Ri.01',
     approvalState: 'school_approved',
     author: 'David Ochieng',
     createdAt: '2026-08-22',

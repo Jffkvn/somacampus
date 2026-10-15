@@ -18,12 +18,6 @@
     "notes": "Understanding liquid evaporation at Stage 4 provides the mechanical basis for explaining water cycle precipitation at Stage 5."
   },
   {
-    "source_objective_code": "4Rw.01",
-    "target_objective_code": "5Ri.01",
-    "relationship_type": "prerequisite",
-    "notes": "Decoding unfamiliar words in context is a foundational skill before distinguishing implicit subtext in Stage 5 non-fiction."
-  },
-  {
     "source_objective_code": "4CT.01",
     "target_objective_code": "5CT.01",
     "relationship_type": "prerequisite",

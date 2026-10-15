@@ -32,4 +32,6 @@ Migration `20261015000001` applied live and proven by `supabase/tests/term_plan_
 
 - Read my plan, owner review: up to 8 photo pages (read 4 at a time), copied word for word; the AI lists questions about anything unclear; the teacher must tick that they checked every unit line by line before saving.
 
-Still open: push/merge to GitHub `main`; owner decision on "Check my plan" (Cambridge-grounded suggestions; needs the real curriculum frameworks loaded — only 31 demonstration objectives are stored); a real "Read my plan" run on a teacher's handwritten plan photo.
+- Official Cambridge Primary English 0058 (framework version 2.0, September 2020) loaded live: 581 authoritative goals, Stages 1–6, with the official sub-strands; the school's English subject is linked to it. The owner asked to remove the demonstration English goals, so they were removed from the database and the demo pack. Loaded with `scripts/load-cambridge-english-0058.py` from the school's own PDF; Cambridge text is not stored in the repository (registered centres may copy it for internal use only). Each school will have its own Supabase project.
+
+Still open: push/merge to GitHub `main`; owner decision on "Check my plan" (Cambridge-grounded suggestions; English 0058 loaded; Mathematics 0096 and Science 0097 still needed); a real "Read my plan" run on a teacher's handwritten plan photo.
