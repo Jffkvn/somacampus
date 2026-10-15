@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-const mocks = vi.hoisted(() => ({ generate: vi.fn(), save: vi.fn(), choices: vi.fn(), curriculum: vi.fn(), resources: vi.fn(), print: vi.fn(), pending: vi.fn(async () => ({})), requestRemoval: vi.fn(async () => undefined), removeResource: vi.fn(async () => undefined), decideRemoval: vi.fn(async () => undefined) }));
+const mocks = vi.hoisted(() => ({ generate: vi.fn(), save: vi.fn(), choices: vi.fn(), curriculum: vi.fn(), subjects: vi.fn(), stage: vi.fn(), resources: vi.fn(), print: vi.fn(), pending: vi.fn(async () => ({})), requestRemoval: vi.fn(async () => undefined), removeResource: vi.fn(async () => undefined), decideRemoval: vi.fn(async () => undefined) }));
 const auth = vi.hoisted(() => ({ schoolId: 'school', fullName: 'Sarah', role: 'teacher', user: { id: 'teacher-auth' } }));
 vi.mock('../lib/authContext', () => ({ useAuth: () => auth }));
 vi.mock('../modules/auth/identity', () => ({ resolveMyEmployeeId: async () => 'teacher' }));
 vi.mock('../lib/useSchoolIdentity', () => ({ useSchoolIdentity: () => ({ schoolId: 'school', name: 'Grace School', code: 'GS', status: 'verified', error: null }) }));
 vi.mock('../modules/curriculum/teachingCurriculumService', async (original) => {
   const actual = await original<typeof import('../modules/curriculum/teachingCurriculumService')>();
-  return { ...actual, teachingCurriculumService: { getTeachingChoices: mocks.choices, getTeachingCurriculum: mocks.curriculum } };
+  return { ...actual, teachingCurriculumService: { getTeachingChoices: mocks.choices, getTeachingCurriculum: mocks.curriculum, getCurriculumSubjects: mocks.subjects, getCurriculumStage: mocks.stage } };
 });
 vi.mock('../modules/teaching/resourceLibraryService', () => ({ resourceLibraryService: { getResources: mocks.resources, getPendingRemovals: mocks.pending, requestRemoval: mocks.requestRemoval, removeResource: mocks.removeResource, decideRemoval: mocks.decideRemoval } }));
 vi.mock('../modules/teaching/worksheetService', async (original) => ({ ...await original<typeof import('../modules/teaching/worksheetService')>(), worksheetService: { generate: mocks.generate, save: mocks.save } }));
@@ -184,18 +184,39 @@ describe('teacher worksheet workflow', () => {
   });
 });
 describe('school teaching curriculum view', () => {
+  const demoStage = { frameworkName: 'School Cambridge Primary', versionCode: '1', subjectName: 'Science', stageNumber: 2, stageNumbers: [1, 2, 3, 4, 5, 6],
+    source: null, isOfficial: false, total: 1, document: null,
+    groups: [{ code: 'B', name: 'Biology', subStrands: [{ code: 'Bp', name: 'Plants', goals: [{ id: 'obj', code: '2S.1', title: 'Growing plants', description: 'Explore how plants grow.', isAuthoritative: false, metadata: {} }] }] }] };
   it('opens the teacher assigned class and subject with honest demonstration provenance', async () => {
+    mocks.subjects.mockResolvedValue([{ subjectId: 'science', subjectName: 'Science' }]);
+    mocks.stage.mockResolvedValue(demoStage);
     render(<MemoryRouter><CurriculumExplorerPage /></MemoryRouter>);
-    expect(await screen.findByText('Growing plants')).toBeInTheDocument();
-    expect(screen.getByLabelText('Class')).toHaveValue('year2'); expect(screen.getByLabelText('Subject')).toHaveValue('science');
-    expect(mocks.curriculum).toHaveBeenCalledWith('school', 'year2', 'science');
-    expect(screen.getByText(/Some goals below are demonstration content/)).toBeInTheDocument();
+    expect(await screen.findByText('Explore how plants grow.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Subject')).toHaveValue('science'); expect(screen.getByLabelText('Year')).toHaveValue('2');
+    expect(mocks.subjects).toHaveBeenCalledWith('school', 'teacher', false);
+    expect(mocks.stage).toHaveBeenCalledWith('school', 'science', 2);
+    expect(screen.getByText(/Includes demonstration content, not for official use/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Worksheet' })).toBeInTheDocument();
   });
   it('shows school configuration failure and does not silently choose Cambridge Maths Stage 5', async () => {
-    mocks.curriculum.mockRejectedValue(new Error('The school has not selected its curriculum yet.'));
+    mocks.subjects.mockResolvedValue([{ subjectId: 'science', subjectName: 'Science' }]);
+    mocks.stage.mockRejectedValue(new Error('The school has not selected its curriculum yet.'));
     render(<MemoryRouter><CurriculumExplorerPage /></MemoryRouter>);
     expect(await screen.findByRole('alert')).toHaveTextContent('The school has not selected its curriculum yet.');
-    expect(screen.queryByText('Growing plants')).not.toBeInTheDocument();
+    expect(screen.queryByText('Explore how plants grow.')).not.toBeInTheDocument();
+  });
+  it('lets leadership browse every subject without teaching links, and names the official source', async () => {
+    auth.role = 'principal';
+    mocks.subjects.mockResolvedValue([{ subjectId: 'english', subjectName: 'English' }, { subjectId: 'science', subjectName: 'Science' }]);
+    mocks.stage.mockResolvedValue({ ...demoStage, subjectName: 'English', stageNumber: 1, isOfficial: true, source: 'Official English framework, version 2.0',
+      document: { title: 'Official English framework', storagePath: 'x.pdf' } });
+    render(<MemoryRouter><CurriculumExplorerPage /></MemoryRouter>);
+    expect(await screen.findByText('Official English framework, version 2.0')).toBeInTheDocument();
+    expect(mocks.subjects).toHaveBeenCalledWith('school', 'teacher', true);
+    expect(mocks.choices).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Open the official document' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Worksheet' })).not.toBeInTheDocument();
+    auth.role = 'teacher';
   });
   it('maps supported school year labels without assuming Kindergarten is a Cambridge stage', () => {
     expect(classYearNumber('Year 2')).toBe(2); expect(classYearNumber('Stage 6')).toBe(6); expect(classYearNumber('Kindergarten')).toBeNull(); expect(classYearNumber('Year 12')).toBeNull();
