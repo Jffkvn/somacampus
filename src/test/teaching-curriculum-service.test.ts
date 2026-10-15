@@ -20,7 +20,7 @@ beforeEach(() => {
   };
   mocks.from.mockImplementation((table: string) => {
     const b: any = {};
-    for (const method of ['select', 'eq', 'in', 'or', 'order']) b[method] = (...args: any[]) => { calls.push({ table, method, args }); return b; };
+    for (const method of ['select', 'eq', 'in', 'or', 'order', 'limit']) b[method] = (...args: any[]) => { calls.push({ table, method, args }); return b; };
     b.maybeSingle = () => Promise.resolve(results[table]);
     b.then = (resolve: any, reject: any) => Promise.resolve(results[table]).then(resolve, reject);
     return b;
@@ -54,5 +54,54 @@ describe('school-adopted teaching context', () => {
     expect(calls).toContainEqual({ table: 'teaching_allocations', method: 'in', args: ['status', ['approved', 'active']] });
     results.teaching_allocations = { data: null, error: { message: 'allocations unavailable' } };
     await expect(teachingCurriculumService.getTeachingChoices('school', 'employee')).rejects.toThrow(/allocations unavailable/);
+  });
+});
+
+describe('curriculum page: browse by subject and year', () => {
+  beforeEach(() => {
+    results.school_curriculum_subject_maps = { data: [
+      { adoption_id: 'adopted', curriculum_subject_id: 'curriculum-science', subject_id: 'science', subjects: { id: 'science', name: 'Science' } },
+      { adoption_id: 'adopted', curriculum_subject_id: 'curriculum-english', subject_id: 'english', subjects: { id: 'english', name: 'English' } },
+    ], error: null };
+  });
+
+  it('shows leadership every linked subject, and a teacher only the subjects they teach', async () => {
+    expect((await teachingCurriculumService.getCurriculumSubjects('school', '', true)).map((s) => s.subjectName)).toEqual(['English', 'Science']);
+    expect((await teachingCurriculumService.getCurriculumSubjects('school', 'employee', false)).map((s) => s.subjectName)).toEqual(['Science']);
+    expect(calls.some((c) => c.table === 'teaching_allocations' && c.method === 'eq' && c.args[0] === 'teacher_id' && c.args[1] === 'employee')).toBe(true);
+  });
+
+  it('groups a year by strand and sub-strand and names the official source and document', async () => {
+    results.school_curriculum_subject_maps = { data: [{ adoption_id: 'adopted', curriculum_subject_id: 'curriculum-science' }], error: null };
+    results.curriculum_strands = { data: [{ id: 'strand-b', code: 'B', name: 'Biology', subject_id: 'curriculum-science', version_id: 'school-version' }], error: null };
+    results.curriculum_sub_strands = { data: [{ id: 'ss-bp', strand_id: 'strand-b', code: 'Bp', name: 'Plants' }], error: null };
+    results.curriculum_documents = { data: [{ title: 'Official framework', storage_path: 'cambridge-primary/science.pdf' }], error: null };
+    results.learning_objectives = { data: [
+      { id: 'g2', code: '2Bp.02', title: 'Second', description: 'Second goal.', stage_id: 'stage2', strand_id: 'strand-b', sub_strand_id: 'ss-bp', progression_order: 2, is_authoritative: true, provenance_source: 'Official framework v2' },
+      { id: 'g1', code: '2Bp.01', title: 'First', description: 'First goal.', stage_id: 'stage2', strand_id: 'strand-b', sub_strand_id: 'ss-bp', progression_order: 1, is_authoritative: true, provenance_source: 'Official framework v2' },
+    ], error: null };
+    const view = await teachingCurriculumService.getCurriculumStage('school', 'science', 2);
+    expect(view.groups).toHaveLength(1);
+    expect(view.groups[0].name).toBe('Biology');
+    expect(view.groups[0].subStrands[0].name).toBe('Plants');
+    expect(view.groups[0].subStrands[0].goals.map((g) => g.code)).toEqual(['2Bp.01', '2Bp.02']);
+    expect(view).toMatchObject({ total: 2, isOfficial: true, source: 'Official framework v2', stageNumbers: [2, 5],
+      document: { title: 'Official framework', storagePath: 'cambridge-primary/science.pdf' } });
+  });
+
+  it('does not call demonstration content official', async () => {
+    results.school_curriculum_subject_maps = { data: [{ adoption_id: 'adopted', curriculum_subject_id: 'curriculum-science' }], error: null };
+    results.curriculum_strands = { data: [], error: null };
+    results.curriculum_documents = { data: [], error: null };
+    results.learning_objectives = { data: [{ id: 'g', code: '2S.1', description: 'Demo.', stage_id: 'stage2', is_authoritative: false }], error: null };
+    const view = await teachingCurriculumService.getCurriculumStage('school', 'science', 2);
+    expect(view).toMatchObject({ isOfficial: false, source: null, document: null });
+  });
+
+  it('fails closed when the official document list cannot be read', async () => {
+    results.school_curriculum_subject_maps = { data: [{ adoption_id: 'adopted', curriculum_subject_id: 'curriculum-science' }], error: null };
+    results.curriculum_strands = { data: [], error: null };
+    results.curriculum_documents = { data: null, error: { message: 'permission denied' } };
+    await expect(teachingCurriculumService.getCurriculumStage('school', 'science', 2)).rejects.toThrow(/official document could not|Could not load the official document/);
   });
 });

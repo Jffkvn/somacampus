@@ -158,6 +158,22 @@ async function runImport() {
     }
     const subjectId = subjData.id;
 
+    // Demonstration goals never go over a subject that has the official framework
+    // loaded (scripts/load-cambridge-framework.py).
+    const { count: officialCount, error: officialErr } = await supabase
+      .from('learning_objectives')
+      .select('id', { count: 'exact', head: true })
+      .eq('subject_id', subjectId)
+      .eq('is_authoritative', true);
+    if (officialErr) {
+      console.error(`Could not check official goals for ${subDef.subject.code}:`, officialErr);
+      process.exit(1);
+    }
+    if ((officialCount ?? 0) > 0) {
+      console.log(`      Skipped: ${officialCount} official goals are loaded for this subject.`);
+      continue;
+    }
+
     const strandIdMap = new Map();
     const subStrandIdMap = new Map();
 
