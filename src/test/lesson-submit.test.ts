@@ -1,12 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { getLessonContext, submitLesson } from '../modules/teaching/lessonService';
 
-const { mockFrom, mockGetUser } = vi.hoisted(() => ({
+const { mockFrom, mockGetUser, mockRpc } = vi.hoisted(() => ({
   mockFrom: vi.fn(),
   mockGetUser: vi.fn(),
+  mockRpc: vi.fn(),
 }));
 vi.mock('../lib/supabase', () => ({
-  supabase: { from: mockFrom, auth: { getUser: mockGetUser } },
+  supabase: { from: mockFrom, auth: { getUser: mockGetUser }, rpc: mockRpc },
 }));
 
 const ENTRY_ID = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb1';
@@ -66,6 +67,7 @@ beforeEach(() => {
   vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'test-anon-key');
   mockFrom.mockImplementation((table: string) => builderFor(table));
   mockGetUser.mockResolvedValue({ data: { user: { id: 'auth-user-1' } }, error: null });
+  mockRpc.mockResolvedValue({ data: 'lesson-1', error: null });
   insertedPayloads = {};
   tableResponses = {
     timetable_entries: { data: entryRow(), error: null },
@@ -101,8 +103,7 @@ describe('lesson context (Phase 2 Task 2)', () => {
 });
 
 describe('lesson submit (Phase 2 Task 2)', () => {
-  it('inserts lessons row WITHOUT reflection text and writes teacher_reflections WITH the text', async () => {
-    tableResponses.lessons = { data: { id: 'lesson-1' }, error: null };
+  it('records the lesson on the server WITHOUT reflection text and writes teacher_reflections WITH the text', async () => {
     const sub = {
       lessonId: 'lesson-1',
       timetableEntryId: ENTRY_ID,
@@ -112,40 +113,28 @@ describe('lesson submit (Phase 2 Task 2)', () => {
       privateReflection: 'I need to slow down next time.',
       submittedAt: '2026-09-03T10:00:00Z',
       submittedBy: 'teacher-1',
+      objectiveIds: ['goal-1', 'goal-2'],
     };
-    await submitLesson(sub, {
-      schoolId: 'school-1',
-      classId: 'class-1',
-      subjectId: 'subj-math',
-      teacherId: 'teacher-1',
-    });
+    const res = await submitLesson(sub, { schoolId: 'school-1', classId: 'class-1', subjectId: 'subj-math', teacherId: 'teacher-1' });
+    expect(res.lessonId).toBe('lesson-1');
+    const [fn, args] = mockRpc.mock.calls[0];
+    expect(fn).toBe('record_lesson');
+    expect(args).toMatchObject({ p_timetable_entry_id: ENTRY_ID, p_status: 'completed', p_what_was_taught: 'Fractions intro', p_objective_ids: ['goal-1', 'goal-2'] });
+    // Times, class, subject and teacher are the server's, never the browser's.
+    expect(JSON.stringify(args)).not.toMatch(/started_at|completed_at|class_id|teacher_id|I need to slow down/);
+    expect(insertedPayloads.lessons).toBeUndefined();
+    expect(JSON.stringify(insertedPayloads.teacher_reflections)).toContain('I need to slow down');
+  });
 
-    const lessonPayload: any = insertedPayloads.lessons;
-    expect(lessonPayload).toBeDefined();
-    expect(JSON.stringify(lessonPayload)).not.toContain('I need to slow down');
-    expect(JSON.stringify(lessonPayload)).not.toContain('privateReflection');
-    expect(JSON.stringify(lessonPayload)).not.toContain('reflection_text');
-
-    const reflectionPayload: any = insertedPayloads.teacher_reflections;
-    expect(reflectionPayload).toBeDefined();
-    expect(JSON.stringify(reflectionPayload)).toContain('I need to slow down');
-
-    expect(lessonPayload.started_at).toBeTruthy();
-    expect(lessonPayload.completed_at).toBeTruthy();
-
-    // Non-completed lessons leave completed_at null (schema nullable).
-    tableResponses.lessons = { data: { id: 'lesson-1b' }, error: null };
-    await submitLesson(
-      { ...sub, lessonId: 'lesson-1b', status: 'partial', privateReflection: undefined },
-      { schoolId: 'school-1', classId: 'class-1', subjectId: 'subj-math', teacherId: 'teacher-1' }
-    );
-    const partialPayload: any = insertedPayloads.lessons;
-    expect(partialPayload.started_at).toBeTruthy();
-    expect(partialPayload.completed_at).toBeNull();
+  it('shows the server reason when a lesson cannot be recorded yet', async () => {
+    mockRpc.mockResolvedValue({ data: null, error: { message: 'This lesson starts at 14:00. It can be recorded once it has started.' } });
+    await expect(submitLesson({ lessonId: 'x', timetableEntryId: ENTRY_ID, status: 'completed' as const, whatWasTaught: 'x', visibleLessonNote: '',
+      submittedAt: '', submittedBy: '' }, { schoolId: 'school-1', classId: 'class-1', subjectId: 'subj-math', teacherId: 'teacher-1' }))
+      .rejects.toThrow(/starts at 14:00/);
+    expect(mockFrom).not.toHaveBeenCalledWith('teacher_reflections');
   });
 
   it('still resolves when the reflection insert fails (warn path)', async () => {
-    tableResponses.lessons = { data: { id: 'lesson-2' }, error: null };
     tableResponses.teacher_reflections = { data: null, error: { message: 'denied' } };
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const sub = {

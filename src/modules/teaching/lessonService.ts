@@ -185,54 +185,26 @@ export async function submitLesson(
     return { lessonId: `mock-lesson-${Date.now()}` };
   }
 
-  const now = new Date().toISOString();
-  const lessonRow: Record<string, unknown> = {
-    school_id: ctx.schoolId,
-    teacher_id: ctx.teacherId,
-    class_id: ctx.classId,
-    subject_id: ctx.subjectId,
-    timetable_entry_id: sub.timetableEntryId,
-    lesson_status: sub.status,
-    what_was_taught: sub.whatWasTaught,
-    visible_lesson_note: sub.visibleLessonNote,
-    curriculum_topic: ctx.curriculumTopic ?? null,
-    curriculum_objective: ctx.curriculumObjective ?? null,
-    started_at: now,
-    completed_at: sub.status === 'completed' ? now : null,
-  };
-  if (ctx.streamId) lessonRow.stream_id = ctx.streamId;
-  if (sub.attendanceSessionId) lessonRow.attendance_session_id = sub.attendanceSessionId;
-
-  const { data, error } = await supabase
-    .from('lessons')
-    .insert(lessonRow)
-    .select('id')
-    .single();
-
-  if (error || !(data as any)?.id) {
-    console.error('submitLesson: lessons insert failed:', error ?? new Error('no id returned'));
-    throw new Error('Could not submit lesson. Please try again.');
-  }
-  const lessonId = (data as any).id as string;
-
-  // Insert relational link to lesson_learning_objectives (Guardrail E: resilient, non-blocking)
-  const targetObjIds = (sub.objectiveIds && sub.objectiveIds.length > 0)
+  // The server records the lesson: it takes the class, subject, teacher and times
+  // from the timetable and refuses a lesson that has not started yet.
+  const objectiveIds = (sub.objectiveIds && sub.objectiveIds.length > 0)
     ? sub.objectiveIds
     : (ctx.curriculumObjectiveId ? [ctx.curriculumObjectiveId] : []);
-
-  if (targetObjIds.length > 0) {
-    try {
-      const links = targetObjIds.map((objId, idx) => ({
-        lesson_id: lessonId,
-        learning_objective_id: objId,
-        teaching_sequence_id: sub.teachingSequenceId ?? ctx.teachingSequenceId ?? null,
-        is_primary: idx === 0,
-      }));
-      await supabase.from('lesson_learning_objectives').insert(links);
-    } catch (linkErr) {
-      console.warn('submitLesson: lesson_learning_objectives link failed, lesson kept:', linkErr);
-    }
+  const { data, error } = await supabase.rpc('record_lesson', {
+    p_timetable_entry_id: sub.timetableEntryId,
+    p_status: sub.status,
+    p_what_was_taught: sub.whatWasTaught,
+    p_visible_note: sub.visibleLessonNote,
+    p_curriculum_topic: ctx.curriculumTopic ?? null,
+    p_curriculum_objective: ctx.curriculumObjective ?? null,
+    p_attendance_session_id: sub.attendanceSessionId ?? null,
+    p_objective_ids: objectiveIds,
+  });
+  if (error || typeof data !== 'string') {
+    // The server's reason is written for the teacher (for example, the lesson has not started yet).
+    throw new Error(error?.message ? `The lesson could not be recorded: ${error.message}` : 'Could not submit lesson. Please try again.');
   }
+  const lessonId = data;
 
   if (sub.privateReflection?.trim()) {
     try {

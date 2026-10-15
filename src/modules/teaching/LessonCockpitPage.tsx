@@ -13,6 +13,7 @@ import { StatusPill } from '../../components/ui/StatusPill';
 import { LoadingState } from '../../components/ui/LoadingState';
 import { AlertCircle, CheckCircle2, ArrowLeft, Sparkles, AlertTriangle, Lightbulb, BookOpen } from 'lucide-react';
 import { ObjectiveQuickChangeModal } from './ObjectiveQuickChangeModal';
+import { LessonPlanTicks } from '../planning/LessonPlanTicks';
 
 type LessonStatus = LessonSubmission['status'];
 
@@ -44,6 +45,9 @@ export const LessonCockpitPage: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submittedLessonId, setSubmittedLessonId] = useState<string | null>(null);
+  const [planTicks, setPlanTicks] = useState<string[]>([]);
+  const [clock, setClock] = useState(() => new Date());
+  useEffect(() => { const t = window.setInterval(() => setClock(new Date()), 30_000); return () => window.clearInterval(t); }, []);
 
   useEffect(() => {
     async function load() {
@@ -186,7 +190,8 @@ export const LessonCockpitPage: React.FC = () => {
       // stream_id is nullable in the lessons contract; it comes from the
       // timetable entry via LessonContext (no schedule lookup needed).
       const streamId = context.streamId ?? undefined;
-      const targetObjIds = selectedObjective
+      // Goals ticked from the teacher's own plan come first; otherwise the planned goal, if any.
+      const targetObjIds = planTicks.length ? planTicks : selectedObjective
         ? [selectedObjective.id]
         : (context.curriculumObjectiveId ? [context.curriculumObjectiveId] : []);
 
@@ -225,6 +230,10 @@ export const LessonCockpitPage: React.FC = () => {
       setIsSubmitting(false);
     }
   };
+
+  // A lesson can be recorded once it has started; the server checks this too.
+  const nowHHMM = `${String(clock.getHours()).padStart(2, '0')}:${String(clock.getMinutes()).padStart(2, '0')}`;
+  const notStartedYet = context.date === toLocalYYYYMMDD(clock) && nowHHMM < context.startTime;
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
@@ -301,8 +310,8 @@ export const LessonCockpitPage: React.FC = () => {
             ) : context.curriculum.objective ? (
               <p className="text-xs text-slate-700 mt-1 font-medium">{context.curriculum.objective}</p>
             ) : (
-              <p className="text-xs text-amber-700 mt-1 font-medium italic">
-                Curriculum objective not yet assigned &bull; You can still complete this lesson with 1 tap.
+              <p className="text-xs text-slate-600 mt-1 font-medium">
+                Tick the goals you taught under "From your plan" when you record the lesson.
               </p>
             )}
           </div>
@@ -411,6 +420,13 @@ export const LessonCockpitPage: React.FC = () => {
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-5">
+            {notStartedYet && (
+              <p role="status" className="text-xs font-semibold rounded-xl border border-amber-300 bg-amber-50 text-amber-800 p-3">
+                This lesson starts at {context.startTime}. You can record it once it has started.
+              </p>
+            )}
+            <LessonPlanTicks schoolId={context.schoolId} classId={context.classId} subjectId={context.subjectId}
+              date={context.date} disabled={isSubmitting} onChange={setPlanTicks} />
             <fieldset>
               <legend className="text-xs font-bold text-slate-800 mb-2">Lesson status</legend>
               <div className="flex flex-wrap gap-2">
@@ -487,7 +503,7 @@ export const LessonCockpitPage: React.FC = () => {
               </p>
             ) : null}
 
-            <Button type="submit" variant="primary" size="md" isLoading={isSubmitting}>
+            <Button type="submit" variant="primary" size="md" isLoading={isSubmitting} disabled={notStartedYet}>
               Submit lesson
             </Button>
           </form>
