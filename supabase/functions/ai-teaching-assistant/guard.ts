@@ -192,6 +192,14 @@ export async function authorizeAndValidate(
     }
   }
 
+  // AI health: the school's principal or admin only.
+  if (action === 'ai_health') {
+    if (!roles.some((r) => r.school_id === schoolId && ['admin', 'principal'].includes(r.role_id))) {
+      throw new HttpError(403, 'LEADERSHIP_ONLY', 'Only the principal or admin can check the AI set-up.');
+    }
+    return { schoolId, roleId: match.role_id, teacherId: callerEmployeeId };
+  }
+
   // Lesson notes (photo or voice): the lesson's own teacher or the school's principal or admin.
   if (action === 'read_lesson_notes' || action === 'transcribe_lesson_note') {
     const entryId = asString(payload.timetableEntryId);

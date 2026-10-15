@@ -206,3 +206,36 @@ export async function transcribeAudio(
   if (typeof body?.text !== 'string') throw invalidAiOutputError('transcription had no text');
   return body.text.trim();
 }
+
+export interface AiHealthCheck { name: string; ok: boolean; problem?: string }
+
+/**
+ * Checks that the AI key and models are accepted, without generating anything
+ * (model look-ups are free). Used to warn school admin before teachers hit errors.
+ */
+export async function checkAiHealth(
+  read: (name: string) => string | undefined,
+  fetcher: typeof fetch = globalThis.fetch,
+): Promise<AiHealthCheck[]> {
+  let cfg: ProviderConfig;
+  try { cfg = resolveProviderFromSecrets(read); }
+  catch (e) { return [{ name: 'AI writing', ok: false, problem: e instanceof HttpError ? e.message : 'The AI provider is not set up.' }]; }
+  const lookup = async (model: string): Promise<{ ok: boolean; problem?: string }> => {
+    try {
+      const response = cfg.provider === 'openai'
+        ? await fetcher(`https://api.openai.com/v1/models/${encodeURIComponent(model)}`, { headers: { Authorization: `Bearer ${cfg.apiKey}` }, signal: AbortSignal.timeout(15000) })
+        : await fetcher(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}?key=${cfg.apiKey}`, { signal: AbortSignal.timeout(15000) });
+      if (response.ok) return { ok: true };
+      if (response.status === 401 || response.status === 403) return { ok: false, problem: 'The AI key was rejected. It may have expired or been deleted.' };
+      if (response.status === 404) return { ok: false, problem: `The model "${model}" was not found for this key.` };
+      if (response.status === 429) return { ok: false, problem: 'The AI account is out of credit or over its limit.' };
+      return { ok: false, problem: `The AI provider answered with an error (HTTP ${response.status}).` };
+    } catch { return { ok: false, problem: 'The AI provider could not be reached.' }; }
+  };
+  const checks: AiHealthCheck[] = [{ name: 'AI writing (worksheets, reading and checking plans, notes from photos)', ...(await lookup(cfg.model)) }];
+  if (cfg.provider === 'openai') {
+    const voice = (read('OPENAI_TRANSCRIBE_MODEL') ?? '').trim();
+    checks.push(voice ? { name: 'Voice notes', ...(await lookup(voice)) } : { name: 'Voice notes', ok: false, problem: 'OPENAI_TRANSCRIBE_MODEL is not set.' });
+  }
+  return checks;
+}

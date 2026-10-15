@@ -56,3 +56,24 @@ describe('check my plan panel', () => {
     await expect(termPlanCheckService.check('s', 'p')).rejects.toThrow(/not in the curriculum/);
   });
 });
+
+describe('check my plan: link all suggestions', () => {
+  it('links every suggested goal in one go and refreshes', async () => {
+    mocks.invoke.mockResolvedValue({ data: { ...result, units: [{ unitNumber: 1, goalCodes: ['2Nc.01'] }, { unitNumber: 2, goalCodes: ['2Gt.01'] }] }, error: null });
+    mocks.rpc.mockResolvedValue({ data: null, error: null });
+    const onLinksChanged = vi.fn();
+    render(<PlanCheckPanel schoolId="s" schemeId="p" units={units} links={[]} canEdit onLinksChanged={onLinksChanged} />);
+    fireEvent.click(screen.getByRole('button', { name: /Check my plan/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Link all 2 suggestions/ }));
+    await waitFor(() => expect(onLinksChanged).toHaveBeenCalled());
+    expect(mocks.rpc).toHaveBeenCalledWith('set_term_plan_unit_goal', { p_unit_id: 'u1', p_objective_id: 'g1', p_linked: true });
+    expect(mocks.rpc).toHaveBeenCalledWith('set_term_plan_unit_goal', { p_unit_id: 'u2', p_objective_id: 'g2', p_linked: true });
+  });
+  it('is not offered to someone who may not change the plan', async () => {
+    mocks.invoke.mockResolvedValue({ data: result, error: null });
+    render(<PlanCheckPanel schoolId="s" schemeId="p" units={units} links={[]} canEdit={false} onLinksChanged={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: /Check my plan/ }));
+    await screen.findByText('Count objects from 0 to 100.');
+    expect(screen.queryByRole('button', { name: /Link all/ })).toBeNull();
+  });
+});

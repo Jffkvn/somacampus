@@ -35,6 +35,19 @@ export const PlanCheckPanel: React.FC<{
   };
 
   const isLinked = (unitId: string, objectiveId: string) => links.some((l) => l.unitId === unitId && l.objectiveId === objectiveId);
+  // Every suggested goal not yet linked, unit by unit; the teacher can unlink any afterwards.
+  const pending = result ? units.flatMap((unit) => (result.units.find((u) => u.unitNumber === unit.unitNumber)?.goalCodes ?? [])
+    .map((code) => result.goals[code]).filter((g): g is { id: string; description: string } => Boolean(g))
+    .filter((g) => !isLinked(unit.id, g.id)).map((g) => ({ unitId: unit.id, objectiveId: g.id }))) : [];
+  const linkAll = async () => {
+    setBusyKey('all'); setError(null);
+    let linked = 0;
+    try {
+      for (const p of pending) { await termPlanCheckService.setLink(p.unitId, p.objectiveId, true); linked++; }
+    } catch (e) {
+      setError(`${linked} of ${pending.length} goals were linked. ${e instanceof Error ? e.message : 'The rest could not be linked.'}`);
+    } finally { setBusyKey(null); onLinksChanged(); }
+  };
   const linkedCodes = new Set(links.map((l) => l.code));
   const goal = (code: string) => result?.goals[code];
 
@@ -61,6 +74,12 @@ export const PlanCheckPanel: React.FC<{
             {result.ignoredCodes > 0 && <p>{result.ignoredCodes} suggested code(s) were not official goals and were left out.</p>}
           </div>
           {result.summary && <p className="text-sm text-ink">{result.summary}</p>}
+          {canEdit && pending.length > 0 && <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line p-3">
+            <Button size="sm" isLoading={busyKey === 'all'} disabled={busyKey !== null} onClick={() => void linkAll()} leftIcon={<Link2 className="w-4 h-4" />}>
+              Link all {pending.length} suggestions
+            </Button>
+            <span className="text-sm text-text-muted">Then unlink any that do not fit your plan.</span>
+          </div>}
 
           <div className="grid gap-4 lg:grid-cols-2">
             <section aria-label="Your plan" className="space-y-3">

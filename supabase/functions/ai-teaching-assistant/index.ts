@@ -18,6 +18,7 @@ import {
   resolveProviderFromSecrets,
   callProviderJson,
   transcribeAudio,
+  checkAiHealth,
   invalidAiOutputError,
   type ProviderConfig,
 } from "./provider.ts";
@@ -63,7 +64,8 @@ interface RequestPayload {
     | "read_term_plan"
     | "check_term_plan"
     | "read_lesson_notes"
-    | "transcribe_lesson_note";
+    | "transcribe_lesson_note"
+    | "ai_health";
   payload: Record<string, any>;
 }
 
@@ -285,6 +287,11 @@ serve(async (req) => {
         return json({ error: e.code, message: e.message }, e.status);
       }
       throw e;
+    }
+
+    if (action === 'ai_health') {
+      const checks = await checkAiHealth((name) => Deno.env.get(name));
+      return json({ ok: checks.every((c) => c.ok), checks, checkedAt: new Date().toISOString() });
     }
 
     // Use stored curriculum text after authorization; caller-supplied descriptions
