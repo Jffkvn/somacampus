@@ -168,4 +168,5 @@ export const TermPlanUnitEdgeSchema = z.object({
 export const TermPlanReadingEdgeSchema = z.object({
   units: z.array(TermPlanUnitEdgeSchema).max(20),
   couldNotRead: z.string().trim().max(600).optional(),
+  questions: z.array(z.string().trim().min(1).max(200)).max(15).optional(),
 }).strict();

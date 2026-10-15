@@ -203,6 +203,10 @@ export async function authorizeAndValidate(
         || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(pg))) {
       throw new HttpError(400, 'INVALID_PLAN_PAGES', `Send 1 to ${TERM_PLAN_MAX_PAGES} photos of the plan.`);
     }
+    // Longer plans are sent in parts; firstPage numbers the pages in this part.
+    if (payload.firstPage !== undefined && (!Number.isInteger(payload.firstPage) || payload.firstPage < 1 || payload.firstPage > 8)) {
+      throw new HttpError(400, 'INVALID_PLAN_PAGES', 'The page number is not valid.');
+    }
     return { schoolId, roleId: match.role_id, teacherId: callerEmployeeId };
   }
 

@@ -30,4 +30,6 @@ Migrations `20261014000003`, `20261014000004` applied live and proven by `supaba
 
 Migration `20261015000001` applied live and proven by `supabase/tests/term_plan_units.sql`. AI function redeployed. Gate: 1,226 passed / 26 skipped.
 
-Still open: push/merge to GitHub `main`; a real "Read my plan" run on a teacher's handwritten plan photo.
+- Read my plan, owner review: up to 8 photo pages (read 4 at a time), copied word for word; the AI lists questions about anything unclear; the teacher must tick that they checked every unit line by line before saving.
+
+Still open: push/merge to GitHub `main`; owner decision on "Check my plan" (Cambridge-grounded suggestions; needs the real curriculum frameworks loaded — only 31 demonstration objectives are stored); a real "Read my plan" run on a teacher's handwritten plan photo.

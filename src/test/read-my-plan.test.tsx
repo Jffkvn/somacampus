@@ -53,13 +53,16 @@ describe('read my plan: who may have a plan read (server guard)', () => {
     await expect(ask(s, [PAGE, PAGE, PAGE, PAGE, PAGE])).rejects.toMatchObject({ code: 'INVALID_PLAN_PAGES' });
     await expect(ask(s, ['https://example.com/page.jpg'])).rejects.toMatchObject({ code: 'INVALID_PLAN_PAGES' });
     await expect(ask(s, ['data:application/pdf;base64,QUJD'])).rejects.toMatchObject({ code: 'INVALID_PLAN_PAGES' });
+    await expect(authorizeAndValidate(s, 'user-1', 'read_term_plan', { schoolId: SCHOOL, schemeId: 'scheme-1', pages: [PAGE], firstPage: 9 }))
+      .rejects.toMatchObject({ code: 'INVALID_PLAN_PAGES' });
   });
 });
 
 describe('read my plan: AI instructions and transport', () => {
   it('tells the AI to copy, not invent, and to mark unreadable words', () => {
     const source = readFileSync(resolve(__dirname, '../../supabase/functions/ai-teaching-assistant/index.ts'), 'utf8');
-    expect(source).toMatch(/Copy only what is written\. Never add, invent or improve/);
+    expect(source).toMatch(/Copy word for word what is written\. Never add, invent, improve or summarise/);
+    expect(source).toMatch(/In "questions", ask the teacher about anything unclear/);
     expect(source).toMatch(/write \[\?\] in its place/);
   });
   it('sends every page to OpenAI as a separate image', async () => {
@@ -121,5 +124,52 @@ describe('read my plan: units editor', () => {
     render(<PlanUnitsEditor schoolId={SCHOOL} schemeId="scheme-1" onSaved={vi.fn()} />);
     fireEvent.click(screen.getByText('Read my plan'));
     expect((await screen.findByRole('alert')).textContent).toMatch(/Add a photo of the plan first/);
+  });
+});
+
+const photo = (n: number) => ({ id: `f${n}`, schemeId: 'scheme-1', storagePath: `p${n}`, fileName: `page${n}.jpg`, mimeType: 'image/jpeg', sizeBytes: 1, createdAt: '' });
+function stubImages() {
+  mocks.download.mockResolvedValue({ data: new Blob(['x']), error: null });
+  vi.stubGlobal('createImageBitmap', vi.fn().mockResolvedValue({ width: 3000, height: 4000, close: vi.fn() }));
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ fillRect: vi.fn(), drawImage: vi.fn(), fillStyle: '' } as unknown as CanvasRenderingContext2D);
+  vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue(PAGE);
+}
+
+describe('read my plan: long plans and questions', () => {
+  it('reads an 8-page plan in two parts and keeps the AI questions', async () => {
+    stubImages();
+    mocks.invoke
+      .mockResolvedValueOnce({ data: { units: [{ title: 'Place value', weekStart: 1, weekEnd: 3 }], questions: ['Unit 1: is the last week 3 or 8?'] }, error: null })
+      .mockResolvedValueOnce({ data: { units: [{ title: 'Time' }], couldNotRead: 'Bottom of the page is blurred' }, error: null });
+    const result = await termPlanReadingService.read(SCHOOL, 'scheme-1', [1, 2, 3, 4, 5, 6, 7, 8].map(photo));
+    expect(mocks.invoke).toHaveBeenCalledTimes(2);
+    expect(mocks.invoke.mock.calls[0][1].body.payload).toMatchObject({ firstPage: 1, pages: [PAGE, PAGE, PAGE, PAGE] });
+    expect(mocks.invoke.mock.calls[1][1].body.payload).toMatchObject({ firstPage: 5 });
+    expect(result.units.map((u) => u.title)).toEqual(['Place value', 'Time']);
+    expect(result.questions).toEqual(['Pages 1–4: Unit 1: is the last week 3 or 8?']);
+    expect(result.couldNotRead).toBe('Pages 5–8: Bottom of the page is blurred');
+  });
+
+  it('refuses more than 8 pages without calling the AI', async () => {
+    await expect(termPlanReadingService.read(SCHOOL, 'scheme-1', [1, 2, 3, 4, 5, 6, 7, 8, 9].map(photo))).rejects.toThrow(/up to 8 photos/);
+    expect(mocks.invoke).not.toHaveBeenCalled();
+  });
+
+  it('shows the questions and will not save until the teacher confirms they checked every unit', async () => {
+    stubImages();
+    mocks.list.mockResolvedValue([photo(1)]);
+    mocks.invoke.mockResolvedValue({ data: { units: [{ title: 'Place value', weekStart: 1, weekEnd: 3 }], questions: ['Unit 1: is the last week 3 or 8?'] }, error: null });
+    mocks.rpc.mockResolvedValue({ data: 1, error: null });
+    const onSaved = vi.fn();
+    render(<PlanUnitsEditor schoolId={SCHOOL} schemeId="scheme-1" onSaved={onSaved} />);
+    fireEvent.click(screen.getByText('Read my plan'));
+    expect(await screen.findByText('Unit 1: is the last week 3 or 8?')).toBeDefined();
+    expect(screen.getByText(/can make mistakes/)).toBeDefined();
+    fireEvent.click(screen.getByText('Save unit'));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/checked every unit/);
+    expect(mocks.rpc).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByLabelText('I have checked every unit'));
+    fireEvent.click(screen.getByText('Save unit'));
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
   });
 });

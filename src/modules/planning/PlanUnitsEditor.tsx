@@ -19,6 +19,8 @@ export const PlanUnitsEditor: React.FC<{ schoolId: string; schemeId: string; onS
   const [rows, setRows] = useState<UnitRow[] | null>(null);
   const [couldNotRead, setCouldNotRead] = useState<string | null>(null);
   const [fromPhotos, setFromPhotos] = useState(false);
+  const [questions, setQuestions] = useState<string[]>([]);
+  const [checked, setChecked] = useState(false);
   const [reading, setReading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -29,22 +31,24 @@ export const PlanUnitsEditor: React.FC<{ schoolId: string; schemeId: string; onS
       const result = await termPlanReadingService.read(schoolId, schemeId, await termPlanFileService.list(schemeId));
       setRows(result.units.length ? result.units : [{ ...EMPTY_ROW }]);
       setCouldNotRead(result.couldNotRead ?? (result.units.length ? null : 'No units could be read from the photos.'));
+      setQuestions(result.questions); setChecked(false);
       setFromPhotos(true);
     } catch (err) { setError(err instanceof Error ? err.message : 'Could not read the plan.'); }
     finally { setReading(false); }
   };
 
-  const typeOwn = () => { setRows([{ ...EMPTY_ROW }]); setFromPhotos(false); setCouldNotRead(null); setError(null); };
-  const cancel = () => { setRows(null); setCouldNotRead(null); setError(null); };
+  const typeOwn = () => { setRows([{ ...EMPTY_ROW }]); setFromPhotos(false); setCouldNotRead(null); setQuestions([]); setError(null); };
+  const cancel = () => { setRows(null); setCouldNotRead(null); setQuestions([]); setError(null); };
   const change = (index: number, key: keyof UnitRow, value: string) =>
     setRows((current) => current && current.map((row, i) => (i === index ? { ...row, [key]: value } : row)));
 
   const save = async () => {
     if (!rows || saving) return;
-    const checked = checkUnitRows(rows);
-    if ('problem' in checked) { setError(checked.problem); return; }
+    const result = checkUnitRows(rows);
+    if ('problem' in result) { setError(result.problem); return; }
+    if (fromPhotos && !checked) { setError('Tick the box to confirm you have checked every unit against your paper plan.'); return; }
     setSaving(true); setError(null);
-    try { await termPlanReadingService.saveUnits(schemeId, rows); setRows(null); setCouldNotRead(null); onSaved(); }
+    try { await termPlanReadingService.saveUnits(schemeId, rows); setRows(null); setCouldNotRead(null); setQuestions([]); onSaved(); }
     catch (err) { setError(err instanceof Error ? err.message : 'The units could not be saved.'); }
     finally { setSaving(false); }
   };
@@ -65,14 +69,19 @@ export const PlanUnitsEditor: React.FC<{ schoolId: string; schemeId: string; onS
           <div className="flex flex-wrap gap-2">
             <Button onClick={() => void read()} isLoading={reading} leftIcon={<Sparkles className="w-4 h-4" />}>Read my plan</Button>
             <Button variant="outline" onClick={typeOwn} disabled={reading} leftIcon={<Plus className="w-4 h-4" />}>Type the units</Button>
-            {reading && <p className="w-full text-sm text-text-muted">Reading your handwriting. This can take up to a minute.</p>}
+            {reading && <p className="w-full text-sm text-text-muted">Reading your handwriting. This can take up to a minute, or two for a long plan.</p>}
           </div>
         )}
         {fromPhotos && rows && (
-          <p className="text-sm rounded-lg border border-line bg-surface-tint p-3">
-            Read from your photos by AI. It can misread handwriting{couldNotRead ? `. It says: ${couldNotRead}` : '.'}
-            {' '}Words it could not read are shown as [?].
-          </p>
+          <div role="status" className="text-sm rounded-lg border border-warning-border bg-warning-tint text-warning-text p-3 space-y-2">
+            <p className="font-semibold">AI copied this from your photos and can make mistakes.</p>
+            <p>Read through every unit line by line against your paper plan before saving. Words it could not read are shown as [?].</p>
+            {couldNotRead && <p>It says: {couldNotRead}</p>}
+            {questions.length > 0 && <div>
+              <p className="font-semibold">Please check:</p>
+              <ul className="list-disc pl-5">{questions.map((q, i) => <li key={i}>{q}</li>)}</ul>
+            </div>}
+          </div>
         )}
         {rows && (
           <ol className="space-y-3">
@@ -100,6 +109,12 @@ export const PlanUnitsEditor: React.FC<{ schoolId: string; schemeId: string; onS
               </li>
             ))}
           </ol>
+        )}
+        {fromPhotos && rows && (
+          <label className="flex items-start gap-2 text-sm font-medium">
+            <input type="checkbox" className="mt-1" aria-label="I have checked every unit" checked={checked} disabled={saving} onChange={(e) => setChecked(e.target.checked)} />
+            I have read every unit line by line and it matches my paper plan.
+          </label>
         )}
         {error && <p role="alert" className="text-sm text-critical-text">{error}</p>}
         {rows && (

@@ -359,21 +359,25 @@ Title max120 characters, instructions max1200, each prompt max800, teacherNotes 
       if (scheme.error || !scheme.data) return json({ error: 'TERM_PLAN_UNAVAILABLE', message: 'Could not load this term plan.' }, 400);
       const name = (v: unknown) => (Array.isArray(v) ? v[0] : v as { name?: string } | null)?.name ?? 'not given';
       const pages: string[] = payload.pages;
-      const prompt = `A primary school teacher has photographed ${pages.length === 1 ? 'a page' : `${pages.length} pages`} of their handwritten term plan.
+      const firstPage: number = payload.firstPage ?? 1;
+      const lastPage = firstPage + pages.length - 1;
+      const pageText = firstPage === lastPage ? `page ${firstPage}` : `pages ${firstPage} to ${lastPage}`;
+      const prompt = `A primary school teacher has photographed their handwritten term plan. These photos are ${pageText}, in order.${firstPage > 1 ? ' Earlier pages are read separately; start with what is on these pages.' : ''}
 Plan: ${scheme.data.title}. Class: ${name(scheme.data.classes)}. Subject: ${name(scheme.data.subjects)}. Term: ${name(scheme.data.terms)}.
 Copy out the units (topics) of the plan, in the order written, so the teacher can check them.
-For each unit: "title" (the topic as written), "weekStart" and "weekEnd" (the week numbers written for it, 1-20), "learningFocus" (what pupils will learn, as written, shortened if long).
+For each unit: "title" (the topic as written), "weekStart" and "weekEnd" (the week numbers written for it, 1-20), "learningFocus" (what pupils will learn, copied as written).
 Rules:
-- Copy only what is written. Never add, invent or improve topics, weeks or objectives.
+- Copy word for word what is written. Never add, invent, improve or summarise topics, weeks or objectives.
 - If no week is written for a unit, leave weekStart and weekEnd out. If one week is written, use it for both.
 - Dates instead of week numbers: leave the weeks out and keep the dates in learningFocus.
 - Keep the teacher's wording and spelling of names. Correct only obvious misspellings of ordinary words.
 - If a word cannot be read, write [?] in its place. Do not guess.
 - In "couldNotRead", say briefly which parts could not be read (for example "Page 2 bottom half is blurred"). Leave it out if everything was readable.
+- In "questions", ask the teacher about anything unclear, one short question each, naming the unit (for example "Unit 3: is the last week 6 or 8?" or "Unit 2: is this word 'fractions' or 'factors'?"). Leave it out if nothing is unclear.
 - If the photos are not a term plan, return no units and explain in "couldNotRead".
 - Plain text only: no markdown or HTML.
-Return strictly JSON: {"units":[{"title":"string","weekStart":1,"weekEnd":2,"learningFocus":"string"}],"couldNotRead":"string"}. At most 20 units.`;
-      const parsed = TermPlanReadingEdgeSchema.safeParse(await callProviderJson(provider, prompt, pages, 3000, globalThis.fetch, 90000));
+Return strictly JSON: {"units":[{"title":"string","weekStart":1,"weekEnd":2,"learningFocus":"string"}],"couldNotRead":"string","questions":["string"]}. At most 20 units.`;
+      const parsed = TermPlanReadingEdgeSchema.safeParse(await callProviderJson(provider, prompt, pages, 4000, globalThis.fetch, 100000));
       if (!parsed.success) {
         const where = parsed.error.issues.slice(0, 3).map((i) => i.path.join('.') || 'top level').join(', ');
         throw invalidAiOutputError(`Plan reading was invalid (${where}).`);
