@@ -478,7 +478,7 @@ export const LessonCockpitPage: React.FC = () => {
                 rows={3}
                 required
                 className="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50 bg-white"
-                placeholder="Shared with school leadership and parents"
+                placeholder="Seen by school leadership and the teachers of this class, not by parents"
               />
             </div>
 

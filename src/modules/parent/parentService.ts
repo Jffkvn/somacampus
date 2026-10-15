@@ -431,7 +431,6 @@ export const parentService = {
     const enrolRow = one(enrol);
     const cls = one(enrolRow?.classes);
     const stm = one(enrolRow?.streams);
-    const classId: string | undefined = enrolRow?.class_id ?? cls?.id;
     const classLabel = cls?.name ? (stm?.name ? `${cls.name} ${stm.name}` : cls.name) : '—';
 
     const child: ParentChildSummary = {
@@ -456,31 +455,22 @@ export const parentService = {
         teacher:employees(people(first_name, last_name)), subjects(name)`)
       .eq('school_id', schoolId).eq('student_id', studentId).eq('visibility', 'parent_visible')
       .order('observed_at', { ascending: false });
-    // A pupil without a current class has no class lesson-note query to make.
-    const lessonQuery = classId
-      ? supabase.from('lessons').select('visible_lesson_note, submitted_at, curriculum_topic, subjects(name)')
-        .eq('school_id', schoolId).eq('class_id', classId).order('submitted_at', { ascending: false }).limit(8)
-      : Promise.resolve({ data: [], error: null });
-    const [attendanceResult, submissionResult, observationResult, lessonResult, statement, memberships] = await Promise.all([
-      attendanceQuery, submissionQuery, observationQuery, lessonQuery,
+    // Class lesson notes are for school leadership and teachers; parents see notes about their own child only.
+    const [attendanceResult, submissionResult, observationResult, statement, memberships] = await Promise.all([
+      attendanceQuery, submissionQuery, observationQuery,
       financeService.getStudentFeeStatement(studentId),
       activityService.getMemberships(schoolId, { studentId }),
     ]);
-    for (const result of [attendanceResult, submissionResult, observationResult, lessonResult]) {
+    for (const result of [attendanceResult, submissionResult, observationResult]) {
       if (result.error) throw new Error('Failed to load child overview.', { cause: result.error });
     }
     const attendanceRows = attendanceResult.data;
     const submissionRows = submissionResult.data;
     const observationRows = observationResult.data;
-    const lessonRows = asArray(lessonResult.data);
 
     const academic = toParentAcademicProjection({
       studentId,
-      lessonNotes: lessonRows.map((l: any) => ({
-        date: String(l.submitted_at ?? '').slice(0, 10),
-        subjectName: one(l.subjects)?.name ?? l.curriculum_topic ?? 'General',
-        visibleNote: l.visible_lesson_note ?? '',
-      })),
+      lessonNotes: [],
       observations: asArray(observationRows).map((o: any) => ({
         id: o.id,
         date: String(o.observed_at ?? '').slice(0, 10),

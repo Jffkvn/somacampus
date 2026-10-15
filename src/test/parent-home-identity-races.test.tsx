@@ -8,7 +8,7 @@ vi.mock('../modules/parent/parentService', () => ({ parentService: { getParentCh
 import { ParentHomePage } from '../modules/parent/ParentHomePage';
 const child = (id: string, name: string) => ({ studentId: id, name, admission: id, class: 'Year 2' });
 const a = child('child-a', 'Amina'); const b = child('child-b', 'Ben');
-const overview = (who: typeof a, note: string) => ({ child: who, academic: { studentId: who.studentId, recentLessonNotes: [{ date: '2026-10-13', subjectName: 'Science', visibleNote: note }], observations: [], assignments: [] }, attendance: { studentId: who.studentId, percentage: 100, total: 1, present: 1, absent: 0, late: 0, excused: 0, recentRecords: [] }, finance: null, activities: [] });
+const overview = (who: typeof a, note: string) => ({ child: who, academic: { studentId: who.studentId, recentLessonNotes: [], observations: [{ id: `obs-${who.studentId}`, date: '2026-10-13', teacherName: 'Sarah', text: note, subjectName: 'Science' }], assignments: [] }, attendance: { studentId: who.studentId, percentage: 100, total: 1, present: 1, absent: 0, late: 0, excused: 0, recentRecords: [] }, finance: null, activities: [] });
 function deferred<T>() { let resolve!: (value: T) => void; const promise = new Promise<T>((done) => { resolve = done; }); return { promise, resolve }; }
 beforeEach(() => { vi.clearAllMocks(); auth.schoolId = 'school-a'; auth.user = { id: 'guardian-a' }; mocks.online.mockResolvedValue(null); });
 afterEach(cleanup);

@@ -30,8 +30,10 @@ describe('parent overview independent reads', () => {
     try {
       await waitFor(() => expect(mocks.memberships).toHaveBeenCalledWith('school-a', { studentId: 'child-a' }));
       expect(mocks.finance).toHaveBeenCalledWith('child-a');
-      for (const table of ['student_submissions', 'teacher_observations', 'lessons']) expect(mocks.from).toHaveBeenCalledWith(table);
-      for (const table of ['student_attendance_records', 'student_submissions', 'teacher_observations', 'lessons']) expect(calls).toContainEqual({ table, column: 'school_id', value: 'school-a' });
+      for (const table of ['student_submissions', 'teacher_observations']) expect(mocks.from).toHaveBeenCalledWith(table);
+      // Class lesson notes are for leadership and teachers, not parents.
+      expect(mocks.from).not.toHaveBeenCalledWith('lessons');
+      for (const table of ['student_attendance_records', 'student_submissions', 'teacher_observations']) expect(calls).toContainEqual({ table, column: 'school_id', value: 'school-a' });
     } finally { finishAttendance({ data: [], error: null }); }
     expect((await overview)?.child.studentId).toBe('child-a');
   });

@@ -343,27 +343,12 @@ export const ParentHomePage: React.FC = () => {
                 <CardTitle>
                   <span className="inline-flex items-center gap-2"><BookOpen className="w-4 h-4 text-primary" /> Learning</span>
                 </CardTitle>
-                <CardDescription>Recent class notes, teacher observations and assignments.</CardDescription>
+                <CardDescription>Notes from teachers about your child, and assignments.</CardDescription>
               </div>
             </CardHeader>
             <CardContent className="space-y-5">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Recent lesson notes</p>
-                {overview.academic.recentLessonNotes.length === 0 ? (
-                  <p className="text-sm text-slate-400">No lesson notes yet.</p>
-                ) : (
-                  <ul className="space-y-2">
-                    {overview.academic.recentLessonNotes.map((n, i) => (
-                      <li key={`${n.date}-${i}`} className="text-sm bg-slate-50 border border-slate-100 rounded-xl px-4 py-3">
-                        <p className="font-semibold text-slate-800">{n.subjectName} <span className="font-normal text-slate-400">• {n.date}</span></p>
-                        <p className="text-slate-600 mt-0.5">{n.visibleNote}</p>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Teacher observations</p>
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Notes from teachers</p>
                 {overview.academic.observations.length === 0 ? (
                   <p className="text-sm text-slate-400">No observations shared yet.</p>
                 ) : (

@@ -14,7 +14,7 @@ CREATE TEMP TABLE lr AS SELECT
   gen_random_uuid() year_id, gen_random_uuid() term_id, gen_random_uuid() timetable_id,
   gen_random_uuid() class_id, gen_random_uuid() other_class_id, gen_random_uuid() subject_id,
   gen_random_uuid() started_entry, gen_random_uuid() later_entry, gen_random_uuid() other_day_entry,
-  gen_random_uuid() pupil_id, gen_random_uuid() other_pupil_id;
+  gen_random_uuid() pupil_id, gen_random_uuid() other_pupil_id, gen_random_uuid() old_timetable_id, gen_random_uuid() old_entry;
 GRANT SELECT ON lr TO authenticated;
 
 DO $f$
@@ -42,6 +42,9 @@ BEGIN
     (f.started_entry,f.timetable_id,f.class_id,f.subject_id,f.teacher_id,dow,(local_now - interval '20 minutes')::time,(local_now + interval '20 minutes')::time),
     (f.later_entry,f.timetable_id,f.class_id,f.subject_id,f.teacher_id,dow,(local_now + interval '60 minutes')::time,(local_now + interval '100 minutes')::time),
     (f.other_day_entry,f.timetable_id,f.class_id,f.subject_id,f.teacher_id,(dow % 7) + 1,'08:00','09:00');
+  INSERT INTO public.timetables(id,school_id,term_id,name,is_active,status) VALUES (f.old_timetable_id,f.school_id,f.term_id,'Old timetable',false,'archived');
+  INSERT INTO public.timetable_entries(id,timetable_id,class_id,subject_id,teacher_id,day_of_week,start_time,end_time) VALUES
+    (f.old_entry,f.old_timetable_id,f.class_id,f.subject_id,f.teacher_id,dow,(local_now - interval '20 minutes')::time,(local_now + interval '20 minutes')::time);
   -- Parent of a pupil in the class, and a parent of a pupil in another class.
   INSERT INTO public.people(auth_user_id,first_name,last_name) VALUES (f.parent_uid,'Par','Ent') RETURNING id INTO pid;
   INSERT INTO public.people(first_name,last_name) VALUES ('Pu','Pil') RETURNING id INTO adoption;
@@ -77,6 +80,10 @@ BEGIN
     IF SQLERRM NOT LIKE 'This lesson starts at %' THEN RAISE; END IF;
   END;
   BEGIN
+    PERFORM public.record_lesson(f.old_entry,'completed','Old timetable','');
+    RAISE EXCEPTION 'TEST_FAILURE: a lesson from an archived timetable was recorded';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+  BEGIN
     PERFORM public.record_lesson(f.other_day_entry,'completed','Wrong day','');
     RAISE EXCEPTION 'TEST_FAILURE: another day''s lesson was recorded today';
   EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
@@ -91,6 +98,7 @@ BEGIN
   IF (SELECT class_id<>f.class_id OR teacher_id<>f.teacher_id OR completed_at IS NULL OR lesson_date IS NULL FROM public.lessons WHERE id=lesson) THEN
     RAISE EXCEPTION 'TEST_FAILURE: the lesson did not take its details from the timetable and the server';
   END IF;
+  IF (SELECT count(*) FROM public.lessons WHERE id=lesson)<>1 THEN RAISE EXCEPTION 'TEST_FAILURE: the teacher cannot read their own lesson record'; END IF;
   BEGIN
     PERFORM public.record_lesson(f.started_entry,'completed','Again','');
     RAISE EXCEPTION 'TEST_FAILURE: the same lesson was recorded twice in a day';
@@ -110,7 +118,15 @@ BEGIN
     PERFORM public.record_lesson(f.later_entry,'completed','Not mine','');
     RAISE EXCEPTION 'TEST_FAILURE: a colleague recorded another teacher''s lesson';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
-  IF (SELECT count(*) FROM public.lessons WHERE id=lesson)<>1 THEN RAISE EXCEPTION 'TEST_FAILURE: a colleague cannot read the school''s lesson'; END IF;
+  IF (SELECT count(*) FROM public.lessons WHERE id=lesson)<>0 THEN RAISE EXCEPTION 'TEST_FAILURE: a teacher of other classes can read this class''s lesson record'; END IF;
+
+  -- Once assigned to the class and subject (for example as cover), the colleague reads it.
+  RESET ROLE;
+  INSERT INTO public.teacher_official_subjects(school_id,teacher_id,subject_id,appointed_at) VALUES (f.school_id,f.colleague_id,f.subject_id,CURRENT_DATE);
+  INSERT INTO public.teaching_allocations(school_id,academic_year_id,class_id,subject_id,teacher_id,status,allocation_source,effective_from)
+    VALUES (f.school_id,f.year_id,f.class_id,f.subject_id,f.colleague_id,'approved','human',CURRENT_DATE);
+  SET LOCAL ROLE authenticated;
+  IF (SELECT count(*) FROM public.lessons WHERE id=lesson)<>1 THEN RAISE EXCEPTION 'TEST_FAILURE: a teacher assigned to the class cannot read its lesson record'; END IF;
 
   PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',f.outsider_uid,'role','authenticated')::text,true);
   BEGIN
@@ -119,12 +135,11 @@ BEGIN
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   IF (SELECT count(*) FROM public.lessons WHERE school_id=f.school_id)<>0 THEN RAISE EXCEPTION 'TEST_FAILURE: another school can read the lessons'; END IF;
 
+  -- Lesson records are for leadership and the class's teachers, not parents (20261015000006).
   PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',f.parent_uid,'role','authenticated')::text,true);
-  IF (SELECT count(*) FROM public.lessons WHERE id=lesson)<>1 THEN RAISE EXCEPTION 'TEST_FAILURE: the parent of a pupil in the class cannot read the lesson note'; END IF;
-  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',f.other_parent_uid,'role','authenticated')::text,true);
-  IF (SELECT count(*) FROM public.lessons WHERE id=lesson)<>0 THEN RAISE EXCEPTION 'TEST_FAILURE: a parent of another class can read the lesson'; END IF;
+  IF (SELECT count(*) FROM public.lessons WHERE id=lesson)<>0 THEN RAISE EXCEPTION 'TEST_FAILURE: a parent can read the class lesson record'; END IF;
 
-  RAISE NOTICE 'PASS: not before it starts, not on another day, once a day; details from the timetable; only official goals of the subject; no direct insert or edit; colleague and other school cannot record; school staff and the class''s parents read, others do not';
+  RAISE NOTICE 'PASS: not from an archived timetable, not before it starts, not on another day, once a day; details from the timetable; only official goals of the subject; no direct insert or edit; colleague and other school cannot record; only the lesson''s teacher, teachers assigned to the class and leadership read; not other teachers or parents';
 END $t$;
 RESET ROLE;
 ROLLBACK;
