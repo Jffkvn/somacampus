@@ -393,8 +393,9 @@ ${goals.data.map((g) => `${g.code}: ${g.description}`).join('\n')}
 Tasks:
 1. For each unit, list the codes of the official goals it clearly teaches ("goalCodes"). Only use codes from the list above, exactly as written. If a unit matches none, give an empty list and say why in "note".
 2. "timing": short notes only where a unit looks clearly too long or too short for what it covers, or where the units do not fit the term. Leave it out otherwise.
-3. "order": short notes only where the order of units would make learning harder (for example a unit needs something taught in a later unit). Leave it out otherwise.
-4. "summary": two sentences at most, plain and encouraging, for a busy teacher. A school does not have to cover every goal of the year in one term.
+3. "order": short notes only where a unit needs something that is taught in a later unit of this plan. Leave it out otherwise.
+The teacher and the school decide the order. The curriculum lists goals by year, not by term or sequence: teachers often bring related topics together so pupils build on what they have just learnt, and that is a good reason. Never suggest moving a unit to follow the curriculum's order, another term or a published scheme.
+4. "summary": two sentences at most, plain and encouraging, for a busy teacher. A school does not have to cover every goal of the year in one term; goals not in this plan may be planned for another term.
 Never invent goals or codes. Do not rewrite the teacher's plan. Plain text only: no markdown or HTML.
 Return strictly JSON: {"summary":"string","units":[{"unitNumber":1,"goalCodes":["2Nc.01"],"note":"string"}],"timing":["string"],"order":["string"]}.`;
       const parsed = TermPlanCheckEdgeSchema.safeParse(await callProviderJson(provider, prompt, null, 4000, globalThis.fetch, 90000));

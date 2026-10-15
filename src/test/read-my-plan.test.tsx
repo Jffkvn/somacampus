@@ -192,5 +192,7 @@ describe('check my plan: who may check (server guard)', () => {
     expect(source).toMatch(/Only codes from the official list survive; the wording always comes from the database/);
     expect(source).toMatch(/\.eq\('is_authoritative', true\)/);
     expect(source).toMatch(/Never invent goals or codes/);
+    // Teachers decide the order: the AI never pushes the curriculum's sequence.
+    expect(source).toMatch(/Never suggest moving a unit to follow the curriculum's order/);
   });
 });

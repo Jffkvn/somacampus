@@ -57,6 +57,7 @@ export const PlanCheckPanel: React.FC<{
           <div role="status" className="text-sm rounded-lg border border-warning-border bg-warning-tint text-warning-text p-3 space-y-1">
             <p className="font-semibold">These are AI suggestions and can be wrong.</p>
             <p>Read each one against the goal's wording before linking it. Nothing changes in your plan unless you press "Link to this unit".</p>
+            <p>You and the school decide the order of topics. The curriculum says what to teach in the year, not in which term.</p>
             {result.ignoredCodes > 0 && <p>{result.ignoredCodes} suggested code(s) were not official goals and were left out.</p>}
           </div>
           {result.summary && <p className="text-sm text-ink">{result.summary}</p>}
