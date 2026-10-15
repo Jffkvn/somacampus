@@ -89,6 +89,8 @@ describe('term plan drafting and approval', () => {
     expect(await screen.findByText(/Add a note so the teacher knows/)).toBeInTheDocument();
     expect(mocks.decide).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    // Cancelling the return also clears its message.
+    expect(screen.queryByText(/Add a note so the teacher knows/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Approve plan/i }));
     await waitFor(() => expect(mocks.decide).toHaveBeenCalledWith('plan-1', 'approve', undefined));
   });

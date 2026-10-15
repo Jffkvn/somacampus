@@ -8,7 +8,7 @@ SET LOCAL statement_timeout = '12s';
 
 CREATE TEMP TABLE lr AS SELECT
   gen_random_uuid() school_id, gen_random_uuid() other_school_id,
-  gen_random_uuid() teacher_uid, gen_random_uuid() colleague_uid, gen_random_uuid() outsider_uid,
+  gen_random_uuid() teacher_uid, gen_random_uuid() colleague_uid, gen_random_uuid() principal_uid, gen_random_uuid() outsider_uid,
   gen_random_uuid() parent_uid, gen_random_uuid() other_parent_uid,
   gen_random_uuid() teacher_id, gen_random_uuid() colleague_id,
   gen_random_uuid() year_id, gen_random_uuid() term_id, gen_random_uuid() timetable_id,
@@ -29,7 +29,7 @@ BEGIN
   INSERT INTO public.academic_years(id,school_id,name,start_date,end_date) VALUES (f.year_id,f.school_id,'Year','2026-01-01','2026-12-31');
   INSERT INTO public.terms(id,academic_year_id,name,term_number,start_date,end_date) VALUES (f.term_id,f.year_id,'Term',1,'2026-01-01','2026-12-31');
   INSERT INTO public.user_roles(user_id,school_id,role_id) VALUES (f.teacher_uid,f.school_id,'teacher'),(f.colleague_uid,f.school_id,'teacher'),
-    (f.outsider_uid,f.other_school_id,'principal'),(f.parent_uid,f.school_id,'parent'),(f.other_parent_uid,f.school_id,'parent');
+    (f.outsider_uid,f.other_school_id,'principal'),(f.principal_uid,f.school_id,'principal'),(f.parent_uid,f.school_id,'parent'),(f.other_parent_uid,f.school_id,'parent');
   INSERT INTO public.people(auth_user_id,first_name,last_name) VALUES (f.teacher_uid,'T','One') RETURNING id INTO pid;
   INSERT INTO public.employees(id,person_id,school_id,employee_number,is_teacher) VALUES (f.teacher_id,pid,f.school_id,'QA-L1',true);
   INSERT INTO public.people(auth_user_id,first_name,last_name) VALUES (f.colleague_uid,'T','Two') RETURNING id INTO pid;
@@ -158,6 +158,14 @@ BEGIN
   SET LOCAL ROLE authenticated;
   IF (SELECT count(*) FROM public.lessons WHERE id=lesson)<>1 THEN RAISE EXCEPTION 'TEST_FAILURE: a teacher assigned to the class cannot read its lesson record'; END IF;
 
+  -- Leadership reads lesson records but does not record a teacher's lesson.
+  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',f.principal_uid,'role','authenticated')::text,true);
+  BEGIN
+    PERFORM public.record_lesson(f.other_day_entry,'completed','On behalf','', NULL, NULL, NULL, '{}', ((now() AT TIME ZONE 'Africa/Kampala')::date - 6));
+    RAISE EXCEPTION 'TEST_FAILURE: the principal recorded a teacher''s lesson';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  IF (SELECT count(*) FROM public.lessons WHERE id=lesson)<>1 THEN RAISE EXCEPTION 'TEST_FAILURE: the principal cannot read the lesson record'; END IF;
+
   PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',f.outsider_uid,'role','authenticated')::text,true);
   BEGIN
     PERFORM public.record_lesson(f.later_entry,'completed','Other school','');
@@ -169,7 +177,7 @@ BEGIN
   PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',f.parent_uid,'role','authenticated')::text,true);
   IF (SELECT count(*) FROM public.lessons WHERE id=lesson)<>0 THEN RAISE EXCEPTION 'TEST_FAILURE: a parent can read the class lesson record'; END IF;
 
-  RAISE NOTICE 'PASS: units of the class''s own plan only; up to 7 days late and marked late, not before the lesson was timetabled, not 14 days or future; not from an archived timetable, not before it starts, not on another day, once a day; details from the timetable; only official goals of the subject; no direct insert or edit; colleague and other school cannot record; only the lesson''s teacher, teachers assigned to the class and leadership read; not other teachers or parents';
+  RAISE NOTICE 'PASS: only the lesson''s teacher records (leadership reads); units of the class''s own plan only; up to 7 days late and marked late, not before the lesson was timetabled, not 14 days or future; not from an archived timetable, not before it starts, not on another day, once a day; details from the timetable; only official goals of the subject; no direct insert or edit; colleague and other school cannot record; only the lesson''s teacher, teachers assigned to the class and leadership read; not other teachers or parents';
 END $t$;
 RESET ROLE;
 ROLLBACK;

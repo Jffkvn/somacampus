@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { getLessonContext, submitLesson } from './lessonService';
+import { getLessonContext, submitLesson, getRecordedLesson, type RecordedLesson } from './lessonService';
+import { resolveMyEmployeeId } from '../auth/identity';
 import { getDailyAttendanceCoverage, type DailyAttendanceCoverage } from '../teacher/attendanceCoverage';
 import { resolveCockpitAttendanceStrip, formatCockpitStripMessage } from './cockpitAttendance';
 import { toHHMM, toLocalYYYYMMDD } from '../teacher/scheduleUtils';
@@ -43,6 +44,8 @@ export const LessonCockpitPage: React.FC = () => {
 
   const [context, setContext] = useState<LessonContext | null>(null);
   const [coverage, setCoverage] = useState<DailyAttendanceCoverage | null>(null);
+  const [recorded, setRecorded] = useState<RecordedLesson | null>(null);
+  const [isOwnLesson, setIsOwnLesson] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -71,6 +74,11 @@ export const LessonCockpitPage: React.FC = () => {
         setLoadError(null);
         const ctx = await getLessonContext(entryId, lessonDate);
         if (cancelled) return;
+        // Only the lesson's own teacher records it; anyone else (school leadership) reads it.
+        const [me, existing] = await Promise.all([resolveMyEmployeeId(ctx.schoolId), getRecordedLesson(entryId, lessonDate)]);
+        if (cancelled) return;
+        setIsOwnLesson(Boolean(me) && me === ctx.teacherId);
+        setRecorded(existing);
         setContext(ctx);
         // Daily attendance belongs to today; a late record does not change it.
         if (!isLate) {
@@ -124,6 +132,34 @@ export const LessonCockpitPage: React.FC = () => {
           </div>
         </CardContent>
       </Card>
+    );
+  }
+
+  if (recorded || !isOwnLesson) {
+    const OUTCOME: Record<LessonStatus, string> = { completed: 'Completed', partial: 'Partial', not_completed: 'Not completed', struggled: 'Class struggled', advanced: 'Advanced' };
+    return (
+      <div className="space-y-6 animate-in fade-in duration-300">
+        <PageHeader eyebrow={isLate ? `Lesson of ${longDate(lessonDate)}` : 'Lesson'} title={`${context.className} • ${context.subjectName}`}
+          description={`${context.startTime} – ${context.endTime}${context.roomName ? ` • ${context.roomName}` : ''} • ${context.teacherName}`} />
+        <Card>
+          <CardHeader>
+            <CardTitle>{recorded ? 'Lesson record' : 'Not recorded yet'}</CardTitle>
+            {recorded && <StatusPill status={recorded.recordedLate ? 'pending' : 'success'} label={recorded.recordedLate ? 'Recorded late' : 'Recorded'} />}
+          </CardHeader>
+          <CardContent className="space-y-3 text-sm">
+            {!recorded ? <p className="text-slate-600">{context.teacherName} records this lesson after it has started. Only the teacher of the lesson can record it.</p> : <>
+              <p><span className="font-semibold">How it went:</span> {OUTCOME[recorded.status] ?? recorded.status}</p>
+              {recorded.whatWasTaught && <p><span className="font-semibold">What was taught:</span> {recorded.whatWasTaught}</p>}
+              {recorded.goals.length > 0 && <div><p className="font-semibold">Goals taught</p><ul className="list-disc pl-5">{recorded.goals.map((g) => <li key={g.code}><span className="font-mono font-bold text-primary">{g.code}</span> {g.description}</li>)}</ul></div>}
+              {recorded.visibleNote && <p><span className="font-semibold">Lesson note:</span> {recorded.visibleNote}</p>}
+              {recorded.submittedAt && <p className="text-slate-500">Recorded {new Date(recorded.submittedAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}{recorded.recordedLate ? ', after the lesson day' : ''}.</p>}
+            </>}
+            <Link to={isOwnLesson ? '/teacher/today' : '/teaching/lessons'} className="inline-flex text-sm font-semibold text-primary hover:underline">
+              {isOwnLesson ? 'Back to Today view' : 'Back to lessons'}
+            </Link>
+          </CardContent>
+        </Card>
+      </div>
     );
   }
 

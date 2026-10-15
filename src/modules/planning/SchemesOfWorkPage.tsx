@@ -159,7 +159,7 @@ export const SchemesOfWorkPage: React.FC = () => {
                       </label>
                       <div className="flex gap-2">
                         <Button variant="outline" isLoading={deciding === scheme.id} onClick={() => void decide(scheme, 'return')}>Return to teacher</Button>
-                        <Button variant="ghost" onClick={() => { setReturning(null); setReturnNote(''); }}>Cancel</Button>
+                        <Button variant="ghost" onClick={() => { setReturning(null); setReturnNote(''); setDecisionError(null); }}>Cancel</Button>
                       </div>
                     </div>
                   ) : (

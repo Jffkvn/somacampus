@@ -212,3 +212,29 @@ export async function submitLesson(
 
   return { lessonId };
 }
+
+/** A lesson already recorded for its day, as school leadership and the teacher read it. */
+export interface RecordedLesson {
+  status: LessonSubmission['status'];
+  whatWasTaught: string | null;
+  visibleNote: string;
+  recordedLate: boolean;
+  submittedAt: string | null;
+  goals: Array<{ code: string; description: string }>;
+}
+
+/** The record for a timetabled lesson on a given day, if there is one. Private reflections are never included. */
+export async function getRecordedLesson(timetableEntryId: string, lessonDate: string): Promise<RecordedLesson | null> {
+  const { data, error } = await supabase.from('lessons')
+    .select('id, lesson_status, what_was_taught, visible_lesson_note, recorded_late, submitted_at, lesson_learning_objectives(learning_objectives(code, description))')
+    .eq('timetable_entry_id', timetableEntryId).eq('lesson_date', lessonDate).maybeSingle();
+  if (error) throw new Error(`The lesson record could not be loaded: ${error.message}`);
+  if (!data) return null;
+  const links = (Array.isArray((data as any).lesson_learning_objectives) ? (data as any).lesson_learning_objectives : []) as any[];
+  return {
+    status: (data as any).lesson_status, whatWasTaught: (data as any).what_was_taught ?? null, visibleNote: (data as any).visible_lesson_note ?? '',
+    recordedLate: Boolean((data as any).recorded_late), submittedAt: (data as any).submitted_at ?? null,
+    goals: links.map((l) => (Array.isArray(l.learning_objectives) ? l.learning_objectives[0] : l.learning_objectives))
+      .filter(Boolean).map((g: any) => ({ code: g.code, description: g.description })),
+  };
+}

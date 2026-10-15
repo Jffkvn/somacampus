@@ -48,7 +48,7 @@ export const TermProgressPanel: React.FC<{ schemeId: string; canRecord: boolean;
           <CardTitle>Term progress</CardTitle>
           <p className="text-sm text-text-muted mt-1">
             {progress.termOver ? `${progress.termName} has ended.` : progress.weekNumber ? `${progress.termName}, week ${progress.weekNumber}.` : `${progress.termName} has not started.`}
-            {' '}{t.goals ? `${t.taught} of ${t.goals} planned goals taught` : `${t.unitsTaught} of ${progress.units.length} units taught`}
+            {' '}{t.goals ? `${t.taught} of ${t.goals} planned goal${t.goals === 1 ? '' : 's'} taught` : `${t.unitsTaught} of ${progress.units.length} unit${progress.units.length === 1 ? '' : 's'} taught`}
             {t.moved ? ` · ${t.moved} moved to a later term` : ''}
             {' · '}{t.unitsBehind ? `${t.unitsBehind} unit${t.unitsBehind === 1 ? '' : 's'} behind` : 'on track'}
             {' · '}{progress.lessonsRecorded} lesson{progress.lessonsRecorded === 1 ? '' : 's'} recorded
@@ -105,7 +105,7 @@ export const PlanProgressLine: React.FC<{ schemeId: string }> = ({ schemeId }) =
   const t = progress.totals;
   return (
     <p className="text-sm text-text-muted">
-      {t.goals ? `${t.taught} of ${t.goals} goals taught` : `${t.unitsTaught} of ${progress.units.length} units taught`}
+      {t.goals ? `${t.taught} of ${t.goals} goal${t.goals === 1 ? '' : 's'} taught` : `${t.unitsTaught} of ${progress.units.length} unit${progress.units.length === 1 ? '' : 's'} taught`}
       {t.moved ? ` · ${t.moved} moved` : ''}
       {' · '}
       <span className={t.unitsBehind ? 'font-semibold text-warning-text' : 'font-semibold text-success-text'}>
