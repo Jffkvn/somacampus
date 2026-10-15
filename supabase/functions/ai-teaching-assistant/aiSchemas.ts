@@ -184,3 +184,9 @@ export const TermPlanCheckEdgeSchema = z.object({
   timing: z.array(z.string().trim().min(1).max(300)).max(10).optional(),
   order: z.array(z.string().trim().min(1).max(300)).max(10).optional(),
 }).strict();
+
+// Lesson notes copied from a photo of the teacher's handwriting, word for word.
+export const LessonNotesReadingEdgeSchema = z.object({
+  text: z.string().max(6000),
+  questions: z.array(z.string().trim().min(1).max(200)).max(10).optional(),
+}).strict();

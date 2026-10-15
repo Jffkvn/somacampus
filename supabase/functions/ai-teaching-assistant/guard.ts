@@ -33,11 +33,16 @@ export interface GroundingStore {
   objectiveMatchesTeachingContext?(schoolId: string, classId: string, subjectId: string, objectiveId: string, code: string): Promise<boolean>;
   classMatchesWorksheetLevel?(schoolId: string, classId: string, level: string): Promise<boolean>;
   getScheme?(schemeId: string): Promise<{ schoolId: string; status: string; createdByEmployeeId: string | null } | null>;
+  getTimetableEntry?(entryId: string): Promise<{ schoolId: string; teacherId: string } | null>;
 }
 
 /** Photos of plan pages, already reduced in size by the app. */
 export const TERM_PLAN_MAX_PAGES = 4;
 export const TERM_PLAN_MAX_PAGE_CHARS = 3_000_000;
+/** Lesson notes: up to 2 photos, or one voice recording of a few minutes. */
+export const LESSON_NOTE_MAX_PAGES = 2;
+export const LESSON_NOTE_MAX_AUDIO_CHARS = 4_000_000;
+export const AUDIO_DATA_URL = /^data:audio\/(webm|mp4|mpeg|mp3|wav|x-m4a|m4a)(;[a-z]+=[^;,]+)*;base64,[A-Za-z0-9+/=]+$/;
 
 import { HttpError } from './httpError.ts';
 export { HttpError } from './httpError.ts';
@@ -113,7 +118,7 @@ export async function authorizeAndValidate(
   const schoolId = ids.schoolId;
 
   const roles = await store.getUserRoles(userId);
-  const teachingDraft = ['generate_worksheet', 'generate_assignment', 'generate_assignment_draft', 'read_term_plan', 'check_term_plan'].includes(action);
+  const teachingDraft = ['generate_worksheet', 'generate_assignment', 'generate_assignment_draft', 'read_term_plan', 'check_term_plan', 'read_lesson_notes', 'transcribe_lesson_note'].includes(action);
   const staffRoles = ['teacher', 'admin', 'principal', 'director'];
   const match = roles.find((r) => r.school_id === schoolId && (!teachingDraft || staffRoles.includes(r.role_id)));
   if (!match) {
@@ -185,6 +190,28 @@ export async function authorizeAndValidate(
     if (!callerEmployeeId || !await store.canTeachClassSubject(callerEmployeeId, schoolId, ids.classId, ids.subjectId)) {
       throw new HttpError(403, "TEACHING_ALLOCATION_REQUIRED", "This class and subject are not assigned to you.");
     }
+  }
+
+  // Lesson notes (photo or voice): the lesson's own teacher or the school's principal or admin.
+  if (action === 'read_lesson_notes' || action === 'transcribe_lesson_note') {
+    const entryId = asString(payload.timetableEntryId);
+    const entry = entryId && store.getTimetableEntry ? await store.getTimetableEntry(entryId) : null;
+    if (!entry || entry.schoolId !== schoolId) throw new HttpError(403, 'TENANT_MISMATCH', 'This lesson is not in your school.');
+    const leader = roles.some((r) => r.school_id === schoolId && ['admin', 'principal'].includes(r.role_id));
+    if (!leader && (!callerEmployeeId || entry.teacherId !== callerEmployeeId)) {
+      throw new HttpError(403, 'LESSON_NOT_YOURS', 'Only the teacher of this lesson, or school leadership, can add its notes.');
+    }
+    if (action === 'read_lesson_notes') {
+      const pages = payload.pages;
+      if (!Array.isArray(pages) || pages.length < 1 || pages.length > LESSON_NOTE_MAX_PAGES
+        || pages.some((pg: unknown) => typeof pg !== 'string' || pg.length > TERM_PLAN_MAX_PAGE_CHARS
+          || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(pg))) {
+        throw new HttpError(400, 'INVALID_NOTE_PAGES', `Send 1 or ${LESSON_NOTE_MAX_PAGES} photos of your notes.`);
+      }
+    } else if (typeof payload.audio !== 'string' || payload.audio.length > LESSON_NOTE_MAX_AUDIO_CHARS || !AUDIO_DATA_URL.test(payload.audio)) {
+      throw new HttpError(400, 'INVALID_AUDIO', 'Send one voice recording of up to three minutes.');
+    }
+    return { schoolId, roleId: match.role_id, teacherId: callerEmployeeId };
   }
 
   // Check my plan: the plan's author (at any stage) or the school's principal or admin.

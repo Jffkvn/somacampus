@@ -14,6 +14,7 @@ import { LoadingState } from '../../components/ui/LoadingState';
 import { AlertCircle, CheckCircle2, ArrowLeft, Sparkles, AlertTriangle, Lightbulb, BookOpen } from 'lucide-react';
 import { ObjectiveQuickChangeModal } from './ObjectiveQuickChangeModal';
 import { LessonPlanTicks } from '../planning/LessonPlanTicks';
+import { LessonNoteHelpers } from './LessonNoteHelpers';
 
 type LessonStatus = LessonSubmission['status'];
 
@@ -452,6 +453,11 @@ export const LessonCockpitPage: React.FC = () => {
                 ))}
               </div>
             </fieldset>
+
+            <LessonNoteHelpers schoolId={context.schoolId} timetableEntryId={entryId} disabled={isSubmitting}
+              onUse={(target, text) => (target === 'taught'
+                ? setWhatWasTaught((t) => (t.trim() ? `${t.trim()}\n${text}` : text))
+                : setVisibleLessonNote((t) => (t.trim() ? `${t.trim()}\n${text}` : text)))} />
 
             <div>
               <label htmlFor="cockpit-what-taught" className="block text-xs font-bold text-slate-800 mb-1">

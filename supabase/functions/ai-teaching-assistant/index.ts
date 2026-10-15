@@ -17,6 +17,7 @@ import {
 import {
   resolveProviderFromSecrets,
   callProviderJson,
+  transcribeAudio,
   invalidAiOutputError,
   type ProviderConfig,
 } from "./provider.ts";
@@ -26,6 +27,7 @@ import {
   WORKSHEET_PICTURE_NAMES,
   TermPlanReadingEdgeSchema,
   TermPlanCheckEdgeSchema,
+  LessonNotesReadingEdgeSchema,
   ObservationDraftEdgeSchema,
   InterventionDraftEdgeSchema,
 } from "./aiSchemas.ts";
@@ -59,7 +61,9 @@ interface RequestPayload {
     | "timetable_explain"
     | "regenerate_exam_question"
     | "read_term_plan"
-    | "check_term_plan";
+    | "check_term_plan"
+    | "read_lesson_notes"
+    | "transcribe_lesson_note";
   payload: Record<string, any>;
 }
 
@@ -215,6 +219,12 @@ function buildStore(): GroundingStore {
       const year = String(cls.data.stage_level).trim().match(/^(?:(?:stage|year|primary|p)\s*)?([1-6])(?:\b|$)/i);
       return !mapping.error && !stage.error && Boolean(mapping.data?.length) && Boolean(year) && stage.data?.stage_number === Number(year?.[1]);
     },
+    async getTimetableEntry(entryId: string) {
+      const { data, error } = await admin.from('timetable_entries').select('teacher_id, timetables(school_id)').eq('id', entryId).maybeSingle();
+      const tt = Array.isArray(data?.timetables) ? data?.timetables[0] : data?.timetables;
+      if (error || !data || !tt) return null;
+      return { schoolId: (tt as { school_id: string }).school_id, teacherId: data.teacher_id as string };
+    },
     async getScheme(schemeId: string) {
       const { data, error } = await admin.from('schemes_of_work').select('school_id, status, created_by_employee_id').eq('id', schemeId).maybeSingle();
       if (error || !data) return null;
@@ -352,6 +362,31 @@ Title max120 characters, instructions max1200, each prompt max800, teacherNotes 
         throw invalidAiOutputError(`Worksheet content was invalid (${where}).`);
       }
       return json({ ...parsed.data, provider: provider.provider, isAiDrafted: true, requiresHumanApproval: true, status: 'draft', approvalState: 'unreviewed' });
+    }
+
+    if (action === 'read_lesson_notes' || action === 'transcribe_lesson_note') {
+      const admin = createClient(supabaseUrl(), serviceRoleKey());
+      const entry = await admin.from('timetable_entries').select('classes(name), subjects(name)').eq('id', payload.timetableEntryId).maybeSingle();
+      const pick = (v: unknown) => (Array.isArray(v) ? v[0] : v) as { name?: string } | null;
+      const context = `${pick(entry.data?.subjects)?.name ?? 'a'} lesson for ${pick(entry.data?.classes)?.name ?? 'a primary class'}`;
+      if (action === 'transcribe_lesson_note') {
+        const text = await transcribeAudio(provider, Deno.env.get('OPENAI_TRANSCRIBE_MODEL'), payload.audio,
+          `A primary school teacher's spoken notes about a ${context}: what was taught and how it went.`);
+        return json({ text: text.slice(0, 6000), provider: provider.provider, requiresHumanApproval: true });
+      }
+      const pages: string[] = payload.pages;
+      const prompt = `A primary school teacher has photographed their handwritten notes about a ${context}.
+Copy the notes word for word, in the order written, keeping line breaks between separate points.
+Rules:
+- Do not add, remove, correct, summarise or improve anything. Keep the teacher's own words and spelling of names.
+- If a word cannot be read, write [?] in its place. Do not guess.
+- In "questions", ask about anything unclear, one short question each (for example "Is this word 'subtraction' or 'substitution'?"). Leave it out if everything is clear.
+- If the photo is not handwritten notes, return an empty "text" and say so in "questions".
+- Plain text only: no markdown or HTML.
+Return strictly JSON: {"text":"string","questions":["string"]}.`;
+      const parsed = LessonNotesReadingEdgeSchema.safeParse(await callProviderJson(provider, prompt, pages, 3000, globalThis.fetch, 60000));
+      if (!parsed.success) throw invalidAiOutputError('Lesson notes reading was invalid.');
+      return json({ ...parsed.data, provider: provider.provider, requiresHumanApproval: true });
     }
 
     if (action === 'check_term_plan') {

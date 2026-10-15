@@ -166,3 +166,43 @@ export async function callProviderJson(
   try { return JSON.parse(rawText); }
   catch { throw invalidAiOutputError('provider content was not valid JSON'); }
 }
+
+/**
+ * Speech to text with OpenAI (the audio is sent once and not kept). The model is
+ * configured by OPENAI_TRANSCRIBE_MODEL; it is never assumed.
+ */
+export async function transcribeAudio(
+  cfg: ProviderConfig,
+  model: string | undefined | null,
+  audioDataUrl: string,
+  prompt: string,
+  fetcher: typeof fetch = globalThis.fetch,
+): Promise<string> {
+  if (cfg.provider !== 'openai') throw new HttpError(501, 'AI_TRANSCRIBE_UNSUPPORTED', 'Voice notes need the OpenAI provider.');
+  const chosen = (model ?? '').trim();
+  if (!chosen) throw new HttpError(503, 'AI_TRANSCRIBE_UNCONFIGURED', 'Voice notes are not set up: OPENAI_TRANSCRIBE_MODEL is missing.');
+  const comma = audioDataUrl.indexOf(',');
+  const mime = audioDataUrl.slice(5, audioDataUrl.indexOf(';'));
+  const ext = ({ 'audio/webm': 'webm', 'audio/mp4': 'mp4', 'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/wav': 'wav', 'audio/x-m4a': 'm4a', 'audio/m4a': 'm4a' } as Record<string, string>)[mime] ?? 'webm';
+  const binary = atob(audioDataUrl.slice(comma + 1));
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  const form = new FormData();
+  form.append('file', new Blob([bytes], { type: mime }), `note.${ext}`);
+  form.append('model', chosen);
+  if (prompt) form.append('prompt', prompt);
+  let response: Response;
+  try {
+    response = await fetcher('https://api.openai.com/v1/audio/transcriptions', {
+      method: 'POST', signal: AbortSignal.timeout(90000), headers: { Authorization: `Bearer ${cfg.apiKey}` }, body: form,
+    });
+  } catch (error) {
+    const timeout = error instanceof Error && ['TimeoutError', 'AbortError'].includes(error.name);
+    throw geminiTransportError(timeout ? 'request timed out' : 'network request failed');
+  }
+  if (!response.ok) throw geminiTransportError(`HTTP ${response.status}`);
+  let body: any;
+  try { body = await response.json(); } catch { throw invalidAiOutputError('transcription was not valid JSON'); }
+  if (typeof body?.text !== 'string') throw invalidAiOutputError('transcription had no text');
+  return body.text.trim();
+}

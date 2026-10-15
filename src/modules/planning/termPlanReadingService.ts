@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { supabase } from '@/lib/supabase';
 import type { TermPlanFile } from './termPlanFileService';
+import { imageToDataUrl } from '@/lib/imageDataUrl';
 
 /** Mirrors TermPlanReadingEdgeSchema in supabase/functions/ai-teaching-assistant/aiSchemas.ts. */
 const ReadUnitSchema = z.object({
@@ -15,8 +16,6 @@ export const TERM_PLAN_READ_MAX_PAGES = 8;
 /** Pages sent to the AI in one request; longer plans are read in parts. */
 const PAGES_PER_REQUEST = 4;
 const MAX_UNITS = 20;
-const PAGE_LONG_SIDE = 1600;
-const PAGE_MAX_CHARS = 3_000_000;
 const READABLE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 /** A unit row as the teacher edits it. Weeks are text so an unread week can stay empty until filled. */
@@ -45,24 +44,10 @@ export function checkUnitRows(rows: UnitRow[]): { units: Array<{ title: string; 
   return { units };
 }
 
-/** Reduces a photo so handwriting stays readable but the request stays small. */
 async function pageDataUrl(file: TermPlanFile): Promise<string> {
   const { data, error } = await supabase.storage.from('term-plans').download(file.storagePath);
   if (error || !data) throw new Error(`Page "${file.fileName}" could not be opened: ${error?.message ?? 'no file'}`);
-  const bitmap = await createImageBitmap(data);
-  const scale = Math.min(1, PAGE_LONG_SIDE / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('This browser cannot prepare the photo.');
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  const url = canvas.toDataURL('image/jpeg', 0.82);
-  if (url.length > PAGE_MAX_CHARS) throw new Error(`Page "${file.fileName}" is too large to read.`);
-  return url;
+  return imageToDataUrl(data, `Page "${file.fileName}"`);
 }
 
 async function readPart(schoolId: string, schemeId: string, pages: string[], firstPage: number) {
