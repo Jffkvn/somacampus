@@ -41,7 +41,9 @@ export const teachingFileService = {
   },
 
   /** A ready-made worksheet the teacher already has, added to the school library. */
-  async addWorksheetFile(input: { schoolId: string; authorName: string; title: string; level: string; subject: string; file: File }): Promise<AcademicResource> {
+  async addWorksheetFile(input: { schoolId: string; authorName: string; title: string; level: string; subject: string; file: File; rightsConfirmed: boolean }): Promise<AcademicResource> {
+    // Paid sites such as Twinkl do not allow their sheets to be hosted on school systems.
+    if (!input.rightsConfirmed) throw new Error('Confirm that you made this worksheet or have written permission to share it.');
     const title = input.title.trim();
     if (!title) throw new Error('Give the worksheet a title.');
     const path = await upload(input.schoolId, 'worksheets', input.file, WORKSHEET_TYPES, 15);
@@ -50,7 +52,7 @@ export const teachingFileService = {
       subject: input.subject.trim() || 'General learning', stageLevel: input.level, topic: title.slice(0, 200),
       curriculumObjectiveCode: 'TEACHER_TOPIC', curriculumObjectiveText: 'Teacher-uploaded worksheet. Not an official curriculum objective.',
       approvalState: 'teacher_approved', previewText: `Uploaded file: ${input.file.name}`.slice(0, 400),
-      fileUrl: path, tags: ['uploaded-worksheet', 'teacher-reviewed'],
+      fileUrl: path, tags: ['uploaded-worksheet', 'teacher-reviewed', 'sharing-rights-confirmed'],
     });
   },
 

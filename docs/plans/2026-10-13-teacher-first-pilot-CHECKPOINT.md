@@ -24,4 +24,10 @@ Migrations applied live with `supabase db push` and verified with rolled-back pr
 
 Migrations `20261014000003`, `20261014000004` applied live and proven by `supabase/tests/school_features_and_pupil_notes.sql`. Gate: 1,212 passed / 26 skipped.
 
-Still open: push/merge to GitHub `main`; Twinkl licence check before sharing uploaded sheets school-wide; "Read my plan" AI step for handwritten plans.
+- "Read my plan": on a draft term plan, the author (or leadership) presses Read my plan; up to 4 photo pages are reduced in the browser and read by the AI (`read_term_plan` in `ai-teaching-assistant`), which copies units only as written and marks unreadable words [?]. The teacher checks and edits every row; nothing is saved until Save. "Type the units" uses the same form without AI. PDFs are not read yet.
+- Fixed a pre-existing gap: any teacher of the school could add or change units on any term plan, including approved ones. Units now follow the plan's author while draft, or leadership; units are added through `add_term_plan_units` and cannot be deleted.
+- Twinkl licence check (terms read 15 October 2026): Twinkl's standard terms forbid sharing its materials on any digital platform (14.2), hosting downloads on any networked system (19.1.18) and giving them to AI services (14.4) without written permission. Uploading a worksheet now needs the teacher to confirm they made it or have written permission; paid-site sheets are printed from the website instead. Recorded as the `sharing-rights-confirmed` tag.
+
+Migration `20261015000001` applied live and proven by `supabase/tests/term_plan_units.sql`. AI function redeployed. Gate: 1,226 passed / 26 skipped.
+
+Still open: push/merge to GitHub `main`; a real "Read my plan" run on a teacher's handwritten plan photo.

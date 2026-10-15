@@ -107,11 +107,13 @@ const OPENAI_REASONING_HEADROOM_TOKENS = 2000;
 export async function callProviderJson(
   cfg: ProviderConfig,
   prompt: string,
-  photoDataUrl?: string | null,
+  photoDataUrl?: string | string[] | null,
   maxOutputTokens?: number,
   fetcher: typeof fetch = globalThis.fetch,
+  timeoutMs = 30000,
 ): Promise<unknown> {
-  const signal = AbortSignal.timeout(30000);
+  const signal = AbortSignal.timeout(timeoutMs);
+  const photos = (Array.isArray(photoDataUrl) ? photoDataUrl : photoDataUrl ? [photoDataUrl] : []);
   let response: Response;
   try {
     if (cfg.provider === 'openai') {
@@ -124,16 +126,16 @@ export async function callProviderJson(
         body: JSON.stringify({ model: cfg.model, response_format: { type: 'json_object' },
           reasoning_effort: 'low',
           ...(maxOutputTokens ? { max_completion_tokens: maxOutputTokens + OPENAI_REASONING_HEADROOM_TOKENS } : {}),
-          messages: [{ role: 'user', content: photoDataUrl
-            ? [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: photoDataUrl } }]
+          messages: [{ role: 'user', content: photos.length
+            ? [{ type: 'text', text: prompt }, ...photos.map((url) => ({ type: 'image_url', image_url: { url } }))]
             : prompt }],
         }),
       });
     } else {
       const parts: Array<Record<string, unknown>> = [{ text: prompt }];
-      if (photoDataUrl) parts.push({ inline_data: {
-        mime_type: photoDataUrl.slice(5, photoDataUrl.indexOf(';')) || 'image/jpeg',
-        data: photoDataUrl.slice(photoDataUrl.indexOf(',') + 1),
+      for (const photo of photos) parts.push({ inline_data: {
+        mime_type: photo.slice(5, photo.indexOf(';')) || 'image/jpeg',
+        data: photo.slice(photo.indexOf(',') + 1),
       } });
       response = await fetcher(`https://generativelanguage.googleapis.com/v1beta/models/${cfg.model}:generateContent?key=${cfg.apiKey}`, {
         method: 'POST', signal, headers: { 'Content-Type': 'application/json' },

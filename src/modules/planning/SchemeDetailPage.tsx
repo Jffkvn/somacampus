@@ -9,6 +9,7 @@ import { StatusPill } from '@/components/ui/StatusPill';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { academicPlanningService } from './academicPlanningService';
 import { TermPlanFiles } from './TermPlanFiles';
+import { PlanUnitsEditor } from './PlanUnitsEditor';
 import { useAuth } from '@/lib/authContext';
 import { resolveMyEmployeeId } from '../auth/identity';
 import type { SchemeOfWork, MediumTermPlan, TeachingSequence, LearningObjective } from '@/types/domain';
@@ -24,12 +25,13 @@ export const SchemeDetailPage: React.FC = () => {
 
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     async function loadScheme() {
       if (!schemeId) return;
       try {
-        setIsLoading(true);
+        if (reloadKey === 0) setIsLoading(true);
         const result = await academicPlanningService.getSchemeById(schemeId);
         if (!result) throw new Error('Scheme of work not found.');
         setData(result);
@@ -41,7 +43,7 @@ export const SchemeDetailPage: React.FC = () => {
     }
 
     loadScheme();
-  }, [schemeId]);
+  }, [schemeId, reloadKey]);
 
   useEffect(() => {
     let cancelled = false;
@@ -106,6 +108,10 @@ export const SchemeDetailPage: React.FC = () => {
 
       {schoolId && scheme.schoolId === schoolId && (
         <TermPlanFiles schoolId={schoolId} schemeId={scheme.id} canEdit={canEditFiles} />
+      )}
+
+      {schoolId && scheme.schoolId === schoolId && canEditFiles && (
+        <PlanUnitsEditor schoolId={schoolId} schemeId={scheme.id} onSaved={() => setReloadKey((k) => k + 1)} />
       )}
 
       {/* Units & Teaching Sequences Roadmap */}

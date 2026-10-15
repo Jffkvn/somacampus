@@ -32,7 +32,12 @@ export interface GroundingStore {
   canTeachClassSubject?(teacherId: string, schoolId: string, classId: string, subjectId: string): Promise<boolean>;
   objectiveMatchesTeachingContext?(schoolId: string, classId: string, subjectId: string, objectiveId: string, code: string): Promise<boolean>;
   classMatchesWorksheetLevel?(schoolId: string, classId: string, level: string): Promise<boolean>;
+  getScheme?(schemeId: string): Promise<{ schoolId: string; status: string; createdByEmployeeId: string | null } | null>;
 }
+
+/** Photos of plan pages, already reduced in size by the app. */
+export const TERM_PLAN_MAX_PAGES = 4;
+export const TERM_PLAN_MAX_PAGE_CHARS = 3_000_000;
 
 import { HttpError } from './httpError.ts';
 export { HttpError } from './httpError.ts';
@@ -108,7 +113,7 @@ export async function authorizeAndValidate(
   const schoolId = ids.schoolId;
 
   const roles = await store.getUserRoles(userId);
-  const teachingDraft = ['generate_worksheet', 'generate_assignment', 'generate_assignment_draft'].includes(action);
+  const teachingDraft = ['generate_worksheet', 'generate_assignment', 'generate_assignment_draft', 'read_term_plan'].includes(action);
   const staffRoles = ['teacher', 'admin', 'principal', 'director'];
   const match = roles.find((r) => r.school_id === schoolId && (!teachingDraft || staffRoles.includes(r.role_id)));
   if (!match) {
@@ -180,6 +185,25 @@ export async function authorizeAndValidate(
     if (!callerEmployeeId || !await store.canTeachClassSubject(callerEmployeeId, schoolId, ids.classId, ids.subjectId)) {
       throw new HttpError(403, "TEACHING_ALLOCATION_REQUIRED", "This class and subject are not assigned to you.");
     }
+  }
+
+  // Read my plan: only someone who may add units to this plan (its author while
+  // it is a draft, or the school's principal or admin) may have it read.
+  if (action === 'read_term_plan') {
+    const schemeId = asString(payload.schemeId);
+    const scheme = schemeId && store.getScheme ? await store.getScheme(schemeId) : null;
+    if (!scheme || scheme.schoolId !== schoolId) throw new HttpError(403, 'TENANT_MISMATCH', 'This term plan is not in your school.');
+    const leader = roles.some((r) => r.school_id === schoolId && ['admin', 'principal'].includes(r.role_id));
+    const author = scheme.status === 'draft' && Boolean(callerEmployeeId) && scheme.createdByEmployeeId === callerEmployeeId
+      && roles.some((r) => r.school_id === schoolId && r.role_id === 'teacher');
+    if (!leader && !author) throw new HttpError(403, 'TERM_PLAN_LOCKED', 'Only the teacher who wrote this draft plan, or school leadership, can do this.');
+    const pages = payload.pages;
+    if (!Array.isArray(pages) || pages.length < 1 || pages.length > TERM_PLAN_MAX_PAGES
+      || pages.some((pg: unknown) => typeof pg !== 'string' || pg.length > TERM_PLAN_MAX_PAGE_CHARS
+        || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(pg))) {
+      throw new HttpError(400, 'INVALID_PLAN_PAGES', `Send 1 to ${TERM_PLAN_MAX_PAGES} photos of the plan.`);
+    }
+    return { schoolId, roleId: match.role_id, teacherId: callerEmployeeId };
   }
 
   // Teacher-entered topics are deliberately separate from official curriculum objectives.

@@ -50,6 +50,7 @@ export const WorksheetsPage: React.FC = () => {
   const [draftNotice, setDraftNotice] = useState('');
   const [uploadTitle, setUploadTitle] = useState('');
   const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const [uploadRights, setUploadRights] = useState(false);
   const [draft, setDraft] = useState<WorksheetDraft | null>(null);
   const [reviewed, setReviewed] = useState(false);
   const [savedKey, setSavedKey] = useState('');
@@ -152,9 +153,9 @@ export const WorksheetsPage: React.FC = () => {
     setBusy(true); setError(null); setMessage('');
     try {
       const resource = await teachingFileService.addWorksheetFile({ schoolId, authorName: fullName || 'Teacher', title: uploadTitle || topic,
-        level: level || 'Kindergarten', subject: subject.trim() || 'General learning', file: uploadFile });
+        level: level || 'Kindergarten', subject: subject.trim() || 'General learning', file: uploadFile, rightsConfirmed: uploadRights });
       if (operationRef.current !== operation) return;
-      setResources((rows) => [resource, ...rows]); setUploadFile(null); setUploadTitle(''); setMessage('Worksheet added to your school library. Open it there to print.');
+      setResources((rows) => [resource, ...rows]); setUploadFile(null); setUploadTitle(''); setUploadRights(false); setMessage('Worksheet added to your school library. Open it there to print.');
     } catch (e) { if (operationRef.current === operation) setError(e instanceof Error ? e.message : 'The worksheet could not be added.'); }
     finally { if (operationRef.current === operation) setBusy(false); }
   };
@@ -266,8 +267,11 @@ export const WorksheetsPage: React.FC = () => {
         <label className="text-sm font-medium">Title<input aria-label="Uploaded worksheet title" maxLength={120} className={field} value={uploadTitle} disabled={busy} onChange={(e) => setUploadTitle(e.target.value)} placeholder="For example, Counting to 5" /></label>
         <label className="text-sm font-medium">File (PDF or photo)<input aria-label="Worksheet file" type="file" accept={WORKSHEET_FILE_ACCEPT} className={field} disabled={busy} onChange={(e) => setUploadFile(e.target.files?.[0] ?? null)} /></label>
       </div>
+      <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" aria-label="I may share this worksheet" checked={uploadRights} disabled={busy} onChange={(e) => setUploadRights(e.target.checked)} />
+        <span>I made this worksheet myself, or I have written permission to share it here.
+          <span className="block text-text-muted">Sheets downloaded from Twinkl or other paid websites cannot be stored or shared here under their licence. Print those straight from the website.</span></span></label>
       <div className="flex flex-wrap gap-3">
-        <Button disabled={busy || !uploadFile || !uploadTitle.trim()} onClick={addWorksheetFile}><Upload className="w-4 h-4 mr-2" />Add to library</Button>
+        <Button disabled={busy || !uploadFile || !uploadTitle.trim() || !uploadRights} onClick={addWorksheetFile}><Upload className="w-4 h-4 mr-2" />Add to library</Button>
         <Button variant="outline" disabled={busy} onClick={() => { invalidate(); setTopic(uploadTitle || topic || 'Kindergarten worksheet'); setDraft(manualDraft()); }}>Write my own instead</Button>
       </div>
     </CardContent></Card> : level && <>

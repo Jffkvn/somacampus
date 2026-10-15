@@ -24,6 +24,7 @@ import {
   AssignmentDraftEdgeSchema,
   WorksheetDraftEdgeSchema,
   WORKSHEET_PICTURE_NAMES,
+  TermPlanReadingEdgeSchema,
   ObservationDraftEdgeSchema,
   InterventionDraftEdgeSchema,
 } from "./aiSchemas.ts";
@@ -55,7 +56,8 @@ interface RequestPayload {
     | "explain_results"
     | "draft_report_comment"
     | "timetable_explain"
-    | "regenerate_exam_question";
+    | "regenerate_exam_question"
+    | "read_term_plan";
   payload: Record<string, any>;
 }
 
@@ -211,6 +213,11 @@ function buildStore(): GroundingStore {
       const year = String(cls.data.stage_level).trim().match(/^(?:(?:stage|year|primary|p)\s*)?([1-6])(?:\b|$)/i);
       return !mapping.error && !stage.error && Boolean(mapping.data?.length) && Boolean(year) && stage.data?.stage_number === Number(year?.[1]);
     },
+    async getScheme(schemeId: string) {
+      const { data, error } = await admin.from('schemes_of_work').select('school_id, status, created_by_employee_id').eq('id', schemeId).maybeSingle();
+      if (error || !data) return null;
+      return { schoolId: data.school_id as string, status: data.status as string, createdByEmployeeId: (data.created_by_employee_id as string | null) ?? null };
+    },
     async objectiveExists(code: string) {
       const { data } = await admin
         .from("learning_objectives")
@@ -343,6 +350,35 @@ Title max120 characters, instructions max1200, each prompt max800, teacherNotes 
         throw invalidAiOutputError(`Worksheet content was invalid (${where}).`);
       }
       return json({ ...parsed.data, provider: provider.provider, isAiDrafted: true, requiresHumanApproval: true, status: 'draft', approvalState: 'unreviewed' });
+    }
+
+    if (action === 'read_term_plan') {
+      const admin = createClient(supabaseUrl(), serviceRoleKey());
+      const scheme = await admin.from('schemes_of_work').select('title, classes(name), subjects(name), terms(name)')
+        .eq('id', payload.schemeId).eq('school_id', payload.schoolId).maybeSingle();
+      if (scheme.error || !scheme.data) return json({ error: 'TERM_PLAN_UNAVAILABLE', message: 'Could not load this term plan.' }, 400);
+      const name = (v: unknown) => (Array.isArray(v) ? v[0] : v as { name?: string } | null)?.name ?? 'not given';
+      const pages: string[] = payload.pages;
+      const prompt = `A primary school teacher has photographed ${pages.length === 1 ? 'a page' : `${pages.length} pages`} of their handwritten term plan.
+Plan: ${scheme.data.title}. Class: ${name(scheme.data.classes)}. Subject: ${name(scheme.data.subjects)}. Term: ${name(scheme.data.terms)}.
+Copy out the units (topics) of the plan, in the order written, so the teacher can check them.
+For each unit: "title" (the topic as written), "weekStart" and "weekEnd" (the week numbers written for it, 1-20), "learningFocus" (what pupils will learn, as written, shortened if long).
+Rules:
+- Copy only what is written. Never add, invent or improve topics, weeks or objectives.
+- If no week is written for a unit, leave weekStart and weekEnd out. If one week is written, use it for both.
+- Dates instead of week numbers: leave the weeks out and keep the dates in learningFocus.
+- Keep the teacher's wording and spelling of names. Correct only obvious misspellings of ordinary words.
+- If a word cannot be read, write [?] in its place. Do not guess.
+- In "couldNotRead", say briefly which parts could not be read (for example "Page 2 bottom half is blurred"). Leave it out if everything was readable.
+- If the photos are not a term plan, return no units and explain in "couldNotRead".
+- Plain text only: no markdown or HTML.
+Return strictly JSON: {"units":[{"title":"string","weekStart":1,"weekEnd":2,"learningFocus":"string"}],"couldNotRead":"string"}. At most 20 units.`;
+      const parsed = TermPlanReadingEdgeSchema.safeParse(await callProviderJson(provider, prompt, pages, 3000, globalThis.fetch, 90000));
+      if (!parsed.success) {
+        const where = parsed.error.issues.slice(0, 3).map((i) => i.path.join('.') || 'top level').join(', ');
+        throw invalidAiOutputError(`Plan reading was invalid (${where}).`);
+      }
+      return json({ ...parsed.data, provider: provider.provider, isAiDrafted: true, requiresHumanApproval: true });
     }
 
     if (action === "generate_assignment" || action === "generate_assignment_draft") {

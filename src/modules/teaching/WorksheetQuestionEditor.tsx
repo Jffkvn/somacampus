@@ -98,7 +98,7 @@ export const WorksheetQuestionEditor: React.FC<{
           <input ref={picker} type="file" accept={PICTURE_ACCEPT} className="hidden" aria-label={`Upload picture ${n}`} onChange={upload} />
           <div className="flex flex-wrap gap-2 items-center">
             <button type="button" className="px-3 py-2 rounded-lg border border-line font-semibold text-primary min-h-11" disabled={disabled || uploading} onClick={() => picker.current?.click()}>{uploading ? 'Uploading…' : q.image ? 'Replace picture' : 'Upload picture'}</button>
-            <span className="text-text-muted">From your computer or phone, for example a photo of the textbook diagram.</span>
+            <span className="text-text-muted">Your own photo or drawing, or a picture you are allowed to use. Not pictures from Twinkl or other paid websites.</span>
           </div>
           {q.image && <label className="block font-medium">Caption (optional)
             <input aria-label={`Picture caption ${n}`} maxLength={80} className={field} value={q.image.caption ?? ''} disabled={disabled} onChange={(e) => onChange({ ...q, image: { path: q.image!.path, ...(e.target.value ? { caption: e.target.value } : {}) } })} />

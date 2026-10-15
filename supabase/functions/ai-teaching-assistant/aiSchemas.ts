@@ -156,3 +156,16 @@ export const WorksheetDraftEdgeSchema = z.object({
   teacherNotes: z.string().max(1600).optional(),
   provider: z.string().optional(), isAiDrafted: z.literal(true).optional(), requiresHumanApproval: z.literal(true).optional(), status: z.literal('draft').optional(), approvalState: z.literal('unreviewed').optional(),
 }).strict();
+
+// "Read my plan": units copied from photos of a handwritten term plan, for the
+// teacher to check. Weeks are left out when the page does not show them.
+export const TermPlanUnitEdgeSchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  weekStart: z.number().int().min(1).max(20).optional(),
+  weekEnd: z.number().int().min(1).max(20).optional(),
+  learningFocus: z.string().trim().max(1000).optional(),
+}).strict().refine((u) => u.weekStart === undefined || u.weekEnd === undefined || u.weekEnd >= u.weekStart);
+export const TermPlanReadingEdgeSchema = z.object({
+  units: z.array(TermPlanUnitEdgeSchema).max(20),
+  couldNotRead: z.string().trim().max(600).optional(),
+}).strict();
