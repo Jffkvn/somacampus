@@ -102,12 +102,25 @@ export const PlanCheckPanel: React.FC<{
                 {result.timing.length > 0 && <div><p className="font-semibold">Timing</p><ul className="list-disc pl-5">{result.timing.map((t, i) => <li key={i}>{t}</li>)}</ul></div>}
                 {result.order.length > 0 && <div><p className="font-semibold">Order of units</p><ul className="list-disc pl-5">{result.order.map((t, i) => <li key={i}>{t}</li>)}</ul></div>}
               </div>}
-              <div className="rounded-xl border border-line p-3 space-y-2 text-sm">
-                <p className="font-semibold">Not yet in any unit ({result.notCovered.filter((c) => !linkedCodes.has(c)).length})</p>
-                <p className="text-text-muted">A term does not have to cover every goal of the year. Use this to see what is left for other terms.</p>
-                <ul className="space-y-1 max-h-96 overflow-y-auto">{result.notCovered.filter((c) => !linkedCodes.has(c)).map((code) => <li key={code}>
-                  <span className="font-mono font-bold text-primary">{code}</span> {goal(code)?.description}</li>)}</ul>
-              </div>
+              {(() => {
+                const open = result.notCovered.filter((c) => !linkedCodes.has(c));
+                const otherTerm = open.filter((c) => result.elsewhere[c]?.length);
+                const nowhere = open.filter((c) => !result.elsewhere[c]?.length);
+                return <>
+                  <div className="rounded-xl border border-line p-3 space-y-2 text-sm">
+                    <p className="font-semibold">Not planned anywhere yet ({nowhere.length})</p>
+                    <p className="text-text-muted">Goals of the year that are not in this plan or in this class's other term plans. You choose the term for them.</p>
+                    <ul className="space-y-1 max-h-96 overflow-y-auto">{nowhere.map((code) => <li key={code}>
+                      <span className="font-mono font-bold text-primary">{code}</span> {goal(code)?.description}</li>)}</ul>
+                  </div>
+                  {otherTerm.length > 0 && <div className="rounded-xl border border-line p-3 space-y-2 text-sm">
+                    <p className="font-semibold">Planned in another term ({otherTerm.length})</p>
+                    <ul className="space-y-1 max-h-64 overflow-y-auto">{otherTerm.map((code) => <li key={code}>
+                      <span className="font-mono font-bold text-primary">{code}</span> {goal(code)?.description}
+                      <span className="block text-xs text-text-muted">{result.elsewhere[code].join(', ')}</span></li>)}</ul>
+                  </div>}
+                </>;
+              })()}
             </section>
           </div>
         </>}

@@ -358,7 +358,7 @@ Title max120 characters, instructions max1200, each prompt max800, teacherNotes 
       const admin = createClient(supabaseUrl(), serviceRoleKey());
       const one = <T,>(v: T | T[] | null | undefined): T | null => (Array.isArray(v) ? v[0] ?? null : v ?? null);
       const scheme = await admin.from('schemes_of_work')
-        .select('title, subject_id, classes(name, stage_level), subjects(name), terms(start_date, end_date), curriculum_stages(stage_number)')
+        .select('title, subject_id, class_id, academic_year_id, classes(name, stage_level), subjects(name), terms(start_date, end_date), curriculum_stages(stage_number)')
         .eq('id', payload.schemeId).eq('school_id', payload.schoolId).maybeSingle();
       if (scheme.error || !scheme.data) return json({ error: 'TERM_PLAN_UNAVAILABLE', message: 'Could not load this term plan.' }, 400);
       const cls = one(scheme.data.classes as any) as { name?: string; stage_level?: string } | null;
@@ -412,8 +412,27 @@ Return strictly JSON: {"summary":"string","units":[{"unitNumber":1,"goalCodes":[
         .map((u) => ({ unitNumber: u.unitNumber, goalCodes: keep(u.goalCodes), ...(u.note ? { note: u.note } : {}) }));
       const covered = new Set(checkedUnits.flatMap((u) => u.goalCodes));
       const notCovered = [...official.keys()].filter((c) => !covered.has(c));
+      // Goals the teacher already linked in the class's other term plans this school year.
+      const elsewhere: Record<string, string[]> = {};
+      const others = await admin.from('schemes_of_work').select('id, status, terms(name)')
+        .eq('school_id', payload.schoolId).eq('class_id', scheme.data.class_id).eq('subject_id', scheme.data.subject_id)
+        .eq('academic_year_id', scheme.data.academic_year_id).neq('id', payload.schemeId).neq('status', 'archived');
+      if (!others.error && others.data?.length) {
+        const otherUnits = await admin.from('medium_term_plans').select('id, scheme_id').in('scheme_id', others.data.map((o) => o.id));
+        const unitScheme = new Map((otherUnits.data ?? []).map((u) => [u.id, u.scheme_id]));
+        const otherLinks = unitScheme.size ? await admin.from('term_plan_unit_goals').select('unit_id, objective_id')
+          .in('unit_id', [...unitScheme.keys()]).eq('is_active', true) : null;
+        const codeById = new Map(goals.data.map((g) => [g.id, g.code]));
+        const label = new Map(others.data.map((o) => [o.id,
+          `${(one(o.terms as any) as { name?: string } | null)?.name ?? 'Another term'} (${o.status === 'draft' ? 'draft' : 'approved'})`]));
+        for (const link of otherLinks?.data ?? []) {
+          const code = codeById.get(link.objective_id);
+          const where = label.get(unitScheme.get(link.unit_id));
+          if (code && where && !(elsewhere[code] ??= []).includes(where)) elsewhere[code].push(where);
+        }
+      }
       return json({
-        year, subjectName, summary: parsed.data.summary ?? '', units: checkedUnits, notCovered,
+        year, subjectName, summary: parsed.data.summary ?? '', units: checkedUnits, notCovered, elsewhere,
         timing: parsed.data.timing ?? [], order: parsed.data.order ?? [], ignoredCodes,
         goals: Object.fromEntries(goals.data.map((g) => [g.code, { id: g.id, description: g.description }])),
         provider: provider.provider, isAiSuggested: true, requiresHumanApproval: true,

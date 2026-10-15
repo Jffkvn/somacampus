@@ -11,6 +11,7 @@ import {
   teachingCurriculumService, classYearNumber,
   type CurriculumStageView, type CurriculumSubjectChoice, type TeachingChoice,
 } from './teachingCurriculumService';
+import { yearCoverageService, placementLabel, type YearCoverage } from '../planning/yearCoverageService';
 
 const field = 'block mt-1 rounded-lg border border-line p-2 bg-surface font-normal';
 
@@ -33,6 +34,10 @@ export const CurriculumExplorerPage: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
+  const [yearClasses, setYearClasses] = useState<Array<{ id: string; name: string }>>([]);
+  const [coverage, setCoverage] = useState<YearCoverage | null>(null);
+  const [coverageError, setCoverageError] = useState<string | null>(null);
+  const [onlyUnplanned, setOnlyUnplanned] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -73,11 +78,39 @@ export const CurriculumExplorerPage: React.FC = () => {
     return () => { cancelled = true; };
   }, [schoolId, subjectId, stage, retry]);
 
+  // Leadership choose any class of the chosen year; a teacher's class comes from their own classes.
+  useEffect(() => {
+    let cancelled = false;
+    setYearClasses([]);
+    if (!schoolId || !leadership) return;
+    yearCoverageService.getClassesForYear(schoolId, stage, classYearNumber)
+      .then((rows) => { if (!cancelled) { setYearClasses(rows); setClassId((id) => (rows.some((r) => r.id === id) ? id : '')); } })
+      .catch((e) => { if (!cancelled) setCoverageError(e instanceof Error ? e.message : 'Could not load the classes.'); });
+    return () => { cancelled = true; };
+  }, [schoolId, leadership, stage, retry]);
+
+  const coverageClassId = leadership
+    ? (yearClasses.some((c) => c.id === classId) ? classId : '')
+    : (myClasses.find((c) => c.classId === classId && c.subjectId === subjectId && classYearNumber(c.stageLevel) === stage)?.classId ?? '');
+  useEffect(() => {
+    let cancelled = false;
+    setCoverage(null); setCoverageError(null); setOnlyUnplanned(false);
+    if (!schoolId || !coverageClassId || !subjectId) return;
+    yearCoverageService.getYearCoverage(schoolId, coverageClassId, subjectId)
+      .then((res) => { if (!cancelled) setCoverage(res); })
+      .catch((e) => { if (!cancelled) setCoverageError(e instanceof Error ? e.message : 'Could not load the year plan.'); });
+    return () => { cancelled = true; };
+  }, [schoolId, coverageClassId, subjectId, retry]);
+
   const term = search.trim().toLowerCase();
   const groups = useMemo(() => (view?.groups ?? []).map((g) => ({
-    ...g, subStrands: g.subStrands.map((ss) => ({ ...ss, goals: ss.goals.filter((o) => !term || `${o.code} ${o.description}`.toLowerCase().includes(term)) }))
+    ...g, subStrands: g.subStrands.map((ss) => ({ ...ss, goals: ss.goals.filter((o) => (!term || `${o.code} ${o.description}`.toLowerCase().includes(term))
+      && (!onlyUnplanned || !coverage?.byObjective[o.id]?.length)) }))
       .filter((ss) => ss.goals.length),
-  })).filter((g) => g.subStrands.length), [view, term]);
+  })).filter((g) => g.subStrands.length), [view, term, onlyUnplanned, coverage]);
+  const allGoals = (view?.groups ?? []).flatMap((g) => g.subStrands.flatMap((ss) => ss.goals));
+  const plannedCount = coverage ? allGoals.filter((o) => coverage.byObjective[o.id]?.length).length : 0;
+  const coverageClassName = leadership ? yearClasses.find((c) => c.id === coverageClassId)?.name : myClasses.find((c) => c.classId === coverageClassId)?.className;
   const shown = groups.reduce((n, g) => n + g.subStrands.reduce((m, ss) => m + ss.goals.length, 0), 0);
   // Teaching links need a class, so they appear only for the teacher's own class and year.
   const myClass = myClasses.find((c) => c.classId === classId && c.subjectId === subjectId && classYearNumber(c.stageLevel) === stage);
@@ -113,6 +146,10 @@ export const CurriculumExplorerPage: React.FC = () => {
       <label className="text-sm font-medium">Year<select aria-label="Year" value={stage} className={field} onChange={(e) => setStage(Number(e.target.value))}>
         {(view?.stageNumbers.length ? view.stageNumbers : [1, 2, 3, 4, 5, 6]).map((n) => <option key={n} value={n}>Year {n} (Stage {n})</option>)}
       </select></label>
+      {leadership && <label className="text-sm font-medium">Class (for the year plan)<select aria-label="Class" value={coverageClassId} className={field} onChange={(e) => setClassId(e.target.value)}>
+        <option value="">No class</option>
+        {yearClasses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+      </select></label>}
       <label className="flex-1 min-w-48 text-sm font-medium">Find
         <span className="mt-1 flex gap-2 items-center rounded-lg border border-line p-2"><Search className="w-4 h-4 text-text-muted" />
           <input className="w-full bg-transparent outline-none font-normal" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="A word or code, e.g. fractions or 2Nf.05" aria-label="Find a learning goal" /></span></label>
@@ -140,6 +177,18 @@ export const CurriculumExplorerPage: React.FC = () => {
         </div>
       </CardContent></Card>
 
+      {coverageError && <p role="alert" className="text-sm text-critical-text">{coverageError}</p>}
+      {coverage && <div className="rounded-xl border border-line bg-surface p-4 flex flex-wrap items-center justify-between gap-3 print:border-0 print:p-0">
+        <div>
+          <p className="font-semibold text-ink">Year plan for {coverageClassName}: {plannedCount} of {allGoals.length} goals planned</p>
+          <p className="text-sm text-text-muted">{coverage.planCount
+            ? `From the goals linked in ${coverage.planCount} term plan${coverage.planCount === 1 ? '' : 's'} this school year. The teacher chooses the term and order.`
+            : 'No term plans for this class and subject this school year yet.'}</p>
+        </div>
+        <label className="flex items-center gap-2 text-sm print:hidden"><input type="checkbox" checked={onlyUnplanned} onChange={(e) => setOnlyUnplanned(e.target.checked)} />
+          Show only goals not planned yet ({allGoals.length - plannedCount})</label>
+      </div>}
+
       {view.subjectName.toLowerCase().startsWith('math') && view.isOfficial && <p className="text-sm text-text-muted">
         Thinking and Working Mathematically (TWM.01 to TWM.08) applies in every year and is not repeated here. See the official document.</p>}
       {groups.some((g) => g.subStrands.some((ss) => ss.goals.some((o) => o.metadata?.recurring === true))) &&
@@ -155,7 +204,14 @@ export const CurriculumExplorerPage: React.FC = () => {
             <ul className="divide-y divide-line">
               {ss.goals.map((o) => <li key={o.id} className="px-4 py-3 flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-4">
                 <span className="font-mono text-sm font-bold text-primary shrink-0 sm:w-24">{o.metadata?.recurring === true ? '*' : ''}{o.code}</span>
-                <span className="text-sm text-ink flex-1">{o.description}</span>
+                <span className="text-sm text-ink flex-1">{o.description}
+                  {coverage && <span className="mt-1 flex flex-wrap gap-1">
+                    {(coverage.byObjective[o.id] ?? []).length
+                      ? coverage.byObjective[o.id].map((p) => <Link key={p.schemeId} to={`/planning/schemes/${p.schemeId}`} title={p.title}
+                          className="text-xs px-2 py-0.5 rounded-full bg-surface-tint text-primary border border-primary/20">{placementLabel(p)}</Link>)
+                      : <span className="text-xs px-2 py-0.5 rounded-full bg-warning-tint text-warning-text border border-warning-border">Not planned yet</span>}
+                  </span>}
+                </span>
                 {myClass && <span className="flex gap-3 text-sm shrink-0 print:hidden">
                   <Link className="font-semibold text-primary" to={`/teaching/worksheets?classId=${encodeURIComponent(myClass.classId)}&subjectId=${encodeURIComponent(subjectId)}&topic=${encodeURIComponent(o.title)}`}>Worksheet</Link>
                   <Link className="font-semibold text-primary" to={`/teaching/assignments/create?classId=${encodeURIComponent(myClass.classId)}&subjectId=${encodeURIComponent(subjectId)}&objectiveId=${encodeURIComponent(o.id)}&topic=${encodeURIComponent(o.title)}`}>Homework</Link>

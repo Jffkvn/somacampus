@@ -8,6 +8,8 @@ const CheckSchema = z.object({
   summary: z.string(),
   units: z.array(z.object({ unitNumber: z.number().int(), goalCodes: z.array(z.string()), note: z.string().optional() })),
   notCovered: z.array(z.string()),
+  /** Goals linked in the class's other term plans this school year, with where. */
+  elsewhere: z.record(z.string(), z.array(z.string())).default({}),
   timing: z.array(z.string()),
   order: z.array(z.string()),
   ignoredCodes: z.number().int().min(0),
