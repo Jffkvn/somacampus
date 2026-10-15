@@ -25,6 +25,7 @@ import {
   WorksheetDraftEdgeSchema,
   WORKSHEET_PICTURE_NAMES,
   TermPlanReadingEdgeSchema,
+  TermPlanCheckEdgeSchema,
   ObservationDraftEdgeSchema,
   InterventionDraftEdgeSchema,
 } from "./aiSchemas.ts";
@@ -57,7 +58,8 @@ interface RequestPayload {
     | "draft_report_comment"
     | "timetable_explain"
     | "regenerate_exam_question"
-    | "read_term_plan";
+    | "read_term_plan"
+    | "check_term_plan";
   payload: Record<string, any>;
 }
 
@@ -350,6 +352,71 @@ Title max120 characters, instructions max1200, each prompt max800, teacherNotes 
         throw invalidAiOutputError(`Worksheet content was invalid (${where}).`);
       }
       return json({ ...parsed.data, provider: provider.provider, isAiDrafted: true, requiresHumanApproval: true, status: 'draft', approvalState: 'unreviewed' });
+    }
+
+    if (action === 'check_term_plan') {
+      const admin = createClient(supabaseUrl(), serviceRoleKey());
+      const one = <T,>(v: T | T[] | null | undefined): T | null => (Array.isArray(v) ? v[0] ?? null : v ?? null);
+      const scheme = await admin.from('schemes_of_work')
+        .select('title, subject_id, classes(name, stage_level), subjects(name), terms(start_date, end_date), curriculum_stages(stage_number)')
+        .eq('id', payload.schemeId).eq('school_id', payload.schoolId).maybeSingle();
+      if (scheme.error || !scheme.data) return json({ error: 'TERM_PLAN_UNAVAILABLE', message: 'Could not load this term plan.' }, 400);
+      const cls = one(scheme.data.classes as any) as { name?: string; stage_level?: string } | null;
+      const yearMatch = String(cls?.stage_level ?? '').trim().match(/^(?:(?:stage|year|primary|p)\s*)?([1-6])(?:\b|$)/i);
+      const year = yearMatch ? Number(yearMatch[1]) : (one(scheme.data.curriculum_stages as any) as { stage_number?: number } | null)?.stage_number ?? null;
+      if (!year) return json({ error: 'TERM_PLAN_YEAR_UNKNOWN', message: 'The class of this plan has no Year 1–6 level, so it cannot be checked against the curriculum.' }, 400);
+      const units = await admin.from('medium_term_plans').select('unit_number, title, week_start, week_end, learning_focus')
+        .eq('scheme_id', payload.schemeId).order('unit_number');
+      if (units.error) return json({ error: 'TERM_PLAN_UNAVAILABLE', message: 'Could not load the units of this plan.' }, 400);
+      if (!units.data?.length) return json({ error: 'TERM_PLAN_EMPTY', message: 'Add the units of the plan before checking it.' }, 400);
+      const maps = await admin.from('school_curriculum_subject_maps').select('curriculum_subject_id, school_curriculum_adoptions!inner(version_id, status)')
+        .eq('school_id', payload.schoolId).eq('subject_id', scheme.data.subject_id).eq('school_curriculum_adoptions.status', 'active');
+      const map = one(maps.data as any) as { curriculum_subject_id: string; school_curriculum_adoptions: any } | null;
+      const versionId = (one(map?.school_curriculum_adoptions) as { version_id?: string } | null)?.version_id;
+      if (maps.error || !map || !versionId) return json({ error: 'CURRICULUM_UNAVAILABLE', message: 'This subject is not linked to the school curriculum yet.' }, 400);
+      const stage = await admin.from('curriculum_stages').select('id').eq('version_id', versionId).eq('stage_number', year).maybeSingle();
+      const goals = stage.data ? await admin.from('learning_objectives').select('id, code, description')
+        .eq('subject_id', map.curriculum_subject_id).eq('stage_id', stage.data.id).eq('is_authoritative', true).order('progression_order') : null;
+      if (stage.error || !goals || goals.error || !goals.data?.length) {
+        return json({ error: 'CURRICULUM_UNAVAILABLE', message: `No official curriculum is loaded for this subject in Year ${year}.` }, 400);
+      }
+      const term = one(scheme.data.terms as any) as { start_date?: string; end_date?: string } | null;
+      const weeks = term?.start_date && term?.end_date
+        ? Math.max(1, Math.round((Date.parse(term.end_date) - Date.parse(term.start_date)) / (7 * 86400000))) : null;
+      const subjectName = (one(scheme.data.subjects as any) as { name?: string } | null)?.name ?? 'the subject';
+      const prompt = `You help a Cambridge Primary teacher check their term plan against the official curriculum. You advise; the teacher decides.
+Subject: ${subjectName}. Year ${year} (Cambridge Stage ${year}). Plan: ${scheme.data.title}.${weeks ? ` The term is about ${weeks} weeks long.` : ''}
+The plan's units (number. title, weeks, what pupils will learn):
+${units.data.map((u) => `${u.unit_number}. ${u.title} (weeks ${u.week_start}-${u.week_end})${u.learning_focus ? `: ${u.learning_focus}` : ''}`).join('\n')}
+The official learning goals for this subject and year (code: wording):
+${goals.data.map((g) => `${g.code}: ${g.description}`).join('\n')}
+Tasks:
+1. For each unit, list the codes of the official goals it clearly teaches ("goalCodes"). Only use codes from the list above, exactly as written. If a unit matches none, give an empty list and say why in "note".
+2. "timing": short notes only where a unit looks clearly too long or too short for what it covers, or where the units do not fit the term. Leave it out otherwise.
+3. "order": short notes only where the order of units would make learning harder (for example a unit needs something taught in a later unit). Leave it out otherwise.
+4. "summary": two sentences at most, plain and encouraging, for a busy teacher. A school does not have to cover every goal of the year in one term.
+Never invent goals or codes. Do not rewrite the teacher's plan. Plain text only: no markdown or HTML.
+Return strictly JSON: {"summary":"string","units":[{"unitNumber":1,"goalCodes":["2Nc.01"],"note":"string"}],"timing":["string"],"order":["string"]}.`;
+      const parsed = TermPlanCheckEdgeSchema.safeParse(await callProviderJson(provider, prompt, null, 4000, globalThis.fetch, 90000));
+      if (!parsed.success) {
+        const where = parsed.error.issues.slice(0, 3).map((i) => i.path.join('.') || 'top level').join(', ');
+        throw invalidAiOutputError(`Plan check was invalid (${where}).`);
+      }
+      // Only codes from the official list survive; the wording always comes from the database.
+      const official = new Map(goals.data.map((g) => [g.code, g]));
+      const unitNumbers = new Set(units.data.map((u) => u.unit_number));
+      let ignoredCodes = 0;
+      const keep = (codes: string[]) => [...new Set(codes)].filter((c) => (official.has(c) ? true : (ignoredCodes++, false)));
+      const checkedUnits = parsed.data.units.filter((u) => unitNumbers.has(u.unitNumber))
+        .map((u) => ({ unitNumber: u.unitNumber, goalCodes: keep(u.goalCodes), ...(u.note ? { note: u.note } : {}) }));
+      const covered = new Set(checkedUnits.flatMap((u) => u.goalCodes));
+      const notCovered = [...official.keys()].filter((c) => !covered.has(c));
+      return json({
+        year, subjectName, summary: parsed.data.summary ?? '', units: checkedUnits, notCovered,
+        timing: parsed.data.timing ?? [], order: parsed.data.order ?? [], ignoredCodes,
+        goals: Object.fromEntries(goals.data.map((g) => [g.code, { id: g.id, description: g.description }])),
+        provider: provider.provider, isAiSuggested: true, requiresHumanApproval: true,
+      });
     }
 
     if (action === 'read_term_plan') {

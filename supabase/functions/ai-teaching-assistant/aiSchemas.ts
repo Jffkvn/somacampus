@@ -170,3 +170,17 @@ export const TermPlanReadingEdgeSchema = z.object({
   couldNotRead: z.string().trim().max(600).optional(),
   questions: z.array(z.string().trim().min(1).max(200)).max(15).optional(),
 }).strict();
+
+// "Check my plan": suggestions against the official goals the server supplied.
+// Codes are checked against that list on the server before anything is returned.
+export const TermPlanCheckEdgeSchema = z.object({
+  summary: z.string().trim().max(600).optional(),
+  units: z.array(z.object({
+    unitNumber: z.number().int().min(1).max(200),
+    goalCodes: z.array(z.string().trim().min(1).max(20)).max(30),
+    note: z.string().trim().max(400).optional(),
+  }).strict()).max(40),
+  notCovered: z.array(z.string().trim().min(1).max(20)).max(150).optional(),
+  timing: z.array(z.string().trim().min(1).max(300)).max(10).optional(),
+  order: z.array(z.string().trim().min(1).max(300)).max(10).optional(),
+}).strict();

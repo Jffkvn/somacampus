@@ -10,6 +10,8 @@ import { LoadingState } from '@/components/ui/LoadingState';
 import { academicPlanningService } from './academicPlanningService';
 import { TermPlanFiles } from './TermPlanFiles';
 import { PlanUnitsEditor } from './PlanUnitsEditor';
+import { PlanCheckPanel } from './PlanCheckPanel';
+import { termPlanCheckService, type UnitGoalLink } from './termPlanCheckService';
 import { useAuth } from '@/lib/authContext';
 import { resolveMyEmployeeId } from '../auth/identity';
 import type { SchemeOfWork, MediumTermPlan, TeachingSequence, LearningObjective } from '@/types/domain';
@@ -26,6 +28,9 @@ export const SchemeDetailPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [links, setLinks] = useState<UnitGoalLink[]>([]);
+  const [linksKey, setLinksKey] = useState(0);
+  const [linksError, setLinksError] = useState<string | null>(null);
 
   useEffect(() => {
     async function loadScheme() {
@@ -52,6 +57,16 @@ export const SchemeDetailPage: React.FC = () => {
     resolveMyEmployeeId(schoolId).then((id) => { if (!cancelled) setMyEmployeeId(id); }).catch(() => undefined);
     return () => { cancelled = true; };
   }, [schoolId]);
+
+  const unitIds = (data?.units ?? []).map((u) => u.id).join(',');
+  useEffect(() => {
+    let cancelled = false;
+    setLinksError(null);
+    termPlanCheckService.listLinks(unitIds ? unitIds.split(',') : [])
+      .then((rows) => { if (!cancelled) setLinks(rows); })
+      .catch((e) => { if (!cancelled) setLinksError(e instanceof Error ? e.message : 'The linked goals could not be loaded.'); });
+    return () => { cancelled = true; };
+  }, [unitIds, linksKey]);
 
   if (isLoading) {
     return <LoadingState label="Loading scheme roadmap..." />;
@@ -114,6 +129,13 @@ export const SchemeDetailPage: React.FC = () => {
         <PlanUnitsEditor schoolId={schoolId} schemeId={scheme.id} onSaved={() => setReloadKey((k) => k + 1)} />
       )}
 
+      {schoolId && scheme.schoolId === schoolId && (canEditFiles || myEmployeeId === scheme.createdByEmployeeId) && (
+        <PlanCheckPanel schoolId={schoolId} schemeId={scheme.id} canEdit={canEditFiles} links={links}
+          onLinksChanged={() => setLinksKey((k) => k + 1)}
+          units={units.map((u) => ({ id: u.id, unitNumber: u.unitNumber, title: u.title, weekStart: u.weekStart, weekEnd: u.weekEnd, learningFocus: u.learningFocus }))} />
+      )}
+      {linksError && <p role="alert" className="text-sm text-critical-text">{linksError}</p>}
+
       {/* Units & Teaching Sequences Roadmap */}
       <div className="space-y-6">
         {units.length === 0 ? null : (
@@ -134,11 +156,21 @@ export const SchemeDetailPage: React.FC = () => {
                   {unit.learningFocus && (
                     <p className="text-xs text-slate-500 pt-0.5">{unit.learningFocus}</p>
                   )}
+                  {links.some((l) => l.unitId === unit.id) && (
+                    <p className="text-xs text-slate-600 pt-1">
+                      <span className="font-semibold">Official goals: </span>
+                      {links.filter((l) => l.unitId === unit.id).map((l) => (
+                        <span key={l.objectiveId} title={l.description} className="font-mono font-bold text-primary mr-2">{l.code}</span>
+                      ))}
+                    </p>
+                  )}
                 </div>
 
-                <div className="text-xs text-slate-500 font-semibold self-start sm:self-auto">
-                  {unit.sequences.length} {unit.sequences.length === 1 ? 'sequence' : 'sequences'}
-                </div>
+                {unit.sequences.length > 0 && (
+                  <div className="text-xs text-slate-500 font-semibold self-start sm:self-auto">
+                    {unit.sequences.length} {unit.sequences.length === 1 ? 'lesson' : 'lessons'}
+                  </div>
+                )}
               </div>
 
               {/* Sequences List */}

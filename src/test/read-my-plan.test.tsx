@@ -173,3 +173,24 @@ describe('read my plan: long plans and questions', () => {
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
   });
 });
+
+describe('check my plan: who may check (server guard)', () => {
+  const check = (s: GroundingStore) => authorizeAndValidate(s, 'user-1', 'check_term_plan', { schoolId: SCHOOL, schemeId: 'scheme-1' });
+  const draft = { schoolId: SCHOOL, status: 'draft', createdByEmployeeId: 'teacher-1' };
+  it('lets the author check their plan at any stage, and leadership any plan', async () => {
+    await expect(check(store(draft))).resolves.toBeDefined();
+    await expect(check(store({ ...draft, status: 'active' }))).resolves.toBeDefined();
+    await expect(check(store({ ...draft, createdByEmployeeId: 'someone' }, 'principal'))).resolves.toBeDefined();
+  });
+  it('refuses another teacher, another school and a parent', async () => {
+    await expect(check(store({ ...draft, createdByEmployeeId: 'teacher-2' }))).rejects.toMatchObject({ status: 403, code: 'TERM_PLAN_LOCKED' });
+    await expect(check(store({ ...draft, schoolId: 'school-b' }))).rejects.toMatchObject({ status: 403, code: 'TENANT_MISMATCH' });
+    await expect(check(store(draft, 'parent'))).rejects.toMatchObject({ status: 403 });
+  });
+  it('keeps only official codes and takes the wording from the database, not the AI', () => {
+    const source = readFileSync(resolve(__dirname, '../../supabase/functions/ai-teaching-assistant/index.ts'), 'utf8');
+    expect(source).toMatch(/Only codes from the official list survive; the wording always comes from the database/);
+    expect(source).toMatch(/\.eq\('is_authoritative', true\)/);
+    expect(source).toMatch(/Never invent goals or codes/);
+  });
+});

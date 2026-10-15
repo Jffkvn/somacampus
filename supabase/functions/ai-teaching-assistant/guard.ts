@@ -113,7 +113,7 @@ export async function authorizeAndValidate(
   const schoolId = ids.schoolId;
 
   const roles = await store.getUserRoles(userId);
-  const teachingDraft = ['generate_worksheet', 'generate_assignment', 'generate_assignment_draft', 'read_term_plan'].includes(action);
+  const teachingDraft = ['generate_worksheet', 'generate_assignment', 'generate_assignment_draft', 'read_term_plan', 'check_term_plan'].includes(action);
   const staffRoles = ['teacher', 'admin', 'principal', 'director'];
   const match = roles.find((r) => r.school_id === schoolId && (!teachingDraft || staffRoles.includes(r.role_id)));
   if (!match) {
@@ -185,6 +185,18 @@ export async function authorizeAndValidate(
     if (!callerEmployeeId || !await store.canTeachClassSubject(callerEmployeeId, schoolId, ids.classId, ids.subjectId)) {
       throw new HttpError(403, "TEACHING_ALLOCATION_REQUIRED", "This class and subject are not assigned to you.");
     }
+  }
+
+  // Check my plan: the plan's author (at any stage) or the school's principal or admin.
+  if (action === 'check_term_plan') {
+    const schemeId = asString(payload.schemeId);
+    const scheme = schemeId && store.getScheme ? await store.getScheme(schemeId) : null;
+    if (!scheme || scheme.schoolId !== schoolId) throw new HttpError(403, 'TENANT_MISMATCH', 'This term plan is not in your school.');
+    const leader = roles.some((r) => r.school_id === schoolId && ['admin', 'principal'].includes(r.role_id));
+    const author = Boolean(callerEmployeeId) && scheme.createdByEmployeeId === callerEmployeeId
+      && roles.some((r) => r.school_id === schoolId && r.role_id === 'teacher');
+    if (!leader && !author) throw new HttpError(403, 'TERM_PLAN_LOCKED', 'Only the teacher who wrote this plan, or school leadership, can check it.');
+    return { schoolId, roleId: match.role_id, teacherId: callerEmployeeId };
   }
 
   // Read my plan: only someone who may add units to this plan (its author while
