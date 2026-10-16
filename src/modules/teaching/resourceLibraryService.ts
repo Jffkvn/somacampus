@@ -42,16 +42,22 @@ function mapResourceRow(row: any): AcademicResource {
     subject: row.subject,
     stageLevel: row.stage_level,
     topic: row.topic,
-    curriculumObjective: `${row.curriculum_objective_code}: ${row.curriculum_objective_text}`,
+    curriculumObjective: row.curriculum_objective_code === 'TEACHER_TOPIC'
+      ? `Teacher-entered topic: ${row.topic}`
+      : `${row.curriculum_objective_code}: ${row.curriculum_objective_text}`,
     approvalState: row.approval_state,
     author: row.author_name,
     createdAt: String(row.created_at || '').slice(0, 10),
     usageCount: row.usage_count ?? 0,
     rating: Number(row.rating ?? 5.0),
     previewText: row.preview_text,
+    contentText: row.content_text,
     tags: Array.isArray(row.tags) ? row.tags : [],
+    fileUrl: row.file_url ?? undefined,
   };
 }
+
+export interface ResourceRemovalRequest { id: string; resourceId: string; reason: string; requestedAt: string; }
 
 export const resourceLibraryService = {
   /**
@@ -67,6 +73,7 @@ export const resourceLibraryService = {
       .from('school_resources')
       .select('*')
       .eq('school_id', schoolId)
+      .eq('is_active', true)
       .order('created_at', { ascending: false });
 
     if (filter?.subject && filter.subject !== 'all') {
@@ -110,6 +117,7 @@ export const resourceLibraryService = {
       .from('school_resources')
       .select('*')
       .eq('school_id', schoolId)
+      .eq('is_active', true)
       .eq('curriculum_objective_code', objectiveCode.trim())
       .in('approval_state', ['school_approved', 'teacher_approved'])
       .order('usage_count', { ascending: false });
@@ -136,6 +144,7 @@ export const resourceLibraryService = {
       .from('school_resources')
       .select('*')
       .eq('school_id', schoolId)
+      .eq('is_active', true)
       .eq('id', resourceId)
       .maybeSingle();
 
@@ -151,6 +160,36 @@ export const resourceLibraryService = {
     return mapResourceRow(data);
   },
 
+
+  /** Open requests to remove a resource, keyed by resource. */
+  async getPendingRemovals(schoolId: string): Promise<Record<string, ResourceRemovalRequest>> {
+    const { data, error } = await supabase
+      .from('school_resource_removal_requests')
+      .select('id, resource_id, reason, requested_at')
+      .eq('school_id', schoolId)
+      .eq('status', 'pending');
+    if (error) throw new Error(`Removal requests could not be loaded: ${error.message}`);
+    return Object.fromEntries((data ?? []).map((row) => [row.resource_id,
+      { id: row.id, resourceId: row.resource_id, reason: row.reason, requestedAt: row.requested_at }]));
+  },
+
+  /** A teacher asks for a resource to be removed. Leadership decides. */
+  async requestRemoval(resourceId: string, reason: string): Promise<void> {
+    const { error } = await supabase.rpc('request_school_resource_removal', { p_resource_id: resourceId, p_reason: reason.trim() });
+    if (error) throw new Error(`The removal request could not be sent: ${error.message}`);
+  },
+
+  /** Leadership decision on a request. Removing archives the resource; nothing is deleted. */
+  async decideRemoval(requestId: string, decision: 'remove' | 'keep'): Promise<void> {
+    const { error } = await supabase.rpc('decide_school_resource_removal', { p_request_id: requestId, p_decision: decision });
+    if (error) throw new Error(`The decision could not be saved: ${error.message}`);
+  },
+
+  /** Leadership clean-up without a prior request; the reason is recorded. */
+  async removeResource(resourceId: string, reason: string): Promise<void> {
+    const { error } = await supabase.rpc('remove_school_resource', { p_resource_id: resourceId, p_reason: reason.trim() });
+    if (error) throw new Error(`The resource could not be removed: ${error.message}`);
+  },
   /**
    * Creates a new verified curriculum resource in the school's library.
    * Tenant enforcement is RLS-reliant (service role never used client-side).

@@ -25,6 +25,8 @@ The local archive includes credentials, raw captures and legacy live-test script
 
 ## Where to look next
 
+**Current work (14 October):** branch `codex/teacher-first-pilot` is committed locally (not yet pushed or merged); see the [checkpoint](plans/2026-10-13-teacher-first-pilot-CHECKPOINT.md) and its 14 October update. Ten migrations (`20261013000001`–`20261014000002`) and the `ai-teaching-assistant` function are live. GitHub `main` does not yet contain this slice.
+
 | Need | Location |
 |---|---|
 | Product and engineering rules | [AGENTS.md](../AGENTS.md) |

@@ -1,29 +1,19 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { teacherService } from './teacherService';
-import { TeacherTodayViewModel, ClassResponsibility } from '../../types/domain';
+import type { TeacherTodayViewModel, ClassResponsibility, TimetableEntry } from '../../types/domain';
+import { Modal } from '../../components/ui/Modal';
 import { Button } from '../../components/ui/Button';
-import { Card, CardHeader, CardTitle, CardContent } from '../../components/ui/Card';
+import { Card, CardContent } from '../../components/ui/Card';
 import { StatusPill } from '../../components/ui/StatusPill';
 import { LoadingState } from '../../components/ui/LoadingState';
 import { learningCockpitService } from '../learning/learningCockpitService';
 import type { TeacherLearningCockpit } from '../learning/learningCockpitDomain';
 import { TeacherMarkingCockpitPanels } from '../learning/TeacherMarkingCockpit';
-import {
-  Clock,
-  CheckCircle2,
-  ArrowRight,
-  BookOpen,
-  MapPin,
-  Calendar,
-  Users,
-  AlertCircle,
-  ClipboardCheck,
-  History,
-  X,
-  Video,
-} from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { UnrecordedLessonsCard } from './UnrecordedLessonsCard';
+import { Clock, CheckCircle2, ArrowRight, BookOpen, MapPin, ClipboardCheck, AlertCircle } from 'lucide-react';
 import { useAuth } from '../../lib/authContext';
+import { useSchoolIdentity } from '../../lib/useSchoolIdentity';
 import { greetFirstName, toLocalYYYYMMDD } from './scheduleUtils';
 
 interface StudentRosterItem {
@@ -33,764 +23,176 @@ interface StudentRosterItem {
   status: 'present' | 'absent' | 'late' | 'excused';
 }
 
-const DEFAULT_P5_STUDENTS: StudentRosterItem[] = [
-  { id: '22222222-0000-0000-0000-000000000001', name: 'John Okello', admissionNumber: 'GCC-2024-001', status: 'present' },
-  { id: '22222222-0000-0000-0000-000000000002', name: 'Grace Achieng', admissionNumber: 'GCC-2024-002', status: 'present' },
-  { id: '22222222-0000-0000-0000-000000000003', name: 'Brian Kigozi', admissionNumber: 'GCC-2024-003', status: 'absent' },
-  { id: '22222222-0000-0000-0000-000000000004', name: 'Doreen Nalubega', admissionNumber: 'GCC-2024-004', status: 'present' },
-  { id: '22222222-0000-0000-0000-000000000005', name: 'Emmanuel Sserwadda', admissionNumber: 'GCC-2024-005', status: 'present' },
-  { id: '22222222-0000-0000-0000-000000000006', name: 'Faith Nakato', admissionNumber: 'GCC-2024-006', status: 'present' },
-  { id: '22222222-0000-0000-0000-000000000007', name: 'George William Mukasa', admissionNumber: 'GCC-2024-007', status: 'present' },
-  { id: '22222222-0000-0000-0000-000000000008', name: 'Harriet Namatovu', admissionNumber: 'GCC-2024-008', status: 'present' },
-];
-
 export const TeacherTodayPage: React.FC = () => {
   const navigate = useNavigate();
   const { user, schoolId } = useAuth();
+  const school = useSchoolIdentity();
   const [data, setData] = useState<TeacherTodayViewModel | null>(null);
   const [learning, setLearning] = useState<TeacherLearningCockpit | null>(null);
+  const [learningError, setLearningError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isClockingIn, setIsClockingIn] = useState(false);
-
-  // Daily Class Attendance Modal State
+  const [clockError, setClockError] = useState<string | null>(null);
   const [attendanceModalClass, setAttendanceModalClass] = useState<ClassResponsibility | null>(null);
-  const [roster, setRoster] = useState<StudentRosterItem[]>(DEFAULT_P5_STUDENTS);
+  const [roster, setRoster] = useState<StudentRosterItem[]>([]);
+  const [rosterLoading, setRosterLoading] = useState(false);
+  const [rosterError, setRosterError] = useState<string | null>(null);
   const [isSubmittingAttendance, setIsSubmittingAttendance] = useState(false);
   const [correctionReason, setCorrectionReason] = useState('');
-  const [correctionStudentId, setCorrectionStudentId] = useState<string | null>(null);
-  const [correctionError, setCorrectionError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const pageSequence = useRef(0);
+  const rosterSequence = useRef(0);
+  const originalStatuses = useRef(new Map<string, StudentRosterItem['status']>());
+  const loadedFor = useRef<{ schoolId: string; email: string } | null>(null);
+  const registerFor = useRef<{ schoolId: string; classId: string; streamId?: string; date: string } | null>(null);
 
   const loadData = useCallback(async () => {
-    // The workspace belongs to the signed-in teacher — never a hardcoded
-    // identity (that once served one teacher's day to every teacher).
-    if (!user?.email) {
+    const sequence = ++pageSequence.current;
+    ++rosterSequence.current;
+    registerFor.current = null;
+    loadedFor.current = null;
+    setData(null); setLearning(null); setLearningError(null); setLoadError(null);
+    setAttendanceModalClass(null); setRoster([]); setIsSubmittingAttendance(false); setIsLoading(true);
+    if (!user?.email || !schoolId) {
+      setLoadError('No school selected. Sign in again or contact the school office.');
       setIsLoading(false);
       return;
     }
     try {
-      setIsLoading(true);
-      setLoadError(null);
-      const result = await teacherService.getTeacherToday(user.email, toLocalYYYYMMDD(new Date()));
+      const result = await teacherService.getTeacherToday(user.email, toLocalYYYYMMDD(), schoolId);
+      if (sequence !== pageSequence.current) return;
+      loadedFor.current = { schoolId, email: user.email };
       setData(result);
-      if (schoolId) {
-        // M6 learning cockpit is additive: schedule/clock-in still load if it fails.
-        learningCockpitService
-          .getTeacherCockpit(user.email, schoolId)
-          .then(setLearning)
-          .catch((err) => {
-            console.error('Teacher learning cockpit failed (workspace still loads):', err);
-            setLearning(null);
-          });
-      }
+      learningCockpitService.getTeacherCockpit(result.teacherId, schoolId)
+        .then(value => { if (sequence === pageSequence.current) setLearning(value); })
+        .catch(err => { if (sequence === pageSequence.current) setLearningError(err instanceof Error ? err.message : 'Homework summaries could not be loaded.'); });
     } catch (err) {
-      // Fail closed with an honest error (e.g. non-teaching staff opening
-      // this route): never an eternal spinner. Retry offered for transient
-      // network failures (fixture fallbacks were removed).
-      console.error('Failed to load teacher today data', err);
-      setLoadError(err instanceof Error ? err.message : 'Could not load your workspace.');
+      if (sequence === pageSequence.current) setLoadError(err instanceof Error ? err.message : 'Your teaching day could not be loaded.');
     } finally {
-      setIsLoading(false);
+      if (sequence === pageSequence.current) setIsLoading(false);
     }
   }, [user?.email, schoolId]);
 
   useEffect(() => {
-    loadData();
+    void loadData();
+    return () => { ++pageSequence.current; ++rosterSequence.current; };
   }, [loadData]);
 
+  const hasCurrentIdentity = () => Boolean(schoolId && user?.email && loadedFor.current?.schoolId === schoolId && loadedFor.current.email === user.email);
+  const openLesson = (entry: TimetableEntry) => navigate(`/teaching/classes/${entry.classId}/lessons/${entry.id}`);
+
   const handleClockIn = async () => {
-    if (!data) return;
+    if (!data || !hasCurrentIdentity()) return;
+    setIsClockingIn(true); setClockError(null);
     try {
-      setIsClockingIn(true);
-      const res = await teacherService.clockIn(data.teacherId);
-      setData((prev) => {
-        if (!prev) return null;
-        return {
-          ...prev,
-          clockInStatus: {
-            isClockedIn: true,
-            clockedInAt: res.clockedInAt,
-            locationVerified: true,
-            verificationMethod: res.verificationMethod,
-          },
-        };
-      });
+      const result = await teacherService.clockIn(data.teacherId);
+      if (!hasCurrentIdentity()) return;
+      setData(prev => prev ? { ...prev, clockInStatus: { isClockedIn: result.isClockedIn, clockedInAt: result.clockedInAt, verificationMethod: result.verificationMethod, locationVerified: result.verificationMethod === 'verified_gps' } } : null);
     } catch (err) {
-      console.error('Failed to clock in', err);
-    } finally {
-      setIsClockingIn(false);
-    }
+      setClockError(err instanceof Error ? err.message : 'Clock-in could not be saved. Please try again.');
+    } finally { setIsClockingIn(false); }
   };
 
-  const handleOpenAttendanceModal = async (cr: ClassResponsibility) => {
-    setAttendanceModalClass(cr);
-    setCorrectionError(null);
-    setCorrectionReason('');
-    setCorrectionStudentId(null);
+  const handleOpenAttendanceModal = async (responsibility: ClassResponsibility) => {
+    if (isSubmittingAttendance) return;
+    const sequence = ++rosterSequence.current;
+    registerFor.current = null;
+    originalStatuses.current.clear();
+    setAttendanceModalClass(responsibility); setRoster([]); setRosterError(null); setSaveError(null); setCorrectionReason(''); setRosterLoading(true);
+    if (!data || !schoolId || !hasCurrentIdentity() || !responsibility.isCurrentUserClassTeacher) {
+      setRosterError('The school or class assignment is unavailable. Reload your teaching day.'); setRosterLoading(false); return;
+    }
     try {
-      const students = await teacherService.getClassStudents(cr.classId, cr.streamId, data?.date);
-      if (students && students.length > 0) {
-        setRoster(students);
-      }
-    } catch (e) {
-      console.warn('Could not load dynamic roster, using defaults', e);
-    }
+      const pupils = await teacherService.getClassStudents(responsibility.classId, responsibility.streamId, data.date, schoolId);
+      if (sequence !== rosterSequence.current || !hasCurrentIdentity()) return;
+      setRoster(pupils);
+      if (pupils.length === 0) { setRosterError('No pupils are enrolled in this class for the selected date. Ask the school office to check the roster.'); return; }
+      originalStatuses.current = new Map(pupils.map(p => [p.id, p.status]));
+      registerFor.current = { schoolId, classId: responsibility.classId, streamId: responsibility.streamId, date: data.date };
+    } catch (err) {
+      if (sequence === rosterSequence.current) setRosterError(err instanceof Error ? err.message : 'The class register could not be loaded. Please retry.');
+    } finally { if (sequence === rosterSequence.current) setRosterLoading(false); }
   };
 
-  const handleStatusChange = (studentId: string, newStatus: 'present' | 'absent' | 'late' | 'excused') => {
-    const isAlreadyRecorded = !!attendanceModalClass?.todayDailyAttendance?.isRecorded;
-    if (isAlreadyRecorded) {
-      setCorrectionStudentId(studentId);
-    }
-    setRoster((prev) =>
-      prev.map((s) => (s.id === studentId ? { ...s, status: newStatus } : s))
-    );
-  };
-
+  const closeRegister = useCallback(() => { if (isSubmittingAttendance) return; ++rosterSequence.current; registerFor.current = null; setAttendanceModalClass(null); setRoster([]); }, [isSubmittingAttendance]);
+  const changedPupils = roster.filter(p => originalStatuses.current.get(p.id) !== p.status);
   const handleSaveDailyAttendance = async () => {
-    if (!attendanceModalClass || !data) return;
+    const context = registerFor.current;
+    if (!data || !attendanceModalClass || !hasCurrentIdentity() || rosterLoading || rosterError || roster.length === 0 || !context || context.schoolId !== schoolId || context.classId !== attendanceModalClass.classId || context.streamId !== attendanceModalClass.streamId || context.date !== data.date) return;
+    const isCorrection = Boolean(attendanceModalClass.todayDailyAttendance?.isRecorded);
+    if (isCorrection && changedPupils.length > 0 && !correctionReason.trim()) { setSaveError('Add a reason for the attendance changes before saving.'); return; }
+    const pageSeq = pageSequence.current;
+    const rosterSeq = rosterSequence.current;
+    const stillCurrent = () => pageSeq === pageSequence.current && rosterSeq === rosterSequence.current && registerFor.current === context && hasCurrentIdentity();
+    setIsSubmittingAttendance(true); setSaveError(null);
     try {
-      setIsSubmittingAttendance(true);
-
-      const isCorrection = !!attendanceModalClass.todayDailyAttendance?.isRecorded;
-      if (isCorrection && correctionStudentId && !correctionReason) {
-        // Inline validation: window.alert blocks embedded browsers and assistive tech.
-        setCorrectionError('Please provide an audit reason for the changed status.');
-        setIsSubmittingAttendance(false);
-        return;
-      }
-
-      const res = await teacherService.recordDailyAttendance({
-        schoolId: '22222222-2222-2222-2222-222222222222',
-        classId: attendanceModalClass.classId,
-        streamId: attendanceModalClass.streamId,
-        date: data.date,
-        classTeacherId: attendanceModalClass.classTeacherId,
-        recordedByTeacherId: data.teacherId,
-        records: roster.map((s) => ({
-          studentId: s.id,
-          status: s.status,
-          remarks: s.id === correctionStudentId ? correctionReason : undefined,
-        })),
-      });
-
-      // Update local state immediately
-      setData((prev) => {
-        if (!prev) return null;
-        return {
-          ...prev,
-          classResponsibilities: prev.classResponsibilities.map((c) =>
-            c.classId === attendanceModalClass.classId
-              ? {
-                  ...c,
-                  todayDailyAttendance: {
-                    sessionId: res.id,
-                    isRecorded: true,
-                    recordedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }),
-                    recordedByTeacherId: data.teacherId,
-                    recordedByTeacherName: data.teacherName,
-                    isRecordedByClassTeacher: data.teacherId === c.classTeacherId,
-                    totalStudents: res.totalStudents,
-                    presentCount: res.presentCount,
-                    absentCount: res.absentCount,
-                    lateCount: res.lateCount,
-                    excusedCount: res.excusedCount,
-                  },
-                }
-              : c
-          ),
-        };
-      });
-
-      setAttendanceModalClass(null);
-    } catch (err: any) {
-      console.error('Failed to save daily attendance', err);
-      alert(`Error saving daily attendance: ${err?.message || err?.error_description || 'Please try again.'}`);
-    } finally {
+      const result = await teacherService.recordDailyAttendance({ schoolId: context.schoolId, classId: context.classId, streamId: context.streamId, date: context.date, classTeacherId: attendanceModalClass.classTeacherId, recordedByTeacherId: data.teacherId, records: roster.map(p => ({ studentId: p.id, status: p.status, correctionReason: isCorrection && originalStatuses.current.get(p.id) !== p.status ? correctionReason.trim() : undefined })) });
+      if (!stillCurrent()) return;
+      setData(prev => prev ? { ...prev, classResponsibilities: prev.classResponsibilities.map(c => c.classId === context.classId && c.streamId === context.streamId ? { ...c, todayDailyAttendance: { sessionId: result.id, isRecorded: true, recordedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }), recordedByTeacherId: prev.teacherId, recordedByTeacherName: prev.teacherName, isRecordedByClassTeacher: prev.teacherId === c.classTeacherId, totalStudents: result.totalStudents, presentCount: result.presentCount, absentCount: result.absentCount, lateCount: result.lateCount, excusedCount: result.excusedCount } } : c) } : null);
+      ++rosterSequence.current; registerFor.current = null; setAttendanceModalClass(null); setRoster([]);
       setIsSubmittingAttendance(false);
-    }
+    } catch (err) { if (stillCurrent()) setSaveError(err instanceof Error ? err.message : 'Attendance could not be saved. Your changes remain here; please retry.'); }
+    finally { if (stillCurrent()) setIsSubmittingAttendance(false); }
   };
 
-  if (isLoading || !data) {
-    if (!isLoading && loadError) {
-      return (
-        <div className="p-8 max-w-xl mx-auto">
-          <Card>
-            <CardContent className="p-6 text-center space-y-3">
-              <p className="text-lg font-bold text-slate-900">This workspace is for teaching staff</p>
-              <p className="text-sm text-slate-500">{loadError}</p>
-              <p className="text-xs text-slate-400">
-                If you believe you should have a staff record, please contact the school administrator.
-                If this looks like a network hiccup, try again.
-              </p>
-              <button
-                type="button"
-                onClick={loadData}
-                className="mt-1 px-4 py-2 text-sm font-bold text-white bg-[#002b36] rounded-lg hover:bg-[#003847]"
-              >
-                Try again
-              </button>
-            </CardContent>
-          </Card>
-        </div>
-      );
-    }
-    return <LoadingState label="Loading today's teaching workspace..." />;
-  }
+  if (isLoading) return <LoadingState label="Loading your teaching day…" />;
+  if (!data) return <Card><CardContent className="p-6 space-y-3"><h1 className="text-xl font-bold text-ink">Your teaching day is unavailable</h1><p role="alert" className="text-sm text-critical-text">{loadError ?? 'Sign in to your staff account to continue.'}</p><Button onClick={loadData}>Try again</Button></CardContent></Card>;
 
-  const { isClockedIn, clockedInAt, verificationMethod } = data.clockInStatus;
-  const activeEntry = data.activeTimetableEntry;
-  const completedIds = data.completedLessonIds ?? [];
-  const isActiveSubmitted = activeEntry ? completedIds.includes(activeEntry.id) : false;
-  const isViewingToday = data.date === toLocalYYYYMMDD();
-  const nowHHMM = `${String(new Date().getHours()).padStart(2, '0')}:${String(new Date().getMinutes()).padStart(2, '0')}`;
-  const verificationLabel =
-    verificationMethod === 'verified_gps'
-      ? 'GPS Verified • School Compound'
-      : verificationMethod === 'flagged'
-        ? 'Needs review'
-        : 'Verified';
+  const active = data.activeTimetableEntry;
+  const now = new Date();
+  const nowTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  const isToday = data.date === toLocalYYYYMMDD(now);
+  const completed = new Set(data.completedLessonIds);
+  const pastUnrecorded = data.schedule.filter(e => isToday && e.endTime <= nowTime && !completed.has(e.id));
+  const responsibilities = data.classResponsibilities.filter(c => c.isCurrentUserClassTeacher);
+  const greeting = now.getHours() < 12 ? 'Good morning' : now.getHours() < 17 ? 'Good afternoon' : 'Good evening';
+  const schoolName = school.status === 'verified' && school.schoolId === schoolId ? school.name : school.status === 'loading' ? 'Loading school name…' : 'School name unavailable';
+  const canSaveRegister = !rosterLoading && !rosterError && roster.length > 0 && Boolean(registerFor.current) && hasCurrentIdentity();
 
-  return (
-    <div className="space-y-8 animate-in fade-in duration-300">
-      {/* Top Greeting & Arrival Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200/80">
-        <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-wider text-primary">
-            Teacher Workspace
-          </p>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-1">
-            Good morning, {greetFirstName(data.teacherName)}
-          </h1>
-          <p className="text-sm text-slate-500 mt-1 flex items-center gap-2">
-            <Calendar className="w-4 h-4 text-slate-400" />
-            <span>{data.dayLabel}</span>
-            <span className="text-slate-300">•</span>
-            <span className="font-medium text-slate-700">Grace's Cambridge Centre</span>
-          </p>
-        </div>
+  return <div className="space-y-6 max-w-6xl mx-auto">
+    <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div><p className="text-sm font-medium text-primary">My teaching day</p><h1 className="text-2xl sm:text-3xl font-bold text-ink mt-1">{greeting}, {greetFirstName(data.teacherName)}</h1><p className="text-sm text-text-muted mt-2">{data.dayLabel} · <span>{schoolName}</span></p></div>
+      <div className="space-y-2">{data.clockInStatus.isClockedIn ? <div className="rounded-xl border border-success/20 bg-success-tint px-4 py-3 text-sm text-success-text flex items-center gap-2"><CheckCircle2 className="w-5 h-5" /><span>Clocked in{data.clockInStatus.clockedInAt ? ` at ${data.clockInStatus.clockedInAt}` : ''}{data.clockInStatus.verificationMethod === 'flagged' ? ' · Office review pending' : ''}</span></div> : <Button variant="outline" isLoading={isClockingIn} onClick={handleClockIn} leftIcon={<Clock className="w-4 h-4" />}>Clock in</Button>}{clockError && <p role="alert" className="text-sm text-critical-text max-w-sm">{clockError}</p>}</div>
+    </header>
 
-        {/* Arrival & Clock In */}
-        <div className="flex items-center gap-3">
-          {isClockedIn ? (
-            <div className="flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-emerald-50/80 border border-emerald-200/80 text-emerald-900 shadow-sm">
-              <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-              <div className="text-xs">
-                <span className="font-bold block text-emerald-950">
-                  Clocked In at {clockedInAt}
-                </span>
-                <span className="text-emerald-700/90 flex items-center gap-1 font-medium">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 inline-block" />
-                  {verificationLabel}
-                </span>
-              </div>
-            </div>
-          ) : (
-            <Button
-              variant="primary"
-              size="md"
-              leftIcon={<Clock className="w-4 h-4" />}
-              isLoading={isClockingIn}
-              onClick={handleClockIn}
-              className="shadow-sm"
-            >
-              Clock In For School Day
-            </Button>
-          )}
-        </div>
+    {active ? <Card className="border-primary/25 bg-surface-tint/30 overflow-hidden">
+      <CardContent className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+        <div className="space-y-2"><p className="text-sm font-semibold text-primary">{isToday && active.startTime <= nowTime && active.endTime > nowTime ? 'Current lesson' : 'Next lesson'} · {active.startTime}–{active.endTime}</p><h2 className="text-xl sm:text-2xl font-bold text-ink">{active.className} · {active.subjectName}</h2>{active.curriculumPosition && <p className="text-sm text-text-muted">{active.curriculumPosition.topicName}</p>}{active.roomName && <p className="text-sm text-text-muted flex items-center gap-1"><MapPin className="w-4 h-4" />{active.roomName}</p>}{completed.has(active.id) && <StatusPill status="success" label="Lesson recorded" />}</div>
+        <Button onClick={() => openLesson(active)} rightIcon={<ArrowRight className="w-4 h-4" />} className="min-h-11">Open lesson</Button>
+      </CardContent>
+    </Card> : <Card><CardContent className="p-5"><h2 className="text-lg font-bold text-ink">{data.schedule.length ? 'Teaching has finished for today' : 'No lessons scheduled today'}</h2><p className="text-sm text-text-muted mt-1">{pastUnrecorded.length ? `${pastUnrecorded.length} lesson note${pastUnrecorded.length === 1 ? ' still needs' : 's still need'} to be recorded below.` : data.schedule.length ? 'Your recorded lessons are listed below.' : 'If you expected a lesson, ask the school office to check your published timetable.'}</p></CardContent></Card>}
+
+    {responsibilities.length > 0 && <section aria-label="My class register" className="space-y-3">
+      <h2 className="text-lg font-bold text-ink flex items-center gap-2"><ClipboardCheck className="w-5 h-5 text-primary" />My class register</h2>
+      <div className="grid gap-3 md:grid-cols-2">{responsibilities.map(c => <Card key={`${c.classId}:${c.streamId ?? ''}`}><CardContent className="p-4 space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold text-ink">{c.className}</h3><span className="text-sm text-text-muted">{c.studentCount} pupils</span></div>{c.todayDailyAttendance?.isRecorded ? <div className="text-sm space-y-1"><p className="text-success-text">Morning register recorded{c.todayDailyAttendance.recordedAt ? ` at ${c.todayDailyAttendance.recordedAt}` : ''}</p><p className="text-text-muted">{c.todayDailyAttendance.presentCount} present · {c.todayDailyAttendance.absentCount} absent{c.todayDailyAttendance.lateCount ? ` · ${c.todayDailyAttendance.lateCount} late` : ''}</p>{c.todayDailyAttendance.recordedByTeacherName && <p className="text-text-muted">Recorded by {c.todayDailyAttendance.recordedByTeacherName}</p>}</div> : <p className="text-sm text-warning-text">Morning register not yet recorded</p>}<Button variant={c.todayDailyAttendance?.isRecorded ? 'outline' : 'primary'} onClick={() => handleOpenAttendanceModal(c)} className="min-h-11">{c.todayDailyAttendance?.isRecorded ? 'View or correct attendance' : 'Take attendance'}</Button></CardContent></Card>)}</div>
+    </section>}
+
+    {data.schedule.length === 0 && <button className="text-sm font-semibold text-primary min-h-11" onClick={() => navigate('/teacher/week')}>View my week</button>}
+    {data.schedule.length > 0 && <section aria-label="Today's lessons" className="space-y-3">
+      <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-bold text-ink flex items-center gap-2"><BookOpen className="w-5 h-5 text-primary" />Today’s lessons</h2><button className="text-sm font-semibold text-primary min-h-11" onClick={() => navigate('/teacher/week')}>View my week</button></div>
+      {data.schedule.length > 0 && <Card><CardContent className="p-0 divide-y divide-line">{data.schedule.map(entry => {
+        const recorded = completed.has(entry.id); const past = isToday && entry.endTime <= nowTime;
+        return <div key={entry.id} className="flex flex-col sm:flex-row sm:items-center gap-3 p-4"><div className="text-sm font-semibold text-ink sm:w-28">{entry.startTime}–{entry.endTime}</div><div className="flex-1 min-w-0"><p className="font-semibold text-ink">{entry.subjectName} · {entry.className}</p>{entry.roomName && <p className="text-sm text-text-muted">{entry.roomName}</p>}</div><div className="flex items-center gap-3"><StatusPill status={recorded ? 'success' : past ? 'pending' : 'neutral'} label={recorded ? 'Recorded' : past ? 'Lesson note needed' : 'Scheduled'} /><Button variant="outline" onClick={() => openLesson(entry)} className="min-h-11">{past && !recorded ? 'Record lesson' : 'Open lesson'}</Button></div></div>;
+      })}</CardContent></Card>}
+    </section>}
+
+    <div className="flex flex-wrap gap-2" aria-label="Teaching shortcuts">{[{ label: 'Homework', path: '/teaching/assignments' }, { label: 'Create worksheet', path: '/teaching/worksheets' }, { label: 'Resources', path: '/teaching/resources' }, { label: 'My HR & payslips', path: '/people/hr/leave' }].map(action => <Button key={action.path} variant="outline" className="min-h-11" onClick={() => navigate(action.path)}>{action.label}</Button>)}</div>
+
+    {schoolId && <UnrecordedLessonsCard schoolId={schoolId} teacherId={data.teacherId} today={data.date} />}
+    {learning && <TeacherMarkingCockpitPanels cockpit={learning} />}
+    {learningError && <Card><CardContent className="p-4"><p role="alert" className="text-sm text-critical-text">Homework summaries could not be loaded: {learningError}</p><Button variant="outline" className="mt-3" onClick={async () => { if (!schoolId || !hasCurrentIdentity()) return; const seq = pageSequence.current; try { const value = await learningCockpitService.getTeacherCockpit(data.teacherId, schoolId); if (seq === pageSequence.current) { setLearning(value); setLearningError(null); } } catch (err) { if (seq === pageSequence.current) setLearningError(err instanceof Error ? err.message : 'Please try again.'); } }}>Retry homework summaries</Button></CardContent></Card>}
+
+
+
+    {attendanceModalClass && <Modal isOpen onClose={closeRegister} title={`${attendanceModalClass.className} Register`} maxWidth="max-w-2xl">
+      <p className="text-sm text-text-muted">Morning attendance · {data.dayLabel}</p>
+      <div className="p-5 overflow-y-auto space-y-4">{rosterLoading && <LoadingState label="Loading the class register…" />}{rosterError && <div role="alert" className="rounded-xl border border-critical/20 bg-critical-tint p-4 space-y-3"><p className="text-sm text-critical-text">{rosterError}</p><Button variant="outline" onClick={() => handleOpenAttendanceModal(attendanceModalClass)}>Retry roster</Button></div>}
+        {!rosterLoading && !rosterError && roster.length > 0 && <><p className="text-sm text-text-muted">{roster.length} pupils · Draft: {roster.filter(p => p.status === 'present').length} present · {roster.filter(p => p.status === 'absent').length} absent</p>{attendanceModalClass.todayDailyAttendance?.isRecorded && <div className="rounded-xl bg-warning-tint border border-warning/20 p-4"><p className="text-sm text-warning-text">This register was already recorded. Any changes need a reason.</p>{changedPupils.length > 0 && <label className="block text-sm font-medium mt-3">Reason for attendance changes<input value={correctionReason} onChange={e => setCorrectionReason(e.target.value)} placeholder="For example, arrived late after a clinic visit" className="block mt-1 w-full border border-line-field rounded-lg p-3" /></label>}</div>}
+          <ul className="divide-y divide-line">{roster.map(pupil => <li key={pupil.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"><div><p className="font-semibold text-ink">{pupil.name}</p><p className="text-sm text-text-muted">{pupil.admissionNumber}</p></div><div className="flex flex-wrap gap-1">{(['present', 'absent', 'late', 'excused'] as const).map(status => <button key={status} disabled={isSubmittingAttendance} aria-label={`${pupil.name} — mark ${status}`} aria-pressed={pupil.status === status} onClick={() => setRoster(prev => prev.map(row => row.id === pupil.id ? { ...row, status } : row))} className={`min-h-11 px-3 rounded-lg text-sm capitalize border ${pupil.status === status ? 'bg-primary text-white border-primary font-semibold' : 'bg-white text-ink border-line-field hover:bg-surface-tint'}`}>{status}</button>)}</div></li>)}</ul>
+        </>}{saveError && <p role="alert" className="text-sm text-critical-text flex items-start gap-2"><AlertCircle className="w-4 h-4 shrink-0" />{saveError}</p>}
       </div>
-
-      {/* M6 Teacher learning cockpit: marking queue + deterministic at-risk.
-          OnlineDay / SessionCockpit remain the live-session surfaces. */}
-      {learning && <TeacherMarkingCockpitPanels cockpit={learning} />}
-
-      {/* ========================================================================= */}
-      {/* SECTION 1: MY CLASS RESPONSIBILITIES (Form / Class Teacher Pastoral Role) */}
-      {/* ========================================================================= */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-surface-tint/60 border border-line/70">
-              <Users className="w-5 h-5 text-primary" />
-            </div>
-            <div>
-              <h2 className="text-lg font-bold text-slate-900 tracking-tight">
-                MY CLASS RESPONSIBILITIES
-              </h2>
-              <p className="text-xs text-slate-500">
-                Class Teacher guardianship, pastoral care, and mandatory daily morning attendance
-              </p>
-            </div>
-          </div>
-          <span className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600">
-            {data.classResponsibilities.length} Assigned Class
-          </span>
-        </div>
-
-        {data.classResponsibilities.length > 0 ? (
-          <div
-            className={`grid gap-4 ${
-              data.classResponsibilities.length > 1
-                ? 'grid-cols-1 md:grid-cols-2'
-                : 'grid-cols-1'
-            }`}
-          >
-            {data.classResponsibilities.map((cr) => {
-              const att = cr.todayDailyAttendance;
-              const isRecorded = att && att.isRecorded;
-
-              return (
-                <Card
-                  key={cr.classId}
-                  className="border-line/70 bg-gradient-to-br from-surface-tint/30 via-white to-white shadow-sm hover:border-primary/50 transition-all"
-                >
-                  <CardHeader className="pb-3 border-b border-slate-100">
-                    <div className="flex items-start justify-between">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-bold uppercase tracking-wider text-primary">
-                            Form / Class Teacher
-                          </span>
-                          <span className="text-xs font-medium px-2 py-0.5 rounded-md bg-surface-tint text-primary font-semibold">
-                            Preferred Recorder
-                          </span>
-                        </div>
-                        <CardTitle className="text-xl font-extrabold text-slate-900 mt-1">
-                          {cr.className}
-                        </CardTitle>
-                      </div>
-                      <StatusPill status="info" label={`${cr.studentCount} Students`} />
-                    </div>
-                  </CardHeader>
-
-                  <CardContent className="pt-4 space-y-4">
-                    {/* Attendance State Box */}
-                    {isRecorded ? (
-                      <div className="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200/80 space-y-2">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-2">
-                            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                            <span className="text-xs font-bold text-emerald-950">
-                              Daily Attendance Recorded
-                            </span>
-                          </div>
-                          <span className="text-[11px] font-semibold text-emerald-800">
-                            {att.recordedAt}
-                          </span>
-                        </div>
-
-                        <p className="text-xs text-emerald-800">
-                          {att.isRecordedByClassTeacher
-                            ? 'Recorded by you (Class Teacher)'
-                            : `Recorded by ${att.recordedByTeacherName ?? 'Teacher'} ${att.recordedByRole === 'class_teacher' ? '(Class Teacher)' : att.recordedByRole === 'subject_teacher' ? '(Subject Teacher)' : att.recordedByRole === 'substitute' ? '(Cover Teacher)' : '(Teacher)'}`}
-                        </p>
-
-                        <div className="flex items-center gap-3 text-xs font-semibold pt-1 border-t border-emerald-200/60">
-                          <span className="text-emerald-700">{att.presentCount} Present</span>
-                          <span className="text-slate-300">•</span>
-                          <span className="text-rose-700">{att.absentCount} Absent</span>
-                          {att.lateCount > 0 && (
-                            <>
-                              <span className="text-slate-300">•</span>
-                              <span className="text-amber-700">{att.lateCount} Late</span>
-                            </>
-                          )}
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="p-3.5 rounded-xl bg-amber-50/80 border border-amber-200/80 space-y-2">
-                        <div className="flex items-center gap-2">
-                          <AlertCircle className="w-4 h-4 text-amber-600" />
-                          <span className="text-xs font-bold text-amber-950">
-                            Daily Morning Attendance Pending
-                          </span>
-                        </div>
-                        <p className="text-xs text-amber-800">
-                          Standard morning registration has not yet been submitted for {cr.className}.
-                        </p>
-                      </div>
-                    )}
-
-                    {/* Action Bar */}
-                    <div className="flex items-center justify-between pt-1">
-                      <div className="flex items-center gap-2">
-                        {isRecorded ? (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            leftIcon={<History className="w-3.5 h-3.5" />}
-                            onClick={() => handleOpenAttendanceModal(cr)}
-                          >
-                            Review / Correct Attendance
-                          </Button>
-                        ) : (
-                          <Button
-                            variant="primary"
-                            size="sm"
-                            leftIcon={<ClipboardCheck className="w-4 h-4" />}
-                            onClick={() => handleOpenAttendanceModal(cr)}
-                          >
-                            Record Daily Class Attendance
-                          </Button>
-                        )}
-                      </div>
-
-                      <span className="text-xs text-slate-400 font-medium">
-                        Effective since {cr.effectiveFrom}
-                      </span>
-                    </div>
-                  </CardContent>
-                </Card>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="p-5 rounded-2xl bg-slate-50 border border-dashed border-slate-200 text-center space-y-1">
-            <p className="text-sm font-semibold text-slate-700">
-              No Primary Class Teacher Responsibility
-            </p>
-            <p className="text-xs text-slate-500 max-w-md mx-auto">
-              You are currently assigned as a Subject Teacher. If a Class Teacher is absent, you can record daily class attendance when authorized.
-            </p>
-          </div>
-        )}
-      </div>
-
-      {/* ========================================================================= */}
-      {/* SECTION 2: MY TEACHING TIMETABLE (Instructional Schedule & Lessons)       */}
-      {/* ========================================================================= */}
-      <div className="space-y-4 pt-2">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-slate-100 border border-slate-200">
-              <BookOpen className="w-5 h-5 text-slate-700" />
-            </div>
-            <div>
-              <h2 className="text-lg font-bold text-slate-900 tracking-tight">
-                MY TEACHING TIMETABLE
-              </h2>
-              <p className="text-xs text-slate-500">
-                Instructional subject periods, lesson plans, and teaching records
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600">
-              {data.schedule.length} Lessons Scheduled
-            </span>
-            {/* Phase 9C: online teaching day (physical + online merged timeline). */}
-            <Button
-              variant="outline"
-              size="sm"
-              leftIcon={<Video className="w-3.5 h-3.5" />}
-              onClick={() => navigate('/teaching/online')}
-            >
-              Online sessions
-            </Button>
-          </div>
-        </div>
-
-        {/* Hero: Active / Current Scheduled Class, or day-complete state */}
-        {activeEntry ? (
-          <Card className="border-slate-200/80 bg-white shadow-sm">
-            <CardHeader className="border-b-0 pb-2">
-              <div className="flex items-center gap-2">
-                <span className="relative flex h-3 w-3">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary/40 opacity-75" />
-                  <span className="relative inline-flex rounded-full h-3 w-3 bg-primary" />
-                </span>
-                <span className="text-xs font-bold uppercase tracking-wider text-primary">
-                  Current Scheduled Lesson
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <StatusPill status="info" label={`${activeEntry.startTime} - ${activeEntry.endTime}`} />
-                {isActiveSubmitted && <StatusPill status="success" label="Submitted" />}
-              </div>
-            </CardHeader>
-
-            <CardContent className="pt-0">
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-                <div className="space-y-2">
-                  <h3 className="text-xl sm:text-2xl font-bold text-slate-900">
-                    {activeEntry.className} • {activeEntry.subjectName}
-                  </h3>
-                  <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600">
-                    <span className="font-semibold text-slate-800">
-                      Teacher: {activeEntry.teacherName}
-                    </span>
-                    <span className="text-slate-300">•</span>
-                    {activeEntry.roomName && (
-                      <span className="flex items-center gap-1.5 font-medium">
-                        <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                        {activeEntry.roomName}
-                      </span>
-                    )}
-                    <span className="text-slate-300">•</span>
-                    <span className="flex items-center gap-1.5 font-medium">
-                      <Users className="w-3.5 h-3.5 text-slate-400" />
-                      {activeEntry.studentCount} enrolled
-                    </span>
-                  </div>
-
-                  {activeEntry.curriculumPosition && (
-                    <div className="mt-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs">
-                      <span className="font-semibold text-slate-800">
-                        Curriculum Topic: {activeEntry.curriculumPosition.topicName}
-                      </span>
-                      <p className="text-slate-500 mt-0.5">
-                        {activeEntry.curriculumPosition.objective}
-                      </p>
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex flex-col sm:flex-row gap-3">
-                  <Button
-                    variant="primary"
-                    size="lg"
-                    rightIcon={<ArrowRight className="w-4 h-4" />}
-                    onClick={() =>
-                      navigate(`/teaching/classes/${activeEntry.classId}/lessons/${activeEntry.id}`)
-                    }
-                  >
-                    Open Scheduled Lesson
-                  </Button>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        ) : data.schedule.length > 0 ? (
-          <Card className="border-emerald-200/80 bg-emerald-50/50 shadow-sm">
-            <CardContent className="py-5 flex items-center gap-3">
-              <CheckCircle2 className="w-6 h-6 text-emerald-600 shrink-0" />
-              <div>
-                <p className="text-sm font-bold text-slate-900">
-                  School day complete — see you tomorrow
-                </p>
-                <p className="text-xs text-slate-500">
-                  All scheduled lessons for today have ended.
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-        ) : null}
-
-        {/* Full Timetable List & Events */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          <div className="lg:col-span-2 space-y-3">
-            {data.schedule.map((entry) => {
-              const isCurrent = activeEntry?.id === entry.id;
-              const isPast = isViewingToday && entry.endTime <= nowHHMM;
-              const isSubmitted = completedIds.includes(entry.id);
-
-              return (
-                <div
-                  key={entry.id}
-                  className={`p-4 rounded-2xl border transition-all duration-150 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
-                    isCurrent
-                      ? 'bg-white border-primary/40 shadow-sm ring-1 ring-primary/20'
-                      : 'bg-white/80 border-slate-200/80 hover:border-slate-300'
-                  }`}
-                >
-                  <div className="flex items-start gap-4">
-                    <div className="w-14 text-center">
-                      <p className="text-sm font-bold text-slate-900">{entry.startTime}</p>
-                      <p className="text-[11px] text-slate-400">{entry.endTime}</p>
-                    </div>
-
-                    <div className="border-l border-slate-200 pl-4 space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-bold text-slate-900">
-                          {entry.className}
-                        </span>
-                        <span className="text-slate-300">•</span>
-                        <span className="text-sm font-semibold text-primary">
-                          {entry.subjectName}
-                        </span>
-                      </div>
-                      <p className="text-xs text-slate-500">
-                        Instructor: <strong className="text-slate-700">{entry.teacherName}</strong> • {entry.roomName || 'Classroom'}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-3">
-                    <StatusPill status={isSubmitted ? 'success' : isCurrent && !isPast ? 'warning' : 'neutral'} label={isSubmitted || isPast ? 'Done' : isCurrent ? 'Up Next' : 'Scheduled'} />
-
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() =>
-                        navigate(`/teaching/classes/${entry.classId}/lessons/${entry.id}`)
-                      }
-                    >
-                      Open Lesson
-                    </Button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* School Events (only when the calendar actually has events) */}
-          {data.dailyEvents.length > 0 && (
-          <div className="space-y-6">
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm font-bold flex items-center gap-2">
-                  <Calendar className="w-4 h-4 text-primary" />
-                  Today's School Events
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="pt-0 space-y-3">
-                {data.dailyEvents.map((evt) => (
-                  <div
-                    key={evt.id}
-                    className="p-3 rounded-xl bg-slate-50/80 border border-slate-100 text-xs space-y-1"
-                  >
-                    <p className="font-semibold text-slate-800">{evt.title}</p>
-                    <p className="text-slate-400 flex items-center gap-1.5">
-                      <Clock className="w-3 h-3" />
-                      {evt.time} • {evt.location}
-                    </p>
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
-          </div>
-          )}
-        </div>
-      </div>
-
-      {/* ========================================================================= */}
-      {/* MODAL: DAILY CLASS ATTENDANCE (Single Daily Attendance Workflow)          */}
-      {/* ========================================================================= */}
-      {attendanceModalClass && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl shadow-2xl max-w-2xl w-full max-h-[90vh] flex flex-col border border-slate-200">
-            {/* Modal Header */}
-            <div className="p-6 border-b border-slate-100 flex items-center justify-between">
-              <div>
-                <span className="text-xs font-bold uppercase tracking-wider text-primary">
-                  Daily Class Attendance
-                </span>
-                <h3 className="text-xl font-extrabold text-slate-900 mt-0.5">
-                  {attendanceModalClass.className} Register
-                </h3>
-                <p className="text-xs text-slate-500 mt-1">
-                  Responsible Class Teacher: <strong>{attendanceModalClass.classTeacherName}</strong>
-                </p>
-              </div>
-              <button
-                onClick={() => setAttendanceModalClass(null)}
-                aria-label="Close register"
-                className="p-2 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Modal Content / Roster List */}
-            <div className="p-6 overflow-y-auto space-y-4 flex-1">
-              <div className="p-3 rounded-xl bg-surface-tint/60 border border-line text-xs text-ink flex items-center justify-between">
-                <span>Total Class Enrollment: <strong>{roster.length} Students</strong></span>
-                <span>
-                  Present: <strong className="text-emerald-700">{roster.filter((r) => r.status === 'present').length}</strong> |
-                  Absent: <strong className="text-rose-700">{roster.filter((r) => r.status === 'absent').length}</strong>
-                </span>
-              </div>
-
-              {attendanceModalClass.todayDailyAttendance?.isRecorded && (
-                <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs space-y-2">
-                  <p className="font-semibold text-amber-900 flex items-center gap-1.5">
-                    <History className="w-4 h-4 text-amber-700" />
-                    Attendance Audit Mode
-                  </p>
-                  <p className="text-amber-800">
-                    Attendance was previously recorded today. Modifying statuses will create an immutable audit record.
-                  </p>
-                  {correctionStudentId && (
-                    <div className="pt-2">
-                      <label className="block font-bold text-amber-950 mb-1">
-                        Reason for Status Change:
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="e.g. Arrived late with clinic note / parent call"
-                        value={correctionReason}
-                        onChange={(e) => setCorrectionReason(e.target.value)}
-                        className="w-full px-3 py-2 text-xs rounded-xl border border-amber-300 focus:outline-none focus:ring-2 focus:ring-amber-500 bg-white"
-                      />
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {correctionError && (
-                <p className="text-xs font-semibold text-rose-700" role="alert">{correctionError}</p>
-              )}
-
-              <div className="space-y-2">
-                {roster.map((student) => (
-                  <div
-                    key={student.id}
-                    className="p-3.5 rounded-2xl border border-slate-200/80 bg-white flex items-center justify-between gap-4 hover:border-slate-300 transition-all"
-                  >
-                    <div>
-                      <p className="text-sm font-bold text-slate-900">{student.name}</p>
-                      <p className="text-xs text-slate-400">{student.admissionNumber}</p>
-                    </div>
-
-                    <div className="flex items-center gap-1">
-                      {(['present', 'absent', 'late', 'excused'] as const).map((st) => (
-                        <button
-                          key={st}
-                          onClick={() => handleStatusChange(student.id, st)}
-                          aria-label={`${student.name} — mark ${st}`}
-                          aria-pressed={student.status === st}
-                          className={`px-2.5 py-1 text-xs font-semibold rounded-lg capitalize transition-all ${
-                            student.status === st
-                              ? st === 'present'
-                                ? 'bg-emerald-600 text-white shadow-sm'
-                                : st === 'absent'
-                                ? 'bg-rose-600 text-white shadow-sm'
-                                : st === 'late'
-                                ? 'bg-amber-500 text-white shadow-sm'
-                                : 'bg-blue-600 text-white shadow-sm'
-                              : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                          }`}
-                        >
-                          {st}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Modal Footer */}
-            <div className="p-6 border-t border-slate-100 flex items-center justify-end gap-3">
-              <Button
-                variant="outline"
-                size="md"
-                onClick={() => setAttendanceModalClass(null)}
-              >
-                Cancel
-              </Button>
-              <Button
-                variant="primary"
-                size="md"
-                isLoading={isSubmittingAttendance}
-                onClick={handleSaveDailyAttendance}
-              >
-                Save Daily Class Attendance
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  );
+      <div className="p-5 border-t border-line flex flex-wrap items-center justify-end gap-3"><Button variant="outline" onClick={closeRegister} disabled={isSubmittingAttendance}>Cancel</Button><Button disabled={!canSaveRegister} isLoading={isSubmittingAttendance} onClick={handleSaveDailyAttendance}>Save daily class attendance</Button></div>
+    </Modal>}
+  </div>;
 };

@@ -49,6 +49,7 @@ import { TeacherQuizzesPage } from './modules/learning/TeacherQuizzesPage';
 import { QuizEditorPage } from './modules/learning/QuizEditorPage';
 import { ResultsSlipDocument } from './modules/learning/ResultsSlipDocument';
 import { SchoolCalendarPage } from './modules/calendar/SchoolCalendarPage';
+import { WorksheetsPage } from './modules/teaching/WorksheetsPage';
 import { ExpensesPage } from './modules/expenses/ExpensesPage';
 import { StaffDirectoryPage } from './modules/staff/StaffDirectoryPage';
 import { HireStaffWizardPage } from './modules/staff/HireStaffWizardPage';
@@ -375,7 +376,7 @@ const appRouter = createBrowserRouter(createRoutesFromElements(
           <Route path="teacher/timetable" element={<TimetableDraftPage initialView="schedule" />} />
 
           {/* Teaching Slice Routes */}
-          <Route path="teaching/lessons" element={<LiveLessonsMonitorPage />} />
+          <Route path="teaching/lessons" element={<RequireAccess path="/teaching/lessons"><LiveLessonsMonitorPage /></RequireAccess>} />
           <Route
             path="teaching/classes/:classId/lessons/:lessonId"
             element={<LessonCockpitPage />}
@@ -405,12 +406,7 @@ const appRouter = createBrowserRouter(createRoutesFromElements(
           <Route
             path="teaching/worksheets"
             element={
-              <ModulePlaceholder
-                title="Worksheets & Accessibility Formats"
-                moduleName="Teaching Loop"
-                description="Worksheet studio is still a preview shell. Assignments and resources are the live paths today."
-                scheduledPhase="Preview — not a full staff journey yet"
-              />
+              <RequireAccess path="/teaching/worksheets"><WorksheetsPage /></RequireAccess>
             }
           />
           <Route

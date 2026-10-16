@@ -29,17 +29,23 @@ export interface GroundingStore {
   isStudentInSchool(studentId: string, schoolId: string): Promise<boolean>;
   getResourceSchool(resourceId: string): Promise<string | null>;
   objectiveExists(code: string): Promise<boolean>;
+  canTeachClassSubject?(teacherId: string, schoolId: string, classId: string, subjectId: string): Promise<boolean>;
+  objectiveMatchesTeachingContext?(schoolId: string, classId: string, subjectId: string, objectiveId: string, code: string): Promise<boolean>;
+  classMatchesWorksheetLevel?(schoolId: string, classId: string, level: string): Promise<boolean>;
+  getScheme?(schemeId: string): Promise<{ schoolId: string; status: string; createdByEmployeeId: string | null } | null>;
+  getTimetableEntry?(entryId: string): Promise<{ schoolId: string; teacherId: string } | null>;
 }
 
-export class HttpError extends Error {
-  status: number;
-  code: string;
-  constructor(status: number, code: string, message: string) {
-    super(message);
-    this.status = status;
-    this.code = code;
-  }
-}
+/** Photos of plan pages, already reduced in size by the app. */
+export const TERM_PLAN_MAX_PAGES = 4;
+export const TERM_PLAN_MAX_PAGE_CHARS = 3_000_000;
+/** Lesson notes: up to 2 photos, or one voice recording of a few minutes. */
+export const LESSON_NOTE_MAX_PAGES = 2;
+export const LESSON_NOTE_MAX_AUDIO_CHARS = 4_000_000;
+export const AUDIO_DATA_URL = /^data:audio\/(webm|mp4|mpeg|mp3|wav|x-m4a|m4a)(;[a-z]+=[^;,]+)*;base64,[A-Za-z0-9+/=]+$/;
+
+import { HttpError } from './httpError.ts';
+export { HttpError } from './httpError.ts';
 
 export function extractBearerToken(authHeader: string | null | undefined): string | null {
   if (!authHeader) return null;
@@ -112,12 +118,14 @@ export async function authorizeAndValidate(
   const schoolId = ids.schoolId;
 
   const roles = await store.getUserRoles(userId);
-  const match = roles.find((r) => r.school_id === schoolId);
+  const teachingDraft = ['generate_worksheet', 'generate_assignment', 'generate_assignment_draft', 'read_term_plan', 'check_term_plan', 'read_lesson_notes', 'transcribe_lesson_note'].includes(action);
+  const staffRoles = ['teacher', 'admin', 'principal', 'director'];
+  const match = roles.find((r) => r.school_id === schoolId && (!teachingDraft || staffRoles.includes(r.role_id)));
   if (!match) {
     throw new HttpError(
       403,
       "TENANT_FORBIDDEN",
-      "Caller has no role for the requested school."
+      teachingDraft ? "A school staff role is required to prepare teaching work." : "Caller has no role for the requested school."
     );
   }
 
@@ -178,6 +186,109 @@ export async function authorizeAndValidate(
     }
   }
 
+  if (teachingDraft && match.role_id === 'teacher' && ids.classId && ids.subjectId && store.canTeachClassSubject) {
+    if (!callerEmployeeId || !await store.canTeachClassSubject(callerEmployeeId, schoolId, ids.classId, ids.subjectId)) {
+      throw new HttpError(403, "TEACHING_ALLOCATION_REQUIRED", "This class and subject are not assigned to you.");
+    }
+  }
+
+  // AI health: the school's principal or admin only.
+  if (action === 'ai_health') {
+    if (!roles.some((r) => r.school_id === schoolId && ['admin', 'principal'].includes(r.role_id))) {
+      throw new HttpError(403, 'LEADERSHIP_ONLY', 'Only the principal or admin can check the AI set-up.');
+    }
+    return { schoolId, roleId: match.role_id, teacherId: callerEmployeeId };
+  }
+
+  // Lesson notes (photo or voice): the lesson's own teacher or the school's principal or admin.
+  if (action === 'read_lesson_notes' || action === 'transcribe_lesson_note') {
+    const entryId = asString(payload.timetableEntryId);
+    const entry = entryId && store.getTimetableEntry ? await store.getTimetableEntry(entryId) : null;
+    if (!entry || entry.schoolId !== schoolId) throw new HttpError(403, 'TENANT_MISMATCH', 'This lesson is not in your school.');
+    const leader = roles.some((r) => r.school_id === schoolId && ['admin', 'principal'].includes(r.role_id));
+    if (!leader && (!callerEmployeeId || entry.teacherId !== callerEmployeeId)) {
+      throw new HttpError(403, 'LESSON_NOT_YOURS', 'Only the teacher of this lesson, or school leadership, can add its notes.');
+    }
+    if (action === 'read_lesson_notes') {
+      const pages = payload.pages;
+      if (!Array.isArray(pages) || pages.length < 1 || pages.length > LESSON_NOTE_MAX_PAGES
+        || pages.some((pg: unknown) => typeof pg !== 'string' || pg.length > TERM_PLAN_MAX_PAGE_CHARS
+          || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(pg))) {
+        throw new HttpError(400, 'INVALID_NOTE_PAGES', `Send 1 or ${LESSON_NOTE_MAX_PAGES} photos of your notes.`);
+      }
+    } else if (typeof payload.audio !== 'string' || payload.audio.length > LESSON_NOTE_MAX_AUDIO_CHARS || !AUDIO_DATA_URL.test(payload.audio)) {
+      throw new HttpError(400, 'INVALID_AUDIO', 'Send one voice recording of up to three minutes.');
+    }
+    return { schoolId, roleId: match.role_id, teacherId: callerEmployeeId };
+  }
+
+  // Check my plan: the plan's author (at any stage) or the school's principal or admin.
+  if (action === 'check_term_plan') {
+    const schemeId = asString(payload.schemeId);
+    const scheme = schemeId && store.getScheme ? await store.getScheme(schemeId) : null;
+    if (!scheme || scheme.schoolId !== schoolId) throw new HttpError(403, 'TENANT_MISMATCH', 'This term plan is not in your school.');
+    const leader = roles.some((r) => r.school_id === schoolId && ['admin', 'principal'].includes(r.role_id));
+    const author = Boolean(callerEmployeeId) && scheme.createdByEmployeeId === callerEmployeeId
+      && roles.some((r) => r.school_id === schoolId && r.role_id === 'teacher');
+    if (!leader && !author) throw new HttpError(403, 'TERM_PLAN_LOCKED', 'Only the teacher who wrote this plan, or school leadership, can check it.');
+    return { schoolId, roleId: match.role_id, teacherId: callerEmployeeId };
+  }
+
+  // Read my plan: only someone who may add units to this plan (its author while
+  // it is a draft, or the school's principal or admin) may have it read.
+  if (action === 'read_term_plan') {
+    const schemeId = asString(payload.schemeId);
+    const scheme = schemeId && store.getScheme ? await store.getScheme(schemeId) : null;
+    if (!scheme || scheme.schoolId !== schoolId) throw new HttpError(403, 'TENANT_MISMATCH', 'This term plan is not in your school.');
+    const leader = roles.some((r) => r.school_id === schoolId && ['admin', 'principal'].includes(r.role_id));
+    const author = scheme.status === 'draft' && Boolean(callerEmployeeId) && scheme.createdByEmployeeId === callerEmployeeId
+      && roles.some((r) => r.school_id === schoolId && r.role_id === 'teacher');
+    if (!leader && !author) throw new HttpError(403, 'TERM_PLAN_LOCKED', 'Only the teacher who wrote this draft plan, or school leadership, can do this.');
+    const pages = payload.pages;
+    if (!Array.isArray(pages) || pages.length < 1 || pages.length > TERM_PLAN_MAX_PAGES
+      || pages.some((pg: unknown) => typeof pg !== 'string' || pg.length > TERM_PLAN_MAX_PAGE_CHARS
+        || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(pg))) {
+      throw new HttpError(400, 'INVALID_PLAN_PAGES', `Send 1 to ${TERM_PLAN_MAX_PAGES} photos of the plan.`);
+    }
+    // Longer plans are sent in parts; firstPage numbers the pages in this part.
+    if (payload.firstPage !== undefined && (!Number.isInteger(payload.firstPage) || payload.firstPage < 1 || payload.firstPage > 8)) {
+      throw new HttpError(400, 'INVALID_PLAN_PAGES', 'The page number is not valid.');
+    }
+    return { schoolId, roleId: match.role_id, teacherId: callerEmployeeId };
+  }
+
+  // Teacher-entered topics are deliberately separate from official curriculum objectives.
+  if (action === 'generate_worksheet') {
+    if (!callerEmployeeId) throw new HttpError(403, 'STAFF_IDENTITY_REQUIRED', 'Your institutional staff identity is required to prepare a worksheet.');
+    const levels = ['Kindergarten', 'Year 1', 'Year 2', 'Year 3', 'Year 4', 'Year 5', 'Year 6'];
+    if (!asString(payload.topic) || payload.topic.length > 200 || !levels.includes(payload.level)
+      || !['simple', 'standard', 'challenge'].includes(payload.difficulty)
+      || !Number.isInteger(payload.questionCount) || payload.questionCount < 1 || payload.questionCount > 20) {
+      throw new HttpError(400, "INVALID_WORKSHEET", "Choose a topic, teaching level, difficulty and 1–20 questions.");
+    }
+    if (payload.subject !== undefined && (typeof payload.subject !== 'string' || payload.subject.length > 80)) {
+      throw new HttpError(400, 'INVALID_WORKSHEET_SUBJECT', 'Keep the learning area within 80 characters.');
+    }
+    if (payload.level === 'Kindergarten') {
+      throw new HttpError(400, 'WORKSHEET_AI_NOT_FOR_KINDERGARTEN', 'Kindergarten worksheets are uploaded or written by the teacher.');
+    }
+    const kinds = ['short', 'choices', 'fill', 'truefalse', 'match', 'label', 'draw'];
+    const figureCount = payload.figureCount ?? 0;
+    if (!Number.isInteger(figureCount) || figureCount < 0 || figureCount > payload.questionCount
+      || (payload.questionKinds !== undefined && (!Array.isArray(payload.questionKinds) || payload.questionKinds.length < 1
+        || payload.questionKinds.length > kinds.length || payload.questionKinds.some((k: unknown) => typeof k !== 'string' || !kinds.includes(k))))
+      || [payload.note, payload.title, payload.objective].some((v, i) => v !== undefined && (typeof v !== 'string' || v.length > [300, 120, 400][i]))) {
+      throw new HttpError(400, 'INVALID_WORKSHEET_OPTIONS', 'Check the number of pictures, the kinds of question and the optional notes.');
+    }
+    if (payload.level !== 'Kindergarten' && (!ids.classId || !ids.subjectId)) {
+      throw new HttpError(400, 'WORKSHEET_CLASS_REQUIRED', 'Choose an allocated class and subject for Years 1–6 worksheets.');
+    }
+    if (ids.classId && store.classMatchesWorksheetLevel && !await store.classMatchesWorksheetLevel(schoolId, ids.classId, payload.level)) {
+      throw new HttpError(400, 'WORKSHEET_LEVEL_MISMATCH', 'The teaching level does not match the selected class.');
+    }
+    return { schoolId, roleId: match.role_id, teacherId: callerEmployeeId };
+  }
+
   const code = extractObjectiveCode(action, payload);
   if (!code) {
     throw new HttpError(400, "MISSING_OBJECTIVE", "objectiveCode/curriculumObjective is required.");
@@ -185,6 +296,12 @@ export async function authorizeAndValidate(
   const known = await store.objectiveExists(code);
   if (!known) {
     throw new HttpError(400, "UNKNOWN_OBJECTIVE", `Unknown curriculum objective code: "${code}".`);
+  }
+  if (teachingDraft && asString(payload.objectiveId)) {
+    if (!ids.classId || !ids.subjectId || !store.objectiveMatchesTeachingContext
+      || !await store.objectiveMatchesTeachingContext(schoolId, ids.classId, ids.subjectId, payload.objectiveId, code)) {
+      throw new HttpError(400, 'OBJECTIVE_CONTEXT_MISMATCH', 'The learning objective does not match this class, subject and school curriculum.');
+    }
   }
 
   return { schoolId, roleId: match.role_id, teacherId: callerEmployeeId };

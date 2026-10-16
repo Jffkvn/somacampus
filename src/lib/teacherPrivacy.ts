@@ -155,6 +155,9 @@ export const ROUTE_ROLE_ALLOWLIST: Array<{ prefix: string; roles: UserRole[] }> 
   // /student/* only. Longest-prefix keeps /students/new admin/principal.
   { prefix: '/students', roles: ['teacher', 'admin', 'principal'] },
   { prefix: '/teacher', roles: ['teacher', 'admin', 'principal'] },
+  // School-wide lesson monitoring is a leadership workspace, not the
+  // teacher's own daily lesson list.
+  { prefix: '/teaching/lessons', roles: ['admin', 'principal'] },
   { prefix: '/teaching', roles: ['teacher', 'admin', 'principal'] },
   { prefix: '/assessments', roles: ['teacher', 'admin', 'principal'] },
   { prefix: '/intelligence', roles: ['teacher', 'admin', 'principal'] },

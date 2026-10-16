@@ -8,12 +8,13 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-const { mockFrom, mockResolveMyChildIds } = vi.hoisted(() => ({
+const { mockFrom, mockRpc, mockResolveMyChildIds } = vi.hoisted(() => ({
   mockFrom: vi.fn(),
+  mockRpc: vi.fn(),
   mockResolveMyChildIds: vi.fn(),
 }));
 vi.mock('../lib/supabase', () => ({
-  supabase: { from: mockFrom },
+  supabase: { from: mockFrom, rpc: mockRpc },
 }));
 vi.mock('../modules/auth/parentIdentity', () => ({
   resolveMyChildIds: mockResolveMyChildIds,
@@ -30,7 +31,6 @@ import {
   PARENT_FINANCE_CHARGE_ALLOWLIST,
   PARENT_FINANCE_PAYMENT_ALLOWLIST,
   PARENT_ACTIVITY_PROJECTION_ALLOWLIST,
-  ACTIVITY_PROJECTION_ALLOWLIST,
 } from '../types/domain';
 import {
   parentService,
@@ -39,6 +39,7 @@ import {
   toParentFinanceProjection,
   toParentActivityProjection,
 } from '../modules/parent/parentService';
+import { ACTIVITY_MEMBERSHIP_ALLOWLIST } from '../modules/activities/activityMembership';
 import { canAccessPath } from '../lib/teacherPrivacy';
 
 // ---------------------------------------------------------------------------
@@ -92,6 +93,7 @@ function restoreMockEnv() {
 beforeEach(() => {
   mockFrom.mockImplementation((table: string) => builderFor(table));
   tableResponses = {};
+  mockRpc.mockImplementation(() => Promise.resolve(tableResponses.activity_memberships ?? { data: [], error: null }));
   restoreMockEnv();
 });
 
@@ -247,6 +249,7 @@ const ACTIVITY_A = {
   streamName: 'Blue',
   activityId: 'act-1',
   activityName: 'Swimming Squad',
+  membershipStatus: 'enrolled' as const,
   status: 'cleared' as const,
   basis: 'promise_to_pay' as const,
   validUntil: '2026-09-30',
@@ -431,17 +434,19 @@ describe('parent attendance projection', () => {
 });
 
 // ---------------------------------------------------------------------------
-// (d) Activity projection: mirrors the teacher firewall allowlist —
-//     no amounts, no charge/payment ids.
+// (d) Membership-only club projection: no clearance basis, private notes,
+//     amounts or charge/payment ids.
 // ---------------------------------------------------------------------------
 describe('parent activity projection', () => {
-  it('(d) mirrors ACTIVITY_PROJECTION_ALLOWLIST with zero financial keys', () => {
+  it('(d) uses the membership-only allowlist with no finance basis or notes', () => {
     expect([...PARENT_ACTIVITY_PROJECTION_ALLOWLIST].sort()).toEqual(
-      [...ACTIVITY_PROJECTION_ALLOWLIST].sort(),
+      [...ACTIVITY_MEMBERSHIP_ALLOWLIST].sort(),
     );
     const proj = toParentActivityProjection(ACTIVITY_A);
     expect(Object.keys(proj).sort()).toEqual([...PARENT_ACTIVITY_PROJECTION_ALLOWLIST].sort());
-    expect(proj.clearanceLabel).toBe('✓ Cleared • Promise to Pay');
+    expect(proj.membershipStatus).toBe('enrolled');
+    expect(proj).not.toHaveProperty('operationalNote');
+    expect(proj).not.toHaveProperty('clearanceLabel');
     for (const key of [
       'amount',
       'feeAmount',
@@ -643,11 +648,13 @@ describe('parentService env + membership', () => {
       ],
       error: null,
     };
-    tableResponses.activity_enrolments = {
+    tableResponses.activity_memberships = {
       data: [
         {
           student_id: 'stu-A',
           student_name: 'Amina Child',
+          activity_name: 'Swimming Squad',
+          membership_status: 'enrolled',
           class_name: 'Stage 5',
           stream_name: 'Blue',
           activity_id: 'act-1',

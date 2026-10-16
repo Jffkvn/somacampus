@@ -71,7 +71,8 @@ describe('F3.1: /timetable gate — teacher/admin/principal only', () => {
 
   it('teachers keep access (operational schedule — no legit flow breaks)', () => {
     expect(canAccessPath('teacher', '/timetable')).toBe(true);
-    expect(visibleHrefsFor('teacher')).toContain('/timetable');
+    expect(visibleHrefsFor('teacher')).not.toContain('/timetable');
+    expect(visibleHrefsFor('teacher')).toContain('/teacher/week');
   });
 
   it('builder mount stays leadership-only (untouched)', () => {
@@ -80,10 +81,10 @@ describe('F3.1: /timetable gate — teacher/admin/principal only', () => {
     expect(canAccessPath('teacher', '/planning/timetable/builder')).toBe(false);
   });
 
-  it('nav Master Timetable item roles match the gate; parent/student see no /timetable', () => {
+  it('nav Master Timetable is leadership-only; parent/student see no /timetable', () => {
     const academics = NAVIGATION_CONFIG.find((g) => g.id === 'academics');
     const master = academics?.subItems?.find((s) => s.href === '/timetable');
-    expect(master?.roles?.sort()).toEqual(['admin', 'principal', 'teacher']);
+    expect(master?.roles?.sort()).toEqual(['admin', 'principal']);
     expect(visibleHrefsFor('parent')).not.toContain('/timetable');
     expect(visibleHrefsFor('student')).not.toContain('/timetable');
   });

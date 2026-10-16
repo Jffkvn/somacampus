@@ -128,7 +128,8 @@ export class CurriculumService {
         .in('strand_id', strandIds)
         .order('display_order');
 
-      if (!subErr && subData) {
+      if (subErr) throw new Error(`Failed to load curriculum topics: ${subErr.message}`);
+      if (subData) {
         subStrands = subData;
       }
     }
@@ -201,7 +202,8 @@ export class CurriculumService {
       .eq('id', id)
       .maybeSingle();
 
-    if (error || !data) return null;
+    if (error) throw new Error(`Failed to load learning objective: ${error.message}`);
+    if (!data) return null;
     return {
       id: data.id,
       versionId: data.version_id,
@@ -233,7 +235,8 @@ export class CurriculumService {
       .eq('target_objective_id', objectiveId)
       .eq('relationship_type', 'prerequisite');
 
-    if (error || !data) return [];
+    if (error) throw new Error(`Failed to load prerequisites: ${error.message}`);
+    if (!data) return [];
     return data.map((row: any) => ({
       relationship: {
         id: row.id,

@@ -58,7 +58,7 @@ const dossier = {
   employment: {
     role: 'teacher',
     department: 'Science',
-    isTeacher: true,
+    isTeacher: true, teachingLevel: 'primary',
     status: 'active',
     hireDate: null,
     exitDate: null,

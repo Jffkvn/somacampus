@@ -74,7 +74,7 @@ afterEach(() => {
   (import.meta.env as any).VITE_SUPABASE_URL = origViteUrl;
 });
 
-// Exact server-side projection contract: operational fields only.
+// Office clearance projection contract: includes the real approval basis and private note.
 const PROJECTION_ALLOWLIST = [
   'studentId',
   'studentName',
@@ -86,6 +86,8 @@ const PROJECTION_ALLOWLIST = [
   'clearanceLabel',
   'validUntil',
   'operationalNote',
+  'membershipStatus',
+  'clearanceBasis',
 ];
 
 const FORBIDDEN_FINANCIAL_KEYS = [
@@ -105,19 +107,19 @@ const FORBIDDEN_FINANCIAL_KEYS = [
   'netPay',
 ];
 
-describe('D6: teacher activity projection privacy firewall', () => {
+describe('D6: office clearance projection', () => {
   it('projection contains EXACTLY the operational allowlist (key enumeration)', async () => {
     restoreMockEnv();
-    const roster = await activityService.getRosterForTeacher('act-swimming');
+    const roster = await activityService.getFinanceRoster('act-swimming');
     expect(roster.length).toBeGreaterThan(0);
     for (const p of roster) {
       expect(Object.keys(p).sort()).toEqual([...PROJECTION_ALLOWLIST].sort());
     }
   });
 
-  it('projection exposes ZERO financial keys', async () => {
+  it('office roster keeps fee totals and transaction ids in separate fee tables', async () => {
     restoreMockEnv();
-    const roster = await activityService.getRosterForTeacher('act-swimming');
+    const roster = await activityService.getFinanceRoster('act-swimming');
     for (const p of roster) {
       for (const key of FORBIDDEN_FINANCIAL_KEYS) {
         expect(p as any).not.toHaveProperty(key);
@@ -144,7 +146,7 @@ describe('D6: teacher activity projection privacy firewall', () => {
     expect(clearance).not.toHaveProperty('amount');
     expect(clearance).not.toHaveProperty('balance');
 
-    const roster = await activityService.getRosterForTeacher('act-swimming');
+    const roster = await activityService.getFinanceRoster('act-swimming');
     const keys = Object.keys(roster[0]);
     expect(keys).not.toContain('amount');
     expect(keys).not.toContain('balance');
@@ -152,7 +154,7 @@ describe('D6: teacher activity projection privacy firewall', () => {
 
   it('roster is school-scoped: wrong-school activity returns no foreign rows', async () => {
     restoreMockEnv();
-    const foreign = await activityService.getRosterForTeacher('act-swimming', 'school-B');
+    const foreign = await activityService.getFinanceRoster('act-swimming', 'school-B');
     expect(foreign).toEqual([]);
   });
 

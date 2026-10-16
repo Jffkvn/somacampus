@@ -66,6 +66,22 @@ export interface MarkingQueueItem {
   late: boolean;
   photoCount: number;
   waitedDays: number;
+  subjectName?: string | null;
+  className?: string | null;
+  workKind?: string | null;
+  receivedVia?: 'paper' | 'upload' | 'recorded';
+}
+
+export interface WorkFollowUp {
+  studentId: string;
+  studentName: string | null;
+  assignmentId: string;
+  title: string;
+  subjectName: string | null;
+  className: string | null;
+  workKind: string | null;
+  dueDate: string | null;
+  reason: 'Receipt not yet recorded' | 'Recorded as missing' | 'Revision requested';
 }
 
 export interface AtRiskStudent {
@@ -98,6 +114,7 @@ export interface PaceSignal {
 
 export interface TeacherLearningCockpit {
   markingQueue: MarkingQueueItem[];
+  followUps?: WorkFollowUp[];
   atRisk: AtRiskStudent[];
   stats: {
     toMark: number;
@@ -261,6 +278,10 @@ export interface MarkingSeed {
   submittedAt: string | null;
   late: boolean;
   photoCount: number;
+  subjectName?: string | null;
+  className?: string | null;
+  workKind?: string | null;
+  receivedVia?: 'paper' | 'upload' | 'recorded';
 }
 
 export interface RiskSeed {
@@ -296,6 +317,10 @@ export function buildMarkingQueue(seeds: MarkingSeed[], nowMs: number = Date.now
         late: s.late,
         photoCount: s.photoCount,
         waitedDays,
+        subjectName: s.subjectName ?? null,
+        className: s.className ?? null,
+        workKind: s.workKind ?? null,
+        receivedVia: s.receivedVia ?? 'upload',
       };
     })
     .sort((a, b) => {

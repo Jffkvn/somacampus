@@ -9,6 +9,8 @@ import {
   Clock,
   UserCheck,
   Video,
+  Target,
+  Flag,
 } from 'lucide-react';
 import type { UserRole } from './permissions';
 
@@ -16,6 +18,8 @@ export interface NavSubItem {
   label: string;
   href: string;
   roles?: UserRole[];
+  /** Shown only at schools that teach online (School Setup). */
+  online?: boolean;
 }
 
 export interface NavGroup {
@@ -48,29 +52,48 @@ export const NAVIGATION_CONFIG: NavGroup[] = [
     icon: BookOpen,
     roles: ['teacher', 'admin', 'principal'],
     subItems: [
+      { label: 'My Timetable', href: '/teacher/week', roles: ['teacher', 'admin', 'principal'] },
       { label: 'My Classes', href: '/teacher/classes', roles: ['teacher', 'admin'] },
-      { label: 'Live Lessons', href: '/teaching/lessons', roles: ['teacher', 'admin', 'principal'] },
-      { label: 'Online Sessions', href: '/teaching/online', roles: ['teacher', 'admin', 'principal'] },
-      { label: 'Assignments', href: '/teaching/assignments', roles: ['teacher', 'admin'] },
+      { label: 'Today’s teaching', href: '/teaching/lessons', roles: ['admin', 'principal'] },
+      { label: 'My Online Lessons', href: '/teaching/online', roles: ['teacher', 'admin', 'principal'], online: true },
+      { label: 'Homework', href: '/teaching/assignments', roles: ['teacher', 'admin'] },
+      { label: 'Worksheets', href: '/teaching/worksheets', roles: ['teacher', 'admin', 'principal'] },
+      { label: 'Quizzes', href: '/teaching/quizzes', roles: ['teacher', 'admin', 'principal'] },
       { label: 'Resource Library', href: '/teaching/resources', roles: ['teacher', 'admin', 'principal'] },
       { label: 'Supply Requests', href: '/inventory/request', roles: ['teacher', 'admin', 'principal'] },
+    ],
+  },
+  {
+    // Agreed with leadership at the start of each term or year.
+    id: 'term_planning',
+    label: 'Term Planning',
+    icon: Target,
+    roles: ['teacher', 'admin', 'principal'],
+    subItems: [
+      { label: 'Schemes of Work', href: '/planning/schemes', roles: ['teacher', 'admin', 'principal'] },
+      { label: 'Learning Goals', href: '/curriculum', roles: ['teacher', 'admin', 'principal'] },
     ],
   },
   {
     id: 'academics',
     label: 'Academics',
     icon: Calendar,
-    roles: ['teacher', 'admin', 'principal'],
+    roles: ['admin', 'principal'],
     subItems: [
-      { label: 'Curriculum Explorer', href: '/curriculum', roles: ['teacher', 'admin', 'principal'] },
-      { label: 'Schemes of Work', href: '/planning/schemes', roles: ['teacher', 'admin', 'principal'] },
       { label: 'Timetable & Teaching Policies', href: '/planning/policies', roles: ['admin', 'principal'] },
       { label: 'Timetable Builder', href: '/planning/timetable/builder', roles: ['admin', 'principal'] },
-      { label: 'School Activities & Sports', href: '/activities', roles: ['teacher', 'admin', 'principal'] },
-      { label: 'My Week', href: '/teacher/week', roles: ['teacher', 'admin', 'principal'] },
-      { label: 'Master Timetable', href: '/timetable', roles: ['teacher', 'admin', 'principal'] },
-      { label: 'School Calendar', href: '/calendar' },
+      { label: 'School Timetable', href: '/timetable', roles: ['admin', 'principal'] },
       { label: 'Class & Streams', href: '/classes', roles: ['admin', 'principal'] },
+    ],
+  },
+  {
+    id: 'school_life',
+    label: 'School Life',
+    icon: Flag,
+    roles: ['teacher', 'admin', 'principal'],
+    subItems: [
+      { label: 'Clubs & Activities', href: '/activities', roles: ['teacher', 'admin', 'principal'] },
+      { label: 'School Calendar', href: '/calendar' },
     ],
   },
   {
@@ -101,10 +124,9 @@ export const NAVIGATION_CONFIG: NavGroup[] = [
     id: 'online_centre',
     label: 'Online Centre',
     icon: Video,
-    roles: ['teacher', 'admin', 'principal', 'bursar'],
+    roles: ['admin', 'principal', 'bursar'],
     subItems: [
-      { label: 'Centre Operations', href: '/online/centre', roles: ['bursar', 'admin', 'principal'] },
-      { label: 'Teacher Online Day', href: '/teaching/online', roles: ['teacher', 'admin', 'principal'] },
+      { label: 'Centre Operations', href: '/online/centre', roles: ['bursar', 'admin', 'principal'], online: true },
     ],
   },
   {
@@ -131,17 +153,16 @@ export const NAVIGATION_CONFIG: NavGroup[] = [
   },
   {
     id: 'assessment',
-    label: 'Assessment & Reporting',
+    label: 'Marks & Reports',
     icon: GraduationCap,
     roles: ['teacher', 'admin', 'principal'],
     subItems: [
-      { label: 'Exam Paper Builder', href: '/assessments/papers/new', roles: ['teacher', 'admin', 'principal'] },
-      { label: 'Exam Sittings & Marks', href: '/assessments/exams', roles: ['teacher', 'admin', 'principal'] },
-      { label: 'Grading & Aggregates', href: '/assessments/grading', roles: ['teacher', 'admin', 'principal'] },
+      { label: 'Exam Papers', href: '/assessments/papers/new', roles: ['teacher', 'admin', 'principal'] },
+      { label: 'Exam Marks', href: '/assessments/exams', roles: ['teacher', 'admin', 'principal'] },
       { label: 'Report Cards', href: '/reports/learner', roles: ['teacher', 'admin', 'principal'] },
-      { label: 'Quizzes', href: '/teaching/quizzes', roles: ['teacher', 'admin', 'principal'] },
-      { label: 'Worksheets (preview)', href: '/teaching/worksheets', roles: ['teacher', 'admin', 'principal'] },
-      { label: 'Learner Analytics', href: '/intelligence/learner', roles: ['teacher', 'admin', 'principal'] },
+      // School-wide grading rules and analytics are leadership setup/oversight.
+      { label: 'Grading & Aggregates', href: '/assessments/grading', roles: ['admin', 'principal'] },
+      { label: 'Learner Analytics', href: '/intelligence/learner', roles: ['admin', 'principal'] },
     ],
   },
   {
@@ -180,3 +201,36 @@ export const NAVIGATION_CONFIG: NavGroup[] = [
     ],
   },
 ];
+
+export type TeachingLevel = 'kindergarten' | 'primary';
+
+/**
+ * A kindergarten teacher uses the system for their own HR, school notices and
+ * simple worksheets. This is a menu choice, not an access rule.
+ */
+const KINDERGARTEN_TEACHER_HREFS = new Set([
+  '/teacher/today',
+  '/teaching/worksheets',
+  '/calendar',
+  '/communication/announcements',
+  '/communication/messages',
+  '/people/hr/leave',
+  '/people/hr/advances',
+  '/people/hr/payslips',
+]);
+
+/**
+ * The menu for a role. For a teacher, `teachingLevel` narrows it: kindergarten
+ * gets the short menu, and so does a teacher whose level is still 'loading',
+ * so the full teaching menu never flashes for them.
+ */
+export function navigationFor(role: UserRole, teachingLevel: TeachingLevel | 'loading' = 'primary', options: { teachesOnline?: boolean } = {}): NavGroup[] {
+  const shortMenu = role === 'teacher' && teachingLevel !== 'primary';
+  const allowed = (href?: string) => !shortMenu || (href !== undefined && KINDERGARTEN_TEACHER_HREFS.has(href));
+  return NAVIGATION_CONFIG
+    .filter((group) => !group.roles || group.roles.includes(role))
+    .map((group) => group.subItems
+      ? { ...group, subItems: group.subItems.filter((sub) => (!sub.roles || sub.roles.includes(role)) && allowed(sub.href) && (!sub.online || options.teachesOnline === true)) }
+      : group)
+    .filter((group) => group.subItems ? group.subItems.length > 0 : allowed(group.href));
+}

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import fs from 'fs';
 import path from 'path';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { act, render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 
 /**
@@ -24,6 +24,8 @@ const SUBJECT_ID = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee';
 
 const mocks = vi.hoisted(() => ({
   mockFrom: vi.fn(),
+  allocationRows: [] as any[],
+  getTeachingCurriculum: vi.fn(),
   mockResolve: vi.fn(),
   createAssignment: vi.fn(),
   getAssignmentDetail: vi.fn(),
@@ -53,7 +55,7 @@ vi.mock('../lib/supabase', () => {
     b.single = () => Promise.resolve({ data: null, error: null });
     b.insert = () => b;
     b.update = () => b;
-    b.then = (res: any, rej: any) => Promise.resolve({ data: [], error: null }).then(res, rej);
+    b.then = (res: any, rej: any) => Promise.resolve({ data: table === 'teaching_allocations' ? mocks.allocationRows : [], error: null }).then(res, rej);
     return b;
   };
   return {
@@ -71,10 +73,11 @@ vi.mock('../lib/supabase', () => {
 const authState = vi.hoisted(() => ({
   schoolId: null as string | null,
   fullName: 'Test Teacher',
+  userId: 'user-1',
 }));
 vi.mock('../lib/authContext', () => ({
   useAuth: () => ({
-    user: { id: 'user-1' },
+    user: { id: authState.userId },
     session: null,
     role: 'teacher',
     fullName: authState.fullName,
@@ -90,6 +93,10 @@ vi.mock('../lib/authContext', () => ({
 vi.mock('../modules/auth/identity', () => ({
   resolveMyEmployeeId: (...args: any[]) => mocks.mockResolve(...args),
 }));
+vi.mock('../modules/curriculum/teachingCurriculumService', async (original) => {
+  const actual = await original<typeof import('../modules/curriculum/teachingCurriculumService')>();
+  return { ...actual, teachingCurriculumService: { ...actual.teachingCurriculumService, getTeachingCurriculum: (...args: any[]) => mocks.getTeachingCurriculum(...args) } };
+});
 vi.mock('../modules/teaching/assignmentService', () => ({
   assignmentService: {
     createAssignment: (...args: any[]) => mocks.createAssignment(...args),
@@ -133,6 +140,8 @@ const srcFile = (rel: string) =>
 
 beforeEach(() => {
   eqCalls.calls = [];
+  authState.userId = 'user-1';
+  mocks.allocationRows = [];
 });
 
 describe('A3 static CI guard: no demo identity literals in teaching scope', () => {
@@ -184,6 +193,8 @@ describe('A3 AssignmentCreatePage identity resolution', () => {
     vi.stubEnv('VITE_SUPABASE_ANON_KEY', 'test-anon-key');
     authState.schoolId = SCHOOL_ID;
     mocks.mockResolve.mockResolvedValue(TEACHER_ID);
+    mocks.allocationRows = [{ class_id: CLASS_ID, subject_id: SUBJECT_ID, teacher_id: TEACHER_ID, status: 'approved', classes: { id: CLASS_ID, name: 'Year 5 Blue' }, subjects: { id: SUBJECT_ID, name: 'Mathematics' } }];
+    mocks.getTeachingCurriculum.mockResolvedValue({ frameworkName: 'School-selected Cambridge Primary', versionId: 'version', versionCode: 'test-edition', subjectName: 'Mathematics', stageNumber: 5, objectives: [{ id: 'objective', code: '5Nn.01', title: 'Equivalent fractions', description: 'Test fixture learning goal.', isAuthoritative: false }] });
     mocks.createAssignment.mockResolvedValue({ id: 'new-1' });
     mocks.generateAssignmentDraft.mockResolvedValue({
       title: 'Draft',
@@ -217,7 +228,7 @@ describe('A3 AssignmentCreatePage identity resolution', () => {
     fireEvent.change(screen.getByPlaceholderText(/Detail the pages/i), {
       target: { value: 'Complete all questions.' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /Publish Assignment/i }));
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Publish Assignment/i })); });
   };
 
   it('uses the resolved employee id in the create payload (never the demo UUID)', async () => {
@@ -264,21 +275,48 @@ describe('A3 AssignmentCreatePage identity resolution', () => {
     );
     await waitFor(() => expect(mocks.mockResolve).toHaveBeenCalledWith(SCHOOL_ID));
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: /AI Cambridge Assist/i })).toBeEnabled()
+      expect(screen.getByRole('button', { name: /Help draft homework/i })).toBeEnabled()
     );
-    fireEvent.click(screen.getByRole('button', { name: /AI Cambridge Assist/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Help draft homework/i }));
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: /Generate Grounded Draft/i })).toBeEnabled()
+      expect(screen.getByRole('button', { name: /^Draft homework$/i })).toBeEnabled()
     );
-    fireEvent.click(screen.getByRole('button', { name: /Generate Grounded Draft/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Draft homework$/i }));
     await waitFor(() => expect(mocks.generateAssignmentDraft).toHaveBeenCalled());
-    const ctx = mocks.generateAssignmentDraft.mock.calls[0][0].lessonContext;
+    const generated = mocks.generateAssignmentDraft.mock.calls[0][0];
+    const ctx = generated.lessonContext;
     expect(ctx.teacherId).toBe(TEACHER_ID);
+    expect(ctx.classId).toBe(CLASS_ID); expect(ctx.subjectId).toBe(SUBJECT_ID);
+    expect(generated.curriculumObjective.id).toBe('objective');
+    expect(generated.stageNumber).toBe(5);
+    expect(mocks.getTeachingCurriculum).toHaveBeenCalledWith(SCHOOL_ID, CLASS_ID, SUBJECT_ID);
+    // Changing questions resets approval. Finish edits first, then confirm review.
+    fireEvent.change(screen.getByPlaceholderText(/Fractions Intro Practice/i), { target: { value: 'Reviewed AI Fractions Practice' } });
+    fireEvent.change(screen.getByPlaceholderText(/Detail the pages/i), { target: { value: 'Reviewed AI questions.' } });
+    expect(screen.getByRole('button', { name: /Publish Assignment/i })).toBeDisabled();
     fireEvent.click(screen.getByLabelText(/I have reviewed, adapted, and approved/i));
-    await fillAndPublish();
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Publish Assignment/i })); });
     await waitFor(() => expect(mocks.createAssignment).toHaveBeenCalled());
     const payload = mocks.createAssignment.mock.calls[0][0];
     expect(payload.aiDraftApprovedBy).toBe(TEACHER_ID);
+    expect(payload.teacherId).toBe(TEACHER_ID);
+    expect(payload.isAiDrafted).toBe(true); expect(payload.approvalState).toBe('approved');
+    expect(JSON.stringify(payload)).not.toContain(DEMO_TEACHER_ID);
+  });
+
+  it('resolves a fresh institutional identity after switching users in the same school', async () => {
+    const view = render(<MemoryRouter initialEntries={[entry]}><AssignmentCreatePage /></MemoryRouter>);
+    await waitFor(() => expect(screen.getByRole('button', { name: /Publish Assignment/i })).toBeEnabled());
+    const nextTeacher = 'ffffffff-ffff-ffff-ffff-ffffffffffff';
+    authState.userId = 'user-2';
+    mocks.mockResolve.mockResolvedValue(nextTeacher);
+    mocks.allocationRows = mocks.allocationRows.map((row) => ({ ...row, teacher_id: nextTeacher }));
+    view.rerender(<MemoryRouter initialEntries={[entry]}><AssignmentCreatePage /></MemoryRouter>);
+    await waitFor(() => expect(mocks.mockResolve).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.getByRole('button', { name: /Publish Assignment/i })).toBeEnabled());
+    await fillAndPublish();
+    await waitFor(() => expect(mocks.createAssignment).toHaveBeenCalled());
+    expect(mocks.createAssignment.mock.calls[0][0].teacherId).toBe(nextTeacher);
   });
 
   it('blocks writes + shows sign-in/resolve notice when identity is unresolvable', async () => {

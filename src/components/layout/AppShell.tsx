@@ -7,12 +7,14 @@ import { ToastProvider } from '../ui/Toast';
 import { UserRole, getRoleLandingRoute } from '../../config/permissions';
 import { useAuth } from '../../lib/authContext';
 import { useSchoolIdentity } from '../../lib/useSchoolIdentity';
+import { useMyTeachingLevel } from '../../lib/useMyTeachingLevel';
 import { canAccessPath } from '../../lib/teacherPrivacy';
 
 export const AppShell: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { role, user, fullName, switchDevRole, signOut } = useAuth();
+  const teachingLevel = useMyTeachingLevel();
   const schoolIdentity = useSchoolIdentity();
 
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
@@ -65,6 +67,8 @@ export const AppShell: React.FC = () => {
       <div className="print:hidden" data-print="hide">
         <Sidebar
           currentRole={role}
+          teachingLevel={teachingLevel}
+          teachesOnline={schoolIdentity.features?.teachesOnline === true}
           isMobileOpen={isMobileNavOpen}
           onMobileClose={() => setIsMobileNavOpen(false)}
           isCollapsed={isCollapsed}
@@ -95,7 +99,7 @@ export const AppShell: React.FC = () => {
         </main>
       </div>
 
-      <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} role={role} />
+      <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} role={role} teachingLevel={teachingLevel} teachesOnline={schoolIdentity.features?.teachesOnline === true} />
     </div>
     </ToastProvider>
   );

@@ -6,6 +6,7 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { LoadingState } from '../../components/ui/LoadingState';
 import { useAuth } from '../../lib/authContext';
 import { Calendar, MapPin } from 'lucide-react';
+import { Button } from '../../components/ui/Button';
 
 const DAYS = [
   { dow: 1, label: 'Monday' },
@@ -21,24 +22,25 @@ const DAYS = [
  * builder (allocations, solver, publish) is a leadership tool.
  */
 export const TeacherWeekPage: React.FC = () => {
-  const { user } = useAuth();
+  const { user, schoolId } = useAuth();
   const [entries, setEntries] = useState<TimetableEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    if (!user?.email) return;
     try {
       setIsLoading(true);
       setLoadError(null);
-      setEntries(await teacherService.getTeacherWeek(user.email));
+      setEntries([]);
+      if (!user?.email || !schoolId) throw new Error('Your school and staff account could not be verified. Please sign in again.');
+      setEntries(await teacherService.getTeacherWeek(user.email, schoolId));
     } catch (err) {
       console.error('Failed to load my week', err);
       setLoadError(err instanceof Error ? err.message : 'Could not load your week.');
     } finally {
       setIsLoading(false);
     }
-  }, [user?.email]);
+  }, [user?.email, schoolId]);
 
   useEffect(() => {
     void load();
@@ -62,12 +64,15 @@ export const TeacherWeekPage: React.FC = () => {
     <div className="p-6 sm:p-8 space-y-6 max-w-7xl mx-auto animate-in fade-in">
       <PageHeader
         eyebrow="My Teaching"
-        title="My Week"
-        description="Your lessons from the school's active timetable, Monday to Friday. Read-only — timetable changes are made by school leadership."
+        title="My Timetable"
+        description="Your published lessons for the week. Contact the school office if a change is needed."
       />
 
       {loadError ? (
-        <div className="p-4 rounded-2xl bg-red-50 border border-red-200 text-sm text-red-700">{loadError}</div>
+        <div role="alert" className="p-4 rounded-2xl bg-red-50 border border-red-200 text-sm text-red-700">
+          <p>{loadError}</p>
+          <Button className="mt-3" variant="outline" onClick={() => void load()}>Retry</Button>
+        </div>
       ) : entries.length === 0 ? (
         <Card>
           <CardContent className="p-8 text-center text-slate-500">

@@ -98,6 +98,10 @@ describe('Notification fan-out via server RPC (no client inserts)', () => {
     mockFrom.mockImplementation((table: string) => builderFor(table));
     mockRpc.mockImplementation((fn: string, args: any) => {
       rpcCalls.push({ fn, args });
+      if (fn === 'record_daily_class_attendance_atomic') {
+        const session = tableQueues.student_attendance_sessions?.find(response => response.data?.id)?.data;
+        return Promise.resolve({ data: session, error: null });
+      }
       if (rpcQueue.length > 0) return Promise.resolve(rpcQueue.shift());
       return Promise.resolve(rpcOk());
     });
@@ -155,11 +159,11 @@ describe('Notification fan-out via server RPC (no client inserts)', () => {
   it('(a2) attendance write: absent record triggers one RPC, present triggers none', async () => {
     const sessionRow = {
       id: 'session-1',
-      school_id: 'school-1',
-      class_id: 'class-5',
-      stream_id: 'stream-b',
-      class_teacher_id: 'emp-ct',
-      recorded_by_teacher_id: 'emp-rec',
+      school_id: '22222222-2222-2222-2222-222222222222',
+      class_id: '33333333-3333-3333-3333-333333333333',
+      stream_id: '44444444-4444-4444-4444-444444444444',
+      class_teacher_id: '55555555-5555-5555-5555-555555555555',
+      recorded_by_teacher_id: '66666666-6666-6666-6666-666666666666',
       date: '2026-09-04',
       total_students: 2,
       present_count: 1,
@@ -181,22 +185,23 @@ describe('Notification fan-out via server RPC (no client inserts)', () => {
     rpcQueue = [rpcOk({ attempted: 1, inserted: 1 })];
 
     const session = await teacherService.recordDailyAttendance({
-      schoolId: 'school-1',
-      classId: 'class-5',
-      streamId: 'stream-b',
+      schoolId: '22222222-2222-2222-2222-222222222222',
+      classId: '33333333-3333-3333-3333-333333333333',
+      streamId: '44444444-4444-4444-4444-444444444444',
       date: '2026-09-04',
-      classTeacherId: 'emp-ct',
-      recordedByTeacherId: 'emp-rec',
+      classTeacherId: '55555555-5555-5555-5555-555555555555',
+      recordedByTeacherId: '66666666-6666-6666-6666-666666666666',
       records: [
-        { studentId: 'student-absent', status: 'absent' },
-        { studentId: 'student-present', status: 'present' },
+        { studentId: '77777777-7777-7777-7777-777777777771', status: 'absent' },
+        { studentId: '77777777-7777-7777-7777-777777777772', status: 'present' },
       ],
     });
 
     expect(session.id).toBe('session-1');
-    expect(rpcCalls).toHaveLength(1);
-    expectRpcContract(rpcCalls[0]);
-    expect(rpcCalls[0].args.p_payload).toMatchObject({ studentId: 'student-absent' });
+    const notifications = rpcCalls.filter(call => call.fn === 'create_event_and_fan_out');
+    expect(notifications).toHaveLength(1);
+    expectRpcContract(notifications[0]);
+    expect(notifications[0].args.p_payload).toMatchObject({ studentId: '77777777-7777-7777-7777-777777777771' });
   });
 
   it('(a3) all-present attendance touches neither RPC nor notification tables', async () => {
@@ -205,11 +210,11 @@ describe('Notification fan-out via server RPC (no client inserts)', () => {
       {
         data: {
           id: 'session-2',
-          school_id: 'school-1',
-          class_id: 'class-5',
-          stream_id: 'stream-b',
-          class_teacher_id: 'emp-ct',
-          recorded_by_teacher_id: 'emp-rec',
+          school_id: '22222222-2222-2222-2222-222222222222',
+          class_id: '33333333-3333-3333-3333-333333333333',
+          stream_id: '44444444-4444-4444-4444-444444444444',
+          class_teacher_id: '55555555-5555-5555-5555-555555555555',
+          recorded_by_teacher_id: '66666666-6666-6666-6666-666666666666',
           date: '2026-09-04',
           total_students: 1,
           present_count: 1,
@@ -225,16 +230,16 @@ describe('Notification fan-out via server RPC (no client inserts)', () => {
     tableResponses.student_attendance_records = { data: null, error: null };
 
     await teacherService.recordDailyAttendance({
-      schoolId: 'school-1',
-      classId: 'class-5',
-      streamId: 'stream-b',
+      schoolId: '22222222-2222-2222-2222-222222222222',
+      classId: '33333333-3333-3333-3333-333333333333',
+      streamId: '44444444-4444-4444-4444-444444444444',
       date: '2026-09-04',
-      classTeacherId: 'emp-ct',
-      recordedByTeacherId: 'emp-rec',
-      records: [{ studentId: 'student-present', status: 'present' }],
+      classTeacherId: '55555555-5555-5555-5555-555555555555',
+      recordedByTeacherId: '66666666-6666-6666-6666-666666666666',
+      records: [{ studentId: '77777777-7777-7777-7777-777777777772', status: 'present' }],
     });
 
-    expect(mockRpc).not.toHaveBeenCalled();
+    expect(rpcCalls.map(call => call.fn)).toEqual(['record_daily_class_attendance_atomic']);
     expect(mockFrom).not.toHaveBeenCalledWith('notification_events');
     expect(mockFrom).not.toHaveBeenCalledWith('notification_deliveries');
   });
@@ -363,6 +368,10 @@ describe('Notification fan-out via server RPC (no client inserts)', () => {
     // Caller without a school relationship: the RPC raises P0001.
     mockRpc.mockImplementation((fn: string, args: any) => {
       rpcCalls.push({ fn, args });
+      if (fn === 'record_daily_class_attendance_atomic') {
+        const session = tableQueues.student_attendance_sessions?.find(response => response.data?.id)?.data;
+        return Promise.resolve({ data: session, error: null });
+      }
       return Promise.resolve({
         data: null,
         error: { code: 'P0001', message: 'notify fan-out: caller has no relationship to school' },
@@ -424,11 +433,11 @@ describe('Notification fan-out via server RPC (no client inserts)', () => {
       {
         data: {
           id: 'session-9',
-          school_id: 'school-1',
-          class_id: 'class-5',
-          stream_id: 'stream-b',
-          class_teacher_id: 'emp-ct',
-          recorded_by_teacher_id: 'emp-rec',
+          school_id: '22222222-2222-2222-2222-222222222222',
+          class_id: '33333333-3333-3333-3333-333333333333',
+          stream_id: '44444444-4444-4444-4444-444444444444',
+          class_teacher_id: '55555555-5555-5555-5555-555555555555',
+          recorded_by_teacher_id: '66666666-6666-6666-6666-666666666666',
           date: '2026-09-04',
           total_students: 1,
           present_count: 0,
@@ -444,13 +453,13 @@ describe('Notification fan-out via server RPC (no client inserts)', () => {
     tableResponses.student_attendance_records = { data: null, error: null };
     tableResponses.notification_events = { data: [], error: null };
     const session = await teacherService.recordDailyAttendance({
-      schoolId: 'school-1',
-      classId: 'class-5',
-      streamId: 'stream-b',
+      schoolId: '22222222-2222-2222-2222-222222222222',
+      classId: '33333333-3333-3333-3333-333333333333',
+      streamId: '44444444-4444-4444-4444-444444444444',
       date: '2026-09-04',
-      classTeacherId: 'emp-ct',
-      recordedByTeacherId: 'emp-rec',
-      records: [{ studentId: 'student-1', status: 'absent' }],
+      classTeacherId: '55555555-5555-5555-5555-555555555555',
+      recordedByTeacherId: '66666666-6666-6666-6666-666666666666',
+      records: [{ studentId: '77777777-7777-7777-7777-777777777771', status: 'absent' }],
     });
     expect(session.id).toBe('session-9');
     // All three primaries attempted fan-out (and survived its rejection).

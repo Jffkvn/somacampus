@@ -12,7 +12,7 @@ import {
   buildStudentCockpit,
   buildTeacherCockpit,
   type MarkingSeed,
-  type RiskSeed,
+  type WorkFollowUp,
   type StudentLearningCockpit,
   type TeacherLearningCockpit,
   type WorkSeed,
@@ -204,188 +204,105 @@ export const learningCockpitService = {
     return buildStudentCockpit(seeds, day);
   },
 
-  /**
-   * Teacher marking queue + deterministic at-risk foundation for the
-   * assignments this teacher owns. OnlineDay / SessionCockpit stay as-is.
-   */
+  /** Work received and specific follow-ups for this teacher's published assignments. */
   async getTeacherCockpit(teacherIdOrEmail: string, schoolId: string, asOf?: Date): Promise<TeacherLearningCockpit> {
-    if (isMockEnv()) return emptyTeacherCockpit();
-    const day = todayOnly(asOf ?? new Date());
-    const nowMs = asOf?.getTime() ?? Date.now();
-
-    // Resolve teacher employee id (UUID passthrough; email via people → employees).
+    if (import.meta.env.MODE === 'test' && isMockEnv()) return { ...emptyTeacherCockpit(), followUps: [] };
+    if (!schoolId) throw new Error('Select a school before loading homework.');
+    if (!import.meta.env.VITE_SUPABASE_URL || import.meta.env.VITE_SUPABASE_URL.includes('placeholder')) {
+      throw new Error('The school database is not configured.');
+    }
+    const date = asOf ?? new Date();
+    const day = [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
     let teacherId = teacherIdOrEmail;
-    if (!isUUID(teacherIdOrEmail)) {
-      const { data: peopleRows, error: personError } = await supabase
-        .from('people')
-        .select('id')
-        .eq('email', teacherIdOrEmail);
-      if (personError) throw new Error(`learningCockpit.getTeacherCockpit: ${personError.message}`);
-      const personIds = [...new Set(((peopleRows ?? []) as any[]).map((p) => String(p.id)))];
-      if (personIds.length === 0) {
-        throw new Error(`learningCockpit: teacher ${teacherIdOrEmail} not found`);
-      }
-      const { data: empRows, error: empError } = await supabase
-        .from('employees')
-        .select('id')
-        .in('person_id', personIds);
-      if (empError) throw new Error(`learningCockpit.getTeacherCockpit(employees): ${empError.message}`);
-      const emps = (empRows ?? []) as any[];
-      if (emps.length === 0) {
-        throw new Error(`learningCockpit: no employee record for ${teacherIdOrEmail}`);
-      }
-      teacherId = String(emps[0].id);
+    if (!isUUID(teacherId)) {
+      const { data: peopleRows, error } = await supabase.from('people').select('id').eq('email', teacherIdOrEmail);
+      if (error) throw new Error(`Homework staff identity: ${error.message}`);
+      const personIds = [...new Set(((peopleRows ?? []) as any[]).map(p => String(p.id)))];
+      if (!personIds.length) throw new Error('No staff account is linked to this login.');
+      const { data: employees, error: employeeError } = await supabase.from('employees').select('id').in('person_id', personIds).eq('school_id', schoolId).eq('status', 'active');
+      if (employeeError) throw new Error(`Homework staff identity: ${employeeError.message}`);
+      if (employees?.length !== 1) throw new Error('A unique active staff account could not be found for this school.');
+      teacherId = employees[0].id;
     }
-
-    // Assignments owned by this teacher.
-    const { data: assignments, error: assignErr } = await supabase
-      .from('assignments')
-      .select('id, title, due_date, class_id, online_offering_id, subjects(name)')
-      .eq('school_id', schoolId)
-      .eq('teacher_id', teacherId);
-    if (assignErr) throw new Error(`learningCockpit.assignments: ${assignErr.message}`);
-    const assignmentRows = ((assignments ?? []) as any[]) ?? [];
-    const assignmentIds = assignmentRows.map((a) => String(a.id));
-    const assignmentById = new Map(assignmentRows.map((a) => [String(a.id), a]));
-
-    if (assignmentIds.length === 0) {
-      return emptyTeacherCockpit();
-    }
-
-    // Roster rows (expected work) for missing/overdue signals.
-    const { data: roster, error: rosterErr } = await supabase
-      .from('student_submissions')
-      .select('id, student_id, assignment_id, submission_status, teacher_review_status')
-      .in('assignment_id', assignmentIds);
-    if (rosterErr) throw new Error(`learningCockpit.teacher.roster: ${rosterErr.message}`);
-    const rosterRows = ((roster ?? []) as any[]) ?? [];
-
-    // Photo submissions needing a human mark.
-    const { data: photoSubs, error: photoErr } = await supabase
-      .from('learning_submissions')
-      .select('id, student_id, assignment_id, state, attempt, submitted_at, late, attachments:learning_submission_attachments(id)')
-      .in('assignment_id', assignmentIds)
-      .in('state', ['submitted', 'late', 'resubmitted', 'revision_requested']);
-    if (photoErr) throw new Error(`learningCockpit.teacher.submissions: ${photoErr.message}`);
-    const photoRows = ((photoSubs ?? []) as any[]) ?? [];
-
-    // Student display names for the queue / risk list.
-    const studentIds = [
-      ...new Set([...rosterRows.map((r) => String(r.student_id)), ...photoRows.map((s) => String(s.student_id))]),
-    ];
-    const studentNames = new Map<string, string>();
-    if (studentIds.length > 0) {
-      const { data: studentRows, error: studentErr } = await supabase
-        .from('students')
-        .select('id, person:people!students_person_id_fkey(first_name, last_name)')
-        .in('id', studentIds);
-      if (studentErr) throw new Error(`learningCockpit.teacher.students: ${studentErr.message}`);
-      for (const s of ((studentRows ?? []) as any[]) ?? []) {
-        const person = Array.isArray(s.person) ? s.person[0] : s.person;
-        const name = [person?.first_name, person?.last_name].filter(Boolean).join(' ').trim();
-        if (name) studentNames.set(String(s.id), name);
-      }
-    }
-
-    const marking: MarkingSeed[] = photoRows.map((s) => {
-      const assignment = assignmentById.get(String(s.assignment_id));
-      const attachments = Array.isArray(s.attachments) ? s.attachments : [];
-      return {
-        submissionId: String(s.id),
-        studentId: String(s.student_id),
-        studentName: studentNames.get(String(s.student_id)) ?? null,
-        assignmentId: s.assignment_id ? String(s.assignment_id) : null,
-        learningActivityId: null,
-        title: assignment?.title ? String(assignment.title) : 'Assignment',
-        state: String(s.state),
-        attempt: Number(s.attempt ?? 1),
-        submittedAt: s.submitted_at ? String(s.submitted_at) : null,
-        late: Boolean(s.late),
-        photoCount: attachments.length,
-      };
+    const { data: assignments, error: assignError } = await supabase.from('assignments')
+      .select('id, title, due_date, submission_type, status, class_id, stream_id, subjects(name), classes(name), streams(name)')
+      .eq('school_id', schoolId).eq('teacher_id', teacherId).eq('status', 'published');
+    if (assignError) throw new Error(`Homework assignments: ${assignError.message}`);
+    const assignmentRows = ((assignments ?? []) as any[]).filter(a => a.status === 'published');
+    const assignmentIds = assignmentRows.map(a => String(a.id));
+    if (!assignmentIds.length) return { ...emptyTeacherCockpit(), followUps: [] };
+    const assignmentById = new Map(assignmentRows.map(a => [String(a.id), a]));
+    const one = (value: any) => Array.isArray(value) ? value[0] : value;
+    const context = (a: any) => ({
+      title: a.title,
+      subjectName: one(a.subjects)?.name ?? null,
+      className: [one(a.classes)?.name, one(a.streams)?.name].filter(Boolean).join(' ') || null,
+      workKind: a.submission_type ?? null,
     });
-
-    // Per-student risk counters (deterministic counts + P1 pacing enrichment).
-    const riskAcc = new Map<string, RiskSeed>();
-    const bump = (studentId: string, field: 'overdueCount' | 'lateCount' | 'missingCount' | 'unmarkedCount') => {
-      const cur =
-        riskAcc.get(studentId) ??
-        ({
-          studentId,
-          studentName: studentNames.get(studentId) ?? null,
-          overdueCount: 0,
-          lateCount: 0,
-          missingCount: 0,
-          unmarkedCount: 0,
-          daysSinceLastWork: null,
-          completedCount: 0,
-          totalCount: 0,
-          isBehindPace: false,
-        } as RiskSeed);
-      cur[field] = Number(cur[field] || 0) + 1;
-      cur.studentName = studentNames.get(studentId) ?? cur.studentName;
-      riskAcc.set(studentId, cur);
-    };
-
-    for (const r of rosterRows) {
-      const studentId = String(r.student_id);
-      const assignment = assignmentById.get(String(r.assignment_id));
-      const due = assignment?.due_date ? String(assignment.due_date).slice(0, 10) : null;
-      const pastDue = Boolean(due && due < day);
-      const status = String(r.submission_status ?? '');
-      if (status === 'missing') bump(studentId, 'missingCount');
-      else if (pastDue && (status === 'pending' || status === 'missing')) bump(studentId, 'overdueCount');
-      if (status === 'submitted' && r.teacher_review_status === 'unreviewed') bump(studentId, 'unmarkedCount');
+    // Fetch every attempt, including reviewed work, before choosing the newest.
+    const [rosterResult, photoResult] = await Promise.all([
+      supabase.from('student_submissions').select('id, student_id, assignment_id, participation_status, submission_status, teacher_review_status, work_type, submitted_at')
+        .eq('school_id', schoolId).in('assignment_id', assignmentIds),
+      supabase.from('learning_submissions').select('id, student_id, assignment_id, state, attempt, submitted_at, late, attachments:learning_submission_attachments(id)')
+        .eq('school_id', schoolId).in('assignment_id', assignmentIds),
+    ]);
+    if (rosterResult.error) throw new Error(`Homework register: ${rosterResult.error.message}`);
+    if (photoResult.error) throw new Error(`Homework uploads: ${photoResult.error.message}`);
+    const roster = ((rosterResult.data ?? []) as any[]).filter(r => r.participation_status !== 'excused' && r.participation_status !== 'not_required');
+    const excluded = new Set(((rosterResult.data ?? []) as any[]).filter(r => ['excused', 'not_required'].includes(r.participation_status)).map(r => `${r.student_id}:${r.assignment_id}`));
+    const latest = new Map<string, any>();
+    for (const photo of (photoResult.data ?? []) as any[]) {
+      const key = `${photo.student_id}:${photo.assignment_id}`;
+      if (photo.state === 'draft' || excluded.has(key) || !assignmentById.has(String(photo.assignment_id))) continue;
+      const old = latest.get(key);
+      if (!old || Number(photo.attempt) > Number(old.attempt) || (Number(photo.attempt) === Number(old.attempt) && String(photo.submitted_at ?? '') > String(old.submitted_at ?? ''))) latest.set(key, photo);
     }
-    for (const s of photoRows) {
-      if (s.late) bump(String(s.student_id), 'lateCount');
-    }
-
-    // P1 enrichment: idle days, completion ratio, term pace (deterministic).
-    const latestWorkByStudent = new Map<string, string>();
-    for (const s of photoRows) {
-      const sid = String(s.student_id);
-      const at = s.submitted_at ? String(s.submitted_at).slice(0, 10) : null;
-      if (at && (!latestWorkByStudent.get(sid) || at > latestWorkByStudent.get(sid)!)) {
-        latestWorkByStudent.set(sid, at);
+    const studentIds = [...new Set([...roster.map(r => String(r.student_id)), ...[...latest.values()].map(p => String(p.student_id))])];
+    const names = new Map<string, string>();
+    if (studentIds.length) {
+      const { data: students, error } = await supabase.from('students').select('id, person:people!students_person_id_fkey(first_name, last_name)').in('id', studentIds);
+      if (error) throw new Error(`Homework pupil names: ${error.message}`);
+      for (const pupil of (students ?? []) as any[]) {
+        const person = one(pupil.person);
+        const name = [person?.first_name, person?.last_name].filter(Boolean).join(' ').trim();
+        if (name) names.set(String(pupil.id), name);
       }
     }
-    for (const [studentId, cur] of riskAcc) {
-      const last = latestWorkByStudent.get(studentId);
-      cur.daysSinceLastWork = last
-        ? Math.max(0, Math.floor((Date.parse(`${day}T00:00:00Z`) - Date.parse(`${last}T00:00:00Z`)) / 86_400_000))
-        : rosterRows.some((r) => String(r.student_id) === studentId)
-          ? 30
-          : null;
-
-      const own = rosterRows.filter((r) => String(r.student_id) === studentId);
-      cur.totalCount = own.length;
-      cur.completedCount = own.filter((r) =>
-        ['submitted', 'graded', 'reviewed'].includes(String(r.submission_status)),
-      ).length;
-
-      // Term pace: expected = roster rows whose assignment due_date <= today.
-      // completed = those already in submitted/graded/reviewed.
-      const expectedSoFar = own.filter((r) => {
-        const assignment = assignmentById.get(String(r.assignment_id));
-        const due = assignment?.due_date ? String(assignment.due_date).slice(0, 10) : null;
-        return due != null && due <= day;
-      }).length;
-      const completedSoFar = own.filter((r) => {
-        const assignment = assignmentById.get(String(r.assignment_id));
-        const due = assignment?.due_date ? String(assignment.due_date).slice(0, 10) : null;
-        return (
-          due != null &&
-          due <= day &&
-          ['submitted', 'graded', 'reviewed'].includes(String(r.submission_status))
-        );
-      }).length;
-      // Default offerings on this path are term_paced unless labelled otherwise;
-      // self_paced/sessional never trip this flag (evaluatePace).
-      cur.isBehindPace = expectedSoFar - completedSoFar >= 2;
-      riskAcc.set(studentId, cur);
+    const marking: MarkingSeed[] = [];
+    const received = new Set<string>();
+    for (const [key, photo] of latest) {
+      if (['submitted', 'late', 'resubmitted', 'reviewed'].includes(photo.state)) received.add(key);
+      if (!['submitted', 'late', 'resubmitted'].includes(photo.state)) continue;
+      const a = assignmentById.get(String(photo.assignment_id))!;
+      marking.push({ ...context(a), submissionId: String(photo.id), studentId: String(photo.student_id), studentName: names.get(String(photo.student_id)) ?? null,
+        assignmentId: String(photo.assignment_id), learningActivityId: null, state: String(photo.state), attempt: Number(photo.attempt), submittedAt: photo.submitted_at ?? null,
+        late: Boolean(photo.late), photoCount: Array.isArray(photo.attachments) ? photo.attachments.length : 0, receivedVia: 'upload' });
     }
-
-    return buildTeacherCockpit(marking, [...riskAcc.values()], nowMs);
+    const followUps: WorkFollowUp[] = [];
+    for (const row of roster) {
+      const a = assignmentById.get(String(row.assignment_id));
+      if (!a) continue;
+      const key = `${row.student_id}:${row.assignment_id}`;
+      const hasReceived = received.has(key);
+      const reviewed = row.teacher_review_status === 'reviewed';
+      const submitted = ['submitted', 'late'].includes(row.submission_status);
+      // A reviewed upload never resurrects an older unreviewed paper placeholder.
+      if (submitted && row.teacher_review_status === 'unreviewed' && !hasReceived && !latest.has(key)) {
+        marking.push({ ...context(a), submissionId: String(row.id), studentId: String(row.student_id), studentName: names.get(String(row.student_id)) ?? null,
+          assignmentId: String(row.assignment_id), learningActivityId: null, state: row.submission_status, attempt: 1, submittedAt: row.submitted_at ?? null,
+          late: row.submission_status === 'late', photoCount: 0, receivedVia: ['notebook', 'written'].includes(row.work_type) ? 'paper' : 'recorded' });
+      }
+      const dueDate = a.due_date ? String(a.due_date).slice(0, 10) : null;
+      let reason: WorkFollowUp['reason'] | null = null;
+      if (latest.get(key)?.state === 'revision_requested' || (!reviewed && row.teacher_review_status === 'revision_requested' && !hasReceived)) reason = 'Revision requested';
+      else if (!reviewed && !submitted && !hasReceived && row.submission_status === 'missing') reason = 'Recorded as missing';
+      else if (!reviewed && !submitted && !hasReceived && dueDate && dueDate < day) reason = 'Receipt not yet recorded';
+      if (reason) followUps.push({ ...context(a), studentId: String(row.student_id), studentName: names.get(String(row.student_id)) ?? null,
+        assignmentId: String(row.assignment_id), dueDate, reason });
+    }
+    followUps.sort((a, b) => (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999') || a.title.localeCompare(b.title));
+    // No academic-risk inference from optional digital uploads or paper receipt.
+    const view = buildTeacherCockpit(marking, [], date.getTime());
+    return { ...view, followUps, stats: { ...view.stats, overdueMissing: followUps.length } };
   },
 };

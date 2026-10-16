@@ -193,9 +193,42 @@ export class AcademicPlanningService {
       title: row.title,
       overviewText: row.overview_text,
       status: row.status as SchemeOfWorkStatus,
+      reviewNote: row.review_note ?? null,
+      reviewedAt: row.reviewed_at ?? null,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     }));
+  }
+
+  /**
+   * The school term that contains today. Plans belong to a real term; there is
+   * no fallback term when the school calendar has none.
+   */
+  async getCurrentTerm(schoolId: string): Promise<{ termId: string; academicYearId: string; name: string }> {
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Kampala' });
+    const { data, error } = await supabase
+      .from('terms')
+      .select('id, name, academic_year_id, academic_years!inner(school_id)')
+      .eq('academic_years.school_id', schoolId)
+      .lte('start_date', today)
+      .gte('end_date', today)
+      .order('start_date', { ascending: false })
+      .limit(1);
+    if (error) throw new Error(`Could not load the current term: ${error.message}`);
+    const term = data?.[0];
+    if (!term) throw new Error('No school term covers today. Ask the school office to set up the term dates.');
+    return { termId: term.id, academicYearId: term.academic_year_id, name: term.name };
+  }
+
+  /**
+   * Leadership decision on a teacher's draft plan. The server checks the
+   * caller's role and records who decided; a teacher cannot approve a plan.
+   */
+  async decideSchemeOfWork(schemeId: string, decision: 'approve' | 'return', note?: string): Promise<void> {
+    const { error } = await supabase.rpc('decide_scheme_of_work', {
+      p_scheme_id: schemeId, p_decision: decision, p_note: note?.trim() || null,
+    });
+    if (error) throw new Error(`The decision could not be saved: ${error.message}`);
   }
 
   /**
@@ -317,7 +350,8 @@ export class AcademicPlanningService {
         created_by_employee_id: input.createdByEmployeeId,
         title: input.title,
         overview_text: input.overviewText ?? null,
-        status: 'active',
+        // A new plan is a draft until school leadership approves it.
+        status: 'draft',
       })
       .select()
       .single();

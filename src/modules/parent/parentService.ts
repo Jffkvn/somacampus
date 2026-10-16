@@ -2,8 +2,7 @@
  * Parent Portal Service — SomaCampus Phase 8A Task 3.
  *
  * Read-only home-portal data for guardians, built exclusively through the
- * parent allowlist projections in types/domain.ts (mirroring the teacher
- * ActivityParticipantProjection firewall). The service NEVER returns full
+ * parent allowlist projections and the safe activity membership contract. The service NEVER returns full
  * domain objects: every section passes through its picker, which emits
  * exactly the allowlisted keys.
  *
@@ -14,7 +13,7 @@
  * - teacher_observations filtered to parent_visible (server-side AND picker)
  * - lessons.visible_lesson_note for recent visible lesson notes
  * - financeService.getStudentFeeStatement for the read-only statement
- * - activity_enrolments + activity_clearances + school_activities
+ * - authenticated get_activity_memberships (membership only)
  *
  * Conventions:
  * - Mock-env guard returns honest empties ([] / null) like studentService.
@@ -26,10 +25,10 @@
 import { supabase } from '../../lib/supabase';
 import { resolveMyChildIds } from '../auth/parentIdentity';
 import { financeService } from '../finance/financeService';
+import { activityService } from '../activities/activityService';
+import type { ActivityMembership } from '../activities/activityMembership';
 import type {
   StudentFeeStatement,
-  ClearanceStatus,
-  ClearanceBasis,
   ParentChildSummary,
   ParentChildOverview,
   ParentAcademicProjection,
@@ -189,44 +188,17 @@ export function toParentFinanceProjection(statement: StudentFeeStatement): Paren
   };
 }
 
-export interface ParentActivityInput {
-  studentId: string;
-  studentName?: string | null;
-  className?: string | null;
-  streamName?: string | null;
-  activityId: string;
-  activityName?: string | null;
-  status: ClearanceStatus;
-  basis: ClearanceBasis;
-  validUntil?: string | null;
-  operationalNote?: string | null;
-}
-
-function clearanceLabel(status: ClearanceStatus, basis: ClearanceBasis): string {
-  if (status === 'cleared') {
-    if (basis === 'paid') return '✓ Cleared • Paid';
-    if (basis === 'waived') return '✓ Cleared • Fee Waived';
-    if (basis === 'sponsored') return '✓ Cleared • Sponsored';
-    if (basis === 'promise_to_pay') return '✓ Cleared • Promise to Pay';
-    if (basis === 'included') return '✓ Cleared • Included';
-    return '✓ Cleared • Admin Override';
-  }
-  if (status === 'not_cleared') return '✗ Not Cleared for Participation';
-  return 'Pending Review';
-}
+export type ParentActivityInput = ActivityMembership;
 
 export function toParentActivityProjection(input: ParentActivityInput): ParentActivityProjection {
   return {
     studentId: input.studentId,
-    studentName: input.studentName || 'Student',
-    className: input.className || 'General',
+    studentName: input.studentName,
+    className: input.className,
     streamName: input.streamName ?? null,
     activityId: input.activityId,
-    activityName: input.activityName || 'Activity',
-    clearanceStatus: input.status,
-    clearanceLabel: clearanceLabel(input.status, input.basis),
-    validUntil: input.validUntil ?? null,
-    operationalNote: input.operationalNote ?? null,
+    activityName: input.activityName,
+    membershipStatus: input.membershipStatus,
   };
 }
 
@@ -459,7 +431,6 @@ export const parentService = {
     const enrolRow = one(enrol);
     const cls = one(enrolRow?.classes);
     const stm = one(enrolRow?.streams);
-    const classId: string | undefined = enrolRow?.class_id ?? cls?.id;
     const classLabel = cls?.name ? (stm?.name ? `${cls.name} ${stm.name}` : cls.name) : '—';
 
     const child: ParentChildSummary = {
@@ -469,92 +440,37 @@ export const parentService = {
       class: classLabel,
     };
 
-    const { data: attendanceRows, error: attendanceError } = await supabase
-      .from('student_attendance_records')
-      .select('id, date, status, remarks')
-      .eq('student_id', studentId)
-      .order('date', { ascending: false })
-      .limit(60);
-    if (attendanceError) throw new Error('Failed to load child overview.', { cause: attendanceError });
-
-    const { data: submissionRows, error: submissionError } = await supabase
-      .from('student_submissions')
-      .select(
-        `id, assignment_id, submission_status, teacher_feedback, created_at,
-         assignment:assignments!student_submissions_assignment_id_fkey(id, title, due_date, subjects(name))`,
-      )
-      .eq('student_id', studentId)
-      .order('created_at', { ascending: false });
-    if (submissionError) throw new Error('Failed to load child overview.', { cause: submissionError });
-
-    const { data: observationRows, error: observationError } = await supabase
-      .from('teacher_observations')
-      .select(
-        `id, observation_text, observed_at, visibility,
-         teacher:employees(people(first_name, last_name)), subjects(name)`,
-      )
-      .eq('student_id', studentId)
-      .eq('visibility', 'parent_visible')
+    // Membership and the child's school enrolment are resolved above. These
+    // independent read-only sections now start together rather than waiting on
+    // each other's network latency. Any main-section read failure still rejects.
+    const attendanceQuery = supabase.from('student_attendance_records')
+      .select('id, date, status, remarks').eq('school_id', schoolId).eq('student_id', studentId)
+      .order('date', { ascending: false }).limit(60);
+    const submissionQuery = supabase.from('student_submissions')
+      .select(`id, assignment_id, submission_status, teacher_feedback, created_at,
+        assignment:assignments!student_submissions_assignment_id_fkey(id, title, due_date, subjects(name))`)
+      .eq('school_id', schoolId).eq('student_id', studentId).order('created_at', { ascending: false });
+    const observationQuery = supabase.from('teacher_observations')
+      .select(`id, observation_text, observed_at, visibility,
+        teacher:employees(people(first_name, last_name)), subjects(name)`)
+      .eq('school_id', schoolId).eq('student_id', studentId).eq('visibility', 'parent_visible')
       .order('observed_at', { ascending: false });
-    if (observationError) throw new Error('Failed to load child overview.', { cause: observationError });
-
-    let lessonRows: any[] = [];
-    if (classId) {
-      const { data: lessons, error: lessonError } = await supabase
-        .from('lessons')
-        .select('visible_lesson_note, submitted_at, curriculum_topic, subjects(name)')
-        .eq('school_id', schoolId)
-        .eq('class_id', classId)
-        .order('submitted_at', { ascending: false })
-        .limit(8);
-      if (lessonError) throw new Error('Failed to load child overview.', { cause: lessonError });
-      lessonRows = asArray(lessons);
+    // Class lesson notes are for school leadership and teachers; parents see notes about their own child only.
+    const [attendanceResult, submissionResult, observationResult, statement, memberships] = await Promise.all([
+      attendanceQuery, submissionQuery, observationQuery,
+      financeService.getStudentFeeStatement(studentId),
+      activityService.getMemberships(schoolId, { studentId }),
+    ]);
+    for (const result of [attendanceResult, submissionResult, observationResult]) {
+      if (result.error) throw new Error('Failed to load child overview.', { cause: result.error });
     }
-
-    const statement = await financeService.getStudentFeeStatement(studentId);
-
-    // activity_enrolments carries only institutional columns (activity_id,
-    // status, charge_id, enrolled_at) — student/class labels are derived from
-    // the child's own enrolment context, never selected from this table.
-    const { data: activityEnrolments, error: activityEnrolError } = await supabase
-      .from('activity_enrolments')
-      .select('student_id, activity_id, status')
-      .eq('school_id', schoolId)
-      .eq('student_id', studentId);
-    if (activityEnrolError) throw new Error('Failed to load child overview.', { cause: activityEnrolError });
-
-    const enrolList = asArray(activityEnrolments);
-    let clearanceRows: any[] = [];
-    let activityRows: any[] = [];
-    if (enrolList.length > 0) {
-      const activityIds = [...new Set(enrolList.map((e: any) => e.activity_id).filter(Boolean))];
-      const { data: clearances, error: clearanceError } = await supabase
-        .from('activity_clearances')
-        .select('activity_id, student_id, status, basis, valid_until, operational_note')
-        .eq('student_id', studentId)
-        .in('activity_id', activityIds);
-      if (clearanceError) throw new Error('Failed to load child overview.', { cause: clearanceError });
-      clearanceRows = asArray(clearances);
-
-      const { data: activities, error: activityError } = await supabase
-        .from('school_activities')
-        .select('id, name')
-        .eq('school_id', schoolId)
-        .in('id', activityIds);
-      if (activityError) throw new Error('Failed to load child overview.', { cause: activityError });
-      activityRows = asArray(activities);
-    }
-    const activityNameById = new Map<string, string>(
-      activityRows.map((a: any) => [a.id, a.name]),
-    );
+    const attendanceRows = attendanceResult.data;
+    const submissionRows = submissionResult.data;
+    const observationRows = observationResult.data;
 
     const academic = toParentAcademicProjection({
       studentId,
-      lessonNotes: lessonRows.map((l: any) => ({
-        date: String(l.submitted_at ?? '').slice(0, 10),
-        subjectName: one(l.subjects)?.name ?? l.curriculum_topic ?? 'General',
-        visibleNote: l.visible_lesson_note ?? '',
-      })),
+      lessonNotes: [],
       observations: asArray(observationRows).map((o: any) => ({
         id: o.id,
         date: String(o.observed_at ?? '').slice(0, 10),
@@ -585,21 +501,7 @@ export const parentService = {
       })),
     });
 
-    const activities: ParentActivityProjection[] = enrolList.map((e: any) => {
-      const clearance = clearanceRows.find((c: any) => c.activity_id === e.activity_id);
-      return toParentActivityProjection({
-        studentId,
-        studentName: child.name,
-        className: child.class,
-        streamName: null,
-        activityId: e.activity_id,
-        activityName: activityNameById.get(e.activity_id) ?? 'Activity',
-        status: (clearance?.status ?? 'pending_review') as ClearanceStatus,
-        basis: (clearance?.basis ?? 'promise_to_pay') as ClearanceBasis,
-        validUntil: clearance?.valid_until ?? null,
-        operationalNote: clearance?.operational_note ?? null,
-      });
-    });
+    const activities = memberships.map(toParentActivityProjection);
 
     return {
       child,

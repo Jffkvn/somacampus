@@ -1,342 +1,231 @@
-import React, { useState, useEffect } from 'react';
-import {
-  BookOpen,
-  Search,
-  ChevronRight,
-  ChevronDown,
-  GraduationCap,
-} from 'lucide-react';
-import { Card, CardContent } from '@/components/ui/Card';
-import { LoadingState } from '@/components/ui/LoadingState';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { BadgeCheck, FileText, Printer, Search } from 'lucide-react';
+import { useAuth } from '@/lib/authContext';
+import { resolveMyEmployeeId } from '../auth/identity';
 import { PageHeader } from '@/components/ui/PageHeader';
-import { curriculumService } from './curriculumService';
-import type {
-  CurriculumSubject,
-  CurriculumStage,
-  CurriculumStrand,
-  CurriculumSubStrand,
-  LearningObjective,
-  CurriculumVersion,
-} from '@/types/domain';
+import { Card, CardContent } from '@/components/ui/Card';
+import { Button } from '@/components/ui/Button';
+import { LoadingState } from '@/components/ui/LoadingState';
+import {
+  teachingCurriculumService, classYearNumber,
+  type CurriculumStageView, type CurriculumSubjectChoice, type TeachingChoice,
+} from './teachingCurriculumService';
+import { yearCoverageService, placementLabel, type YearCoverage } from '../planning/yearCoverageService';
+import { OUTCOME_LABEL } from '../planning/termProgressService';
 
+const field = 'block mt-1 rounded-lg border border-line p-2 bg-surface font-normal';
+
+/**
+ * The school's curriculum, laid out as in the official document so teachers and
+ * leadership can check it line by line. Teachers see the subjects they teach (any
+ * year); the principal and admin see every subject the school has linked.
+ */
 export const CurriculumExplorerPage: React.FC = () => {
-  const [activeVersion, setActiveVersion] = useState<CurriculumVersion | null>(null);
-  const [subjects, setSubjects] = useState<CurriculumSubject[]>([]);
-  const [selectedSubject, setSelectedSubject] = useState<CurriculumSubject | null>(null);
+  const { schoolId, role, user } = useAuth();
+  const leadership = role === 'admin' || role === 'principal';
+  const canView = role === 'teacher' || leadership;
+  const [subjects, setSubjects] = useState<CurriculumSubjectChoice[]>([]);
+  const [myClasses, setMyClasses] = useState<TeachingChoice[]>([]);
+  const [subjectId, setSubjectId] = useState('');
+  const [stage, setStage] = useState(1);
+  const [classId, setClassId] = useState('');
+  const [view, setView] = useState<CurriculumStageView | null>(null);
+  const [search, setSearch] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [retry, setRetry] = useState(0);
+  const [yearClasses, setYearClasses] = useState<Array<{ id: string; name: string }>>([]);
+  const [coverage, setCoverage] = useState<YearCoverage | null>(null);
+  const [coverageError, setCoverageError] = useState<string | null>(null);
+  const [onlyUnplanned, setOnlyUnplanned] = useState(false);
 
-  const [stages, setStages] = useState<CurriculumStage[]>([]);
-  const [selectedStage, setSelectedStage] = useState<CurriculumStage | null>(null);
-
-  const [strands, setStrands] = useState<Array<CurriculumStrand & { subStrands: CurriculumSubStrand[] }>>([]);
-  const [objectives, setObjectives] = useState<LearningObjective[]>([]);
-
-  const [searchQuery, setSearchQuery] = useState('');
-  const [expandedStrands, setExpandedStrands] = useState<Record<string, boolean>>({});
-  const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-
-  // 1. Initial Load: Frameworks & Default Cambridge Primary Version
   useEffect(() => {
-    async function initCatalog() {
-      try {
-        setIsLoading(true);
-        const fws = await curriculumService.getFrameworks();
+    let cancelled = false;
+    setSubjects([]); setMyClasses([]); setView(null); setError(null);
+    if (!schoolId || !canView) return;
+    setLoading(true);
+    (async () => {
+      const teacherId = (await resolveMyEmployeeId(schoolId)) ?? '';
+      if (!leadership && !teacherId) throw new Error('Your staff record could not be found. Ask the school office to check your account.');
+      const [subjectRows, classRows] = await Promise.all([
+        teachingCurriculumService.getCurriculumSubjects(schoolId, teacherId, leadership),
+        leadership ? Promise.resolve([] as TeachingChoice[]) : teachingCurriculumService.getTeachingChoices(schoolId, teacherId),
+      ]);
+      if (cancelled) return;
+      const linkedClasses = classRows.filter((c) => subjectRows.some((s) => s.subjectId === c.subjectId) && classYearNumber(c.stageLevel));
+      setSubjects(subjectRows); setMyClasses(linkedClasses);
+      const first = linkedClasses[0];
+      setSubjectId(first?.subjectId ?? subjectRows[0]?.subjectId ?? '');
+      setStage(first ? classYearNumber(first.stageLevel) ?? 1 : 1);
+      setClassId(first?.classId ?? '');
+      if (!subjectRows.length) setError(leadership
+        ? 'No subject is linked to the school curriculum yet.'
+        : 'None of the subjects you teach is linked to the school curriculum yet. Ask the school office to check your classes and subjects.');
+    })().catch((e) => { if (!cancelled) setError(e instanceof Error ? e.message : 'Could not load the curriculum.'); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [schoolId, leadership, canView, user?.id, retry]);
 
-        const cambridge = fws.find((f) => f.code === 'CAMBRIDGE_PRIMARY') ?? fws[0];
-        if (cambridge) {
-          const vers = await curriculumService.getVersions(cambridge.id);
-          const currentVer = vers.find((v) => v.isCurrent) ?? vers[0];
-          if (currentVer) {
-            setActiveVersion(currentVer);
-
-            const [subjs, stgs] = await Promise.all([
-              curriculumService.getSubjects(currentVer.id),
-              curriculumService.getStages(currentVer.id),
-            ]);
-
-            setSubjects(subjs);
-            setStages(stgs);
-
-            const math = subjs.find((s) => s.code === 'MATH') ?? subjs[0];
-            setSelectedSubject(math ?? null);
-
-            const stage5 = stgs.find((s) => s.stageNumber === 5) ?? stgs[0];
-            setSelectedStage(stage5 ?? null);
-          }
-        }
-      } catch (err: any) {
-        setLoadError(err?.message ?? 'Failed to load curriculum catalog.');
-      } finally {
-        setIsLoading(false);
-      }
-    }
-
-    initCatalog();
-  }, []);
-
-  // 2. When Subject or Stage Changes, Load Strands and Objectives
   useEffect(() => {
-    if (!activeVersion || !selectedSubject) return;
+    let cancelled = false;
+    setView(null); setSearch('');
+    if (!schoolId || !subjectId) return;
+    setLoading(true); setError(null);
+    teachingCurriculumService.getCurriculumStage(schoolId, subjectId, stage)
+      .then((res) => { if (!cancelled) setView(res); })
+      .catch((e) => { if (!cancelled) setError(e instanceof Error ? e.message : 'Could not load the learning goals.'); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [schoolId, subjectId, stage, retry]);
 
-    async function loadHierarchy() {
-      try {
-        const [strndData, objData] = await Promise.all([
-          curriculumService.getStrands(activeVersion!.id, selectedSubject!.id),
-          curriculumService.getObjectives({
-            versionId: activeVersion!.id,
-            subjectId: selectedSubject!.id,
-            stageId: selectedStage?.id,
-            search: searchQuery.trim() || undefined,
-          }),
-        ]);
+  // Leadership choose any class of the chosen year; a teacher's class comes from their own classes.
+  useEffect(() => {
+    let cancelled = false;
+    setYearClasses([]);
+    if (!schoolId || !leadership) return;
+    yearCoverageService.getClassesForYear(schoolId, stage, classYearNumber)
+      .then((rows) => { if (!cancelled) { setYearClasses(rows); setClassId((id) => (rows.some((r) => r.id === id) ? id : '')); } })
+      .catch((e) => { if (!cancelled) setCoverageError(e instanceof Error ? e.message : 'Could not load the classes.'); });
+    return () => { cancelled = true; };
+  }, [schoolId, leadership, stage, retry]);
 
-        setStrands(strndData);
-        setObjectives(objData);
+  const coverageClassId = leadership
+    ? (yearClasses.some((c) => c.id === classId) ? classId : '')
+    : (myClasses.find((c) => c.classId === classId && c.subjectId === subjectId && classYearNumber(c.stageLevel) === stage)?.classId ?? '');
+  useEffect(() => {
+    let cancelled = false;
+    setCoverage(null); setCoverageError(null); setOnlyUnplanned(false);
+    if (!schoolId || !coverageClassId || !subjectId) return;
+    yearCoverageService.getYearCoverage(schoolId, coverageClassId, subjectId)
+      .then((res) => { if (!cancelled) setCoverage(res); })
+      .catch((e) => { if (!cancelled) setCoverageError(e instanceof Error ? e.message : 'Could not load the year plan.'); });
+    return () => { cancelled = true; };
+  }, [schoolId, coverageClassId, subjectId, retry]);
 
-        // Auto-expand all strands initially
-        const expanded: Record<string, boolean> = {};
-        strndData.forEach((s) => {
-          expanded[s.id] = true;
-        });
-        setExpandedStrands(expanded);
-      } catch (err: any) {
-        console.warn('Failed to load strands/objectives:', err);
-      }
-    }
+  const term = search.trim().toLowerCase();
+  const groups = useMemo(() => (view?.groups ?? []).map((g) => ({
+    ...g, subStrands: g.subStrands.map((ss) => ({ ...ss, goals: ss.goals.filter((o) => (!term || `${o.code} ${o.description}`.toLowerCase().includes(term))
+      && (!onlyUnplanned || !coverage?.byObjective[o.id]?.length)) }))
+      .filter((ss) => ss.goals.length),
+  })).filter((g) => g.subStrands.length), [view, term, onlyUnplanned, coverage]);
+  const allGoals = (view?.groups ?? []).flatMap((g) => g.subStrands.flatMap((ss) => ss.goals));
+  const plannedCount = coverage ? allGoals.filter((o) => coverage.byObjective[o.id]?.length).length : 0;
+  const taughtCount = coverage ? allGoals.filter((o) => coverage.taught[o.id]).length : 0;
+  const coverageClassName = leadership ? yearClasses.find((c) => c.id === coverageClassId)?.name : myClasses.find((c) => c.classId === coverageClassId)?.className;
+  const shown = groups.reduce((n, g) => n + g.subStrands.reduce((m, ss) => m + ss.goals.length, 0), 0);
+  // Teaching links need a class, so they appear only for the teacher's own class and year.
+  const myClass = myClasses.find((c) => c.classId === classId && c.subjectId === subjectId && classYearNumber(c.stageLevel) === stage);
+  const subjectName = subjects.find((s) => s.subjectId === subjectId)?.subjectName ?? '';
 
-    loadHierarchy();
-  }, [activeVersion, selectedSubject, selectedStage, searchQuery]);
-
-  const toggleStrand = (strandId: string) => {
-    setExpandedStrands((prev) => ({
-      ...prev,
-      [strandId]: !prev[strandId],
-    }));
+  const openDocument = async () => {
+    if (!view?.document) return;
+    try { window.open(await teachingCurriculumService.openDocumentUrl(view.document.storagePath), '_blank', 'noopener'); }
+    catch (e) { setError(e instanceof Error ? e.message : 'The official document could not be opened.'); }
   };
 
-  if (isLoading) {
-    return <LoadingState label="Loading Curriculum Explorer..." />;
-  }
+  if (!schoolId) return <Card><CardContent>Sign in to view your school's curriculum.</CardContent></Card>;
+  if (!canView) return <Card><CardContent>The curriculum is available to teachers and school leadership.</CardContent></Card>;
+  return <div className="space-y-6">
+    <PageHeader eyebrow="Term Planning" title="Learning Goals"
+      description={leadership ? 'The school curriculum for every subject and year, as in the official documents.' : 'The curriculum for the subjects you teach, as in the official documents.'} />
 
-  if (loadError) {
-    return (
-      <Card>
-        <CardContent className="py-12 text-center text-xs text-red-600">
-          {loadError}
-        </CardContent>
-      </Card>
-    );
-  }
+    {myClasses.length > 0 && <div className="flex flex-wrap items-center gap-2 print:hidden">
+      <span className="text-sm text-text-muted">My classes:</span>
+      {myClasses.map((c) => {
+        const active = c.classId === classId && c.subjectId === subjectId && classYearNumber(c.stageLevel) === stage;
+        return <button key={`${c.classId}:${c.subjectId}`} type="button" aria-pressed={active}
+          className={`px-3 py-2 rounded-full border text-sm min-h-11 ${active ? 'bg-primary text-white border-primary' : 'border-line bg-surface'}`}
+          onClick={() => { setClassId(c.classId); setSubjectId(c.subjectId); setStage(classYearNumber(c.stageLevel) ?? 1); }}>
+          {c.className} · {c.subjectName}</button>;
+      })}
+    </div>}
 
-  return (
-    <div className="space-y-6 animate-in fade-in duration-300">
-      <PageHeader
-        eyebrow="Institutional Standards"
-        title="Curriculum Explorer"
-        description="Official learning objectives, progression strands, and prerequisites for Cambridge Primary."
-        chips={
-          <>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-surface-tint text-primary border border-primary/20">
-              {activeVersion?.versionCode ?? '2026.1'}
-            </span>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-100 text-amber-800 border border-amber-200">
-              Demonstration Fixture
-            </span>
-          </>
-        }
-      />
-
-      {/* 1. Subject Tabs */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 custom-scrollbar border-b border-slate-200">
-        {subjects.map((sub) => {
-          const isSelected = selectedSubject?.id === sub.id;
-          return (
-            <button
-              key={sub.id}
-              onClick={() => setSelectedSubject(sub)}
-              className={`px-4 py-2.5 font-bold text-xs rounded-t-xl transition-all whitespace-nowrap flex items-center gap-2 border-b-2 ${
-                isSelected
-                  ? 'border-primary text-primary bg-surface-tint/50'
-                  : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-100/60'
-              }`}
-            >
-              <BookOpen className="w-3.5 h-3.5" />
-              <span>{sub.name}</span>
-              <span className="px-1.5 py-0.2 rounded text-[10px] font-mono bg-slate-200 text-slate-700">
-                {sub.code}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* 2. Stage Selector & Search */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-slate-200 shadow-sm">
-        <div className="flex items-center gap-1.5 overflow-x-auto custom-scrollbar">
-          <span className="text-xs font-semibold text-slate-400 pr-1 flex items-center gap-1">
-            <GraduationCap className="w-3.5 h-3.5" /> Stage:
-          </span>
-          <button
-            onClick={() => setSelectedStage(null)}
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-              selectedStage === null
-                ? 'bg-primary text-white shadow-sm'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-            }`}
-          >
-            All Stages
-          </button>
-          {stages.map((st) => {
-            const isSelected = selectedStage?.id === st.id;
-            return (
-              <button
-                key={st.id}
-                onClick={() => setSelectedStage(st)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
-                  isSelected
-                    ? 'bg-primary text-white shadow-sm'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
-              >
-                {st.name}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="relative sm:w-72">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search objectives, codes..."
-            className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50 transition-all bg-slate-50/50"
-          />
-        </div>
-      </div>
-
-      {/* 3. Strands & Objectives Accordion */}
-      <div className="space-y-4">
-        {strands.length === 0 ? (
-          <Card>
-            <CardContent className="py-12 text-center text-xs text-slate-400">
-              No strands found for the selected filters.
-            </CardContent>
-          </Card>
-        ) : (
-          strands.map((strand) => {
-            const isExpanded = expandedStrands[strand.id] ?? false;
-            const strandObjectives = objectives.filter((o) => o.strandId === strand.id);
-            const hasSubStrands = (strand.subStrands?.length ?? 0) > 0;
-
-            return (
-              <Card key={strand.id} className="overflow-hidden border-slate-200/80">
-                {/* Strand Header */}
-                <div
-                  onClick={() => toggleStrand(strand.id)}
-                  className="px-5 py-3.5 bg-slate-50/80 hover:bg-slate-100/80 cursor-pointer flex items-center justify-between transition-colors border-b border-slate-100"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="p-1 rounded-lg bg-white border border-slate-200 text-slate-600">
-                      {isExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="px-2 py-0.5 font-mono text-xs font-bold rounded-md bg-surface-tint text-primary border border-primary/20">
-                          {strand.code}
-                        </span>
-                        <h3 className="text-sm font-bold text-slate-900">{strand.name}</h3>
-                      </div>
-                      {strand.description && (
-                        <p className="text-xs text-slate-500 mt-0.5 line-clamp-1">{strand.description}</p>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <span className="text-[11px] font-semibold text-slate-500 bg-white px-2.5 py-1 rounded-full border border-slate-200">
-                      {strandObjectives.length} {strandObjectives.length === 1 ? 'objective' : 'objectives'}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Strand Content (Supports both 3-level and 2-level depth per Guardrail H) */}
-                {isExpanded && (
-                  <div className="p-4 space-y-4 bg-white">
-                    {hasSubStrands ? (
-                      // 3-Level Depth (Mathematics, English, Science)
-                      <div className="space-y-4">
-                        {strand.subStrands.map((subStrand) => {
-                          const subObjectives = strandObjectives.filter((o) => o.subStrandId === subStrand.id);
-                          if (subObjectives.length === 0 && searchQuery) return null;
-
-                          return (
-                            <div key={subStrand.id} className="rounded-xl border border-slate-100 bg-slate-50/40 p-3.5 space-y-2.5">
-                              <div className="flex items-center gap-2 pb-1.5 border-b border-slate-200/60">
-                                <span className="px-1.5 py-0.2 font-mono text-[10px] font-bold rounded bg-slate-200 text-slate-700">
-                                  {subStrand.code}
-                                </span>
-                                <h4 className="text-xs font-bold text-slate-800">{subStrand.name}</h4>
-                              </div>
-
-                              <div className="space-y-2">
-                                {subObjectives.map((obj) => (
-                                  <ObjectiveCard key={obj.id} objective={obj} />
-                                ))}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    ) : (
-                      // 2-Level Depth (Global Perspectives, Computing) — No synthetic sub-strands!
-                      <div className="space-y-2">
-                        {strandObjectives.map((obj) => (
-                          <ObjectiveCard key={obj.id} objective={obj} />
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </Card>
-            );
-          })
-        )}
-      </div>
+    <div className="flex flex-wrap items-end gap-4 rounded-xl border border-line bg-surface p-4 print:hidden">
+      <label className="text-sm font-medium">Subject<select aria-label="Subject" value={subjectId} className={field} onChange={(e) => setSubjectId(e.target.value)}>
+        {subjects.map((s) => <option key={s.subjectId} value={s.subjectId}>{s.subjectName}</option>)}
+      </select></label>
+      <label className="text-sm font-medium">Year<select aria-label="Year" value={stage} className={field} onChange={(e) => setStage(Number(e.target.value))}>
+        {(view?.stageNumbers.length ? view.stageNumbers : [1, 2, 3, 4, 5, 6]).map((n) => <option key={n} value={n}>Year {n} (Stage {n})</option>)}
+      </select></label>
+      {leadership && <label className="text-sm font-medium">Class (for the year plan)<select aria-label="Class" value={coverageClassId} className={field} onChange={(e) => setClassId(e.target.value)}>
+        <option value="">No class</option>
+        {yearClasses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+      </select></label>}
+      <label className="flex-1 min-w-48 text-sm font-medium">Find
+        <span className="mt-1 flex gap-2 items-center rounded-lg border border-line p-2"><Search className="w-4 h-4 text-text-muted" />
+          <input className="w-full bg-transparent outline-none font-normal" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="A word or code, e.g. fractions or 2Nf.05" aria-label="Find a learning goal" /></span></label>
     </div>
-  );
-};
 
-interface ObjectiveCardProps {
-  objective: LearningObjective;
-}
+    {error && <div role="alert" className="rounded-xl border border-warning-border bg-warning-tint text-warning-text p-4 text-sm">{error}
+      <button className="ml-3 underline font-semibold" onClick={() => setRetry((v) => v + 1)}>Try again</button></div>}
+    {loading && <LoadingState label="Loading the curriculum..." />}
 
-const ObjectiveCard: React.FC<ObjectiveCardProps> = ({ objective }) => {
-  return (
-    <div className="p-3 bg-white rounded-xl border border-slate-200/70 hover:border-primary/40 hover:shadow-xs transition-all space-y-1.5">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="px-2 py-0.5 font-mono text-xs font-bold rounded-lg bg-surface-tint text-primary border border-primary/20">
-            {objective.code}
-          </span>
-          <h5 className="text-xs font-bold text-slate-900">{objective.title}</h5>
+    {!loading && view && <>
+      <Card><CardContent className="py-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="space-y-1">
+          <p className="font-semibold text-ink flex items-center gap-2">
+            {view.isOfficial ? <BadgeCheck className="w-5 h-5 text-primary" aria-hidden /> : null}
+            {view.source ?? `${view.frameworkName} · ${view.subjectName}`}
+          </p>
+          <p className="text-sm text-text-muted">
+            {subjectName} · Year {view.stageNumber} (Stage {view.stageNumber}) · {view.total} learning goals
+            {view.isOfficial ? ' · Official content' : ' · Includes demonstration content, not for official use'}
+          </p>
         </div>
-
-        <div className="flex items-center gap-1.5 shrink-0">
-          {objective.isAuthoritative ? (
-            <span className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200">
-              Authoritative
-            </span>
-          ) : (
-            <span className="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider bg-amber-50 text-amber-700 border border-amber-200">
-              Demo Fixture
-            </span>
-          )}
+        <div className="flex flex-wrap gap-2 print:hidden">
+          {view.document && <Button variant="outline" onClick={() => void openDocument()} leftIcon={<FileText className="w-4 h-4" />}>Open the official document</Button>}
+          <Button variant="outline" onClick={() => window.print()} leftIcon={<Printer className="w-4 h-4" />}>Print this list</Button>
         </div>
-      </div>
+      </CardContent></Card>
 
-      <p className="text-xs text-slate-600 leading-relaxed">{objective.description}</p>
-    </div>
-  );
+      {coverageError && <p role="alert" className="text-sm text-critical-text">{coverageError}</p>}
+      {coverage && <div className="rounded-xl border border-line bg-surface p-4 flex flex-wrap items-center justify-between gap-3 print:border-0 print:p-0">
+        <div>
+          <p className="font-semibold text-ink">Year plan for {coverageClassName}: {plannedCount} of {allGoals.length} goals planned · {taughtCount} taught</p>
+          <p className="text-sm text-text-muted">{coverage.planCount
+            ? `From the goals linked in ${coverage.planCount} term plan${coverage.planCount === 1 ? '' : 's'} this school year. The teacher chooses the term and order.`
+            : 'No term plans for this class and subject this school year yet.'}</p>
+        </div>
+        <label className="flex items-center gap-2 text-sm print:hidden"><input type="checkbox" checked={onlyUnplanned} onChange={(e) => setOnlyUnplanned(e.target.checked)} />
+          Show only goals not planned yet ({allGoals.length - plannedCount})</label>
+      </div>}
+
+      {view.subjectName.toLowerCase().startsWith('math') && view.isOfficial && <p className="text-sm text-text-muted">
+        Thinking and Working Mathematically (TWM.01 to TWM.08) applies in every year and is not repeated here. See the official document.</p>}
+      {groups.some((g) => g.subStrands.some((ss) => ss.goals.some((o) => o.metadata?.recurring === true))) &&
+        <p className="text-sm text-text-muted">* This goal also appears in other years.</p>}
+      {term && <p className="text-sm text-text-muted">{shown} of {view.total} goals match “{search.trim()}”.</p>}
+
+      {!groups.length ? <Card><CardContent className="py-8 text-center text-text-muted">
+        {view.total ? 'No learning goals match your search.' : 'No learning goals have been loaded for this subject and year yet.'}</CardContent></Card>
+        : groups.map((g) => <section key={g.code} className="space-y-3">
+          <h2 className="text-lg font-bold text-ink border-b border-line pb-1">{g.name}</h2>
+          {g.subStrands.map((ss) => <div key={`${g.code}-${ss.code}-${ss.name}`} className="rounded-xl border border-line bg-surface">
+            {ss.name && <h3 className="px-4 pt-3 font-semibold text-ink">{ss.name}</h3>}
+            <ul className="divide-y divide-line">
+              {ss.goals.map((o) => <li key={o.id} className="px-4 py-3 flex flex-col sm:flex-row sm:items-start gap-2 sm:gap-4">
+                <span className="font-mono text-sm font-bold text-primary shrink-0 sm:w-24">{o.metadata?.recurring === true ? '*' : ''}{o.code}</span>
+                <span className="text-sm text-ink flex-1">{o.description}
+                  {coverage && <span className="mt-1 flex flex-wrap gap-1">
+                    {(coverage.byObjective[o.id] ?? []).length
+                      ? coverage.byObjective[o.id].map((p) => <Link key={p.schemeId} to={`/planning/schemes/${p.schemeId}`} title={p.title}
+                          className="text-xs px-2 py-0.5 rounded-full bg-surface-tint text-primary border border-primary/20">{placementLabel(p)}</Link>)
+                      : <span className="text-xs px-2 py-0.5 rounded-full bg-warning-tint text-warning-text border border-warning-border">Not planned yet</span>}
+                    {coverage.taught[o.id] && <span className="text-xs px-2 py-0.5 rounded-full bg-success-tint text-success-text border border-success-border">
+                      {coverage.taught[o.id].date
+                        ? `Taught ${new Date(`${coverage.taught[o.id].date}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} · ${OUTCOME_LABEL[coverage.taught[o.id].outcome!]}`
+                        : 'Taught (unit marked done)'}</span>}
+                  </span>}
+                </span>
+                {myClass && <span className="flex gap-3 text-sm shrink-0 print:hidden">
+                  <Link className="font-semibold text-primary" to={`/teaching/worksheets?classId=${encodeURIComponent(myClass.classId)}&subjectId=${encodeURIComponent(subjectId)}&topic=${encodeURIComponent(o.title)}`}>Worksheet</Link>
+                  <Link className="font-semibold text-primary" to={`/teaching/assignments/create?classId=${encodeURIComponent(myClass.classId)}&subjectId=${encodeURIComponent(subjectId)}&objectiveId=${encodeURIComponent(o.id)}&topic=${encodeURIComponent(o.title)}`}>Homework</Link>
+                </span>}
+              </li>)}
+            </ul>
+          </div>)}
+        </section>)}
+    </>}
+  </div>;
 };

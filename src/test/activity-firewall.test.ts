@@ -1,16 +1,16 @@
 /**
- * SomaCampus Phase 7: Activity Clearance & Teacher Financial Privacy Firewall Test Suite
+ * SomaCampus Phase 7: Office Activity Clearance Test Suite
  *
  * Verifies:
  * - Decoupled operational clearance (Payment != Participation)
  * - "Cleared • Promise to Pay" clearance basis without requiring upfront payment
- * - Teacher Financial Privacy Firewall: getRosterForTeacher() exposes zero monetary figures
+ * - Office clearance retains the actual approval basis separately from fee totals
  */
 
 import { describe, it, expect } from 'vitest';
 import { activityService } from '../modules/activities/activityService';
 
-describe('Activity Clearance & Teacher Privacy Firewall Suite', () => {
+describe('Office Activity Clearance Suite', () => {
   it('allows student clearance on a Promise to Pay basis', async () => {
     const clearance = await activityService.setOperationalClearance({
       schoolId: 'school-default',
@@ -27,8 +27,8 @@ describe('Activity Clearance & Teacher Privacy Firewall Suite', () => {
     expect(clearance.validUntil).toBe('2026-09-30');
   });
 
-  it('guarantees that Teacher Activity Projection contains strictly zero monetary amounts', async () => {
-    const roster = await activityService.getRosterForTeacher('act-swimming');
+  it('guarantees that Office Activity Projection contains strictly zero monetary amounts', async () => {
+    const roster = await activityService.getFinanceRoster('act-swimming');
     expect(roster.length).toBeGreaterThan(0);
 
     for (const participant of roster) {
@@ -37,6 +37,7 @@ describe('Activity Clearance & Teacher Privacy Firewall Suite', () => {
       expect(participant).toHaveProperty('className');
       expect(participant).toHaveProperty('clearanceStatus');
       expect(participant).toHaveProperty('clearanceLabel');
+      expect(participant).toHaveProperty('clearanceBasis');
 
       // Strict Firewall Assertions: zero monetary or balance keys allowed in projection
       expect((participant as any).amount).toBeUndefined();

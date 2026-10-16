@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { PupilNoteModal } from './PupilNoteModal';
 import { useAuth } from '../../lib/authContext';
 import { studentService, StudentDossier } from './studentService';
 import { learningIntelligenceService } from '../intelligence/learningIntelligenceService';
@@ -86,6 +87,7 @@ export const StudentDetailPage: React.FC = () => {
   // Emergency contacts below always render tel: for every role.
   const canViewGuardianContact = canManage;
 
+  const [isNoteOpen, setIsNoteOpen] = useState(false);
   const loadData = async () => {
     if (!studentId) {
       setError('No student selected.');
@@ -279,6 +281,15 @@ export const StudentDetailPage: React.FC = () => {
 
         {/* Action Buttons (Screen Only) */}
         <div className="flex flex-wrap items-center gap-2 print:hidden">
+          {['teacher', 'admin', 'principal'].includes(role) && dossier && (
+            <button
+              onClick={() => setIsNoteOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-primary text-white hover:bg-primary-hover min-h-11"
+            >
+              <Edit className="w-3.5 h-3.5" />
+              <span>Add a note</span>
+            </button>
+          )}
           {canManage && dossier && (
             <>
               <button
@@ -1467,6 +1478,10 @@ export const StudentDetailPage: React.FC = () => {
           availableEvidence={availableEvidenceForModal}
           prefilledMisconception={prefilledReason}
         />
+      )}
+      {dossier && studentId && (
+        <PupilNoteModal isOpen={isNoteOpen} onClose={() => setIsNoteOpen(false)} onSaved={() => { void loadData(); }}
+          schoolId={activeSchoolId} studentId={studentId} studentName={studentFullName} />
       )}
     </div>
   );

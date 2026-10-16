@@ -60,14 +60,6 @@ function shortWeekday(dateStr: string): string {
   return String(dateStr ?? '').slice(0, 10);
 }
 
-function nextDay(date: string): string {
-  const d = new Date(`${date}T12:00:00`);
-  d.setDate(d.getDate() + 1);
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
 
 const VALID_STATUSES = new Set(['completed', 'partial', 'not_completed', 'struggled', 'advanced']);
 
@@ -294,10 +286,9 @@ export const leadershipService = {
       try {
         const { data } = await supabase
           .from('lessons')
-          .select('id, school_id, teacher_id, class_id, stream_id, subject_id, timetable_entry_id, attendance_session_id, curriculum_topic, visible_lesson_note, lesson_status, submitted_at, classes(id, name), subjects(id, name), streams(id, name), timetable_entries(id, start_time, end_time), teacher:employees!lessons_teacher_id_fkey(id, people(first_name, last_name))')
+          .select('id, school_id, teacher_id, class_id, stream_id, subject_id, timetable_entry_id, attendance_session_id, curriculum_topic, visible_lesson_note, lesson_status, submitted_at, recorded_late, recorded_by_role, classes(id, name), subjects(id, name), streams(id, name), timetable_entries(id, start_time, end_time), teacher:employees!lessons_teacher_id_fkey(id, people(first_name, last_name))')
           .eq('school_id', effectiveSchool)
-          .gte('submitted_at', `${date}T00:00:00`)
-          .lt('submitted_at', `${nextDay(date)}T00:00:00`)
+          .eq('lesson_date', date)
           .order('submitted_at', { ascending: false });
         if (Array.isArray(data)) lessonRows = data;
       } catch {
@@ -339,6 +330,8 @@ export const leadershipService = {
           visibleLessonNote: String(r?.visible_lesson_note ?? 'Lesson submission pending.'),
           hasAttendanceRecorded: Boolean(r?.attendance_session_id) || lessonCovered,
           studentCount: classCounts.get(String(r?.class_id ?? '')) ?? 0,
+          recordedLate: Boolean(r?.recorded_late),
+          recordedByRole: (r?.recorded_by_role as LeadershipLessonSummary['recordedByRole']) ?? null,
         };
       });
       const lessonsCompleted = lessonRows.length;
@@ -515,10 +508,9 @@ export async function getLiveLessonsMonitor(schoolId: string, date: string): Pro
     try {
       const { data } = await supabase
         .from('lessons')
-        .select('id, school_id, teacher_id, class_id, stream_id, subject_id, timetable_entry_id, attendance_session_id, curriculum_topic, visible_lesson_note, lesson_status, submitted_at, classes(id, name), subjects(id, name), streams(id, name), timetable_entries(id, start_time, end_time), teacher:employees!lessons_teacher_id_fkey(id, people(first_name, last_name))')
+        .select('id, school_id, teacher_id, class_id, stream_id, subject_id, timetable_entry_id, attendance_session_id, curriculum_topic, visible_lesson_note, lesson_status, submitted_at, recorded_late, recorded_by_role, classes(id, name), subjects(id, name), streams(id, name), timetable_entries(id, start_time, end_time), teacher:employees!lessons_teacher_id_fkey(id, people(first_name, last_name))')
         .eq('school_id', effectiveSchool)
-        .gte('submitted_at', `${date}T00:00:00`)
-        .lt('submitted_at', `${nextDay(date)}T00:00:00`)
+        .eq('lesson_date', date)
         .order('submitted_at', { ascending: false });
       if (Array.isArray(data)) lessonRows = data;
     } catch {
@@ -575,6 +567,8 @@ export async function getLiveLessonsMonitor(schoolId: string, date: string): Pro
         visibleLessonNote: String(r?.visible_lesson_note ?? 'Lesson submission pending.'),
         hasAttendanceRecorded: Boolean(r?.attendance_session_id) || summaryCovered,
         studentCount: classCounts.get(String(r?.class_id ?? '')) ?? 0,
+        recordedLate: Boolean(r?.recorded_late),
+          recordedByRole: (r?.recorded_by_role as LeadershipLessonSummary['recordedByRole']) ?? null,
       };
     };
 

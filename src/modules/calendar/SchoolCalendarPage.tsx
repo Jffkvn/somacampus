@@ -1,22 +1,24 @@
 /**
- * School Calendar Page — SomaCampus Phase 8E Task 1 (read-only VIEW).
+ * School Calendar Page — audience-filtered view with leadership management.
  *
  * Audience-filtered upcoming events grouped by date with a month pager.
- * No event creation UI (locked): staff manage events via a future admin
- * surface; this page only reads through calendarService (RLS + audience
- * filter are the arbiters). No AI.
+ * Teachers and families view only. Administrators and principals (including
+ * directors provisioned with the principal bundle) manage school events.
+ * RLS remains the server authority. No AI.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { calendarService } from './calendarService';
 import type { CalendarEvent, CalendarAudience, CalendarEventType } from './calendarService';
 import { useAuth } from '../../lib/authContext';
+import { hasPermission } from '../../config/permissions';
+import { toLocalYYYYMMDD } from '../teacher/scheduleUtils';
 import { Card, CardContent } from '../../components/ui/Card';
 import { StatusPill, type StatusVariant } from '../../components/ui/StatusPill';
 import { LoadingState } from '../../components/ui/LoadingState';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Button } from '../../components/ui/Button';
 import { Modal } from '../../components/ui/Modal';
-import { CalendarDays, ChevronLeft, ChevronRight, MapPin, Plus, Sparkles, Loader2 } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, MapPin, Plus, Loader2 } from 'lucide-react';
 
 function audiencePill(audience: CalendarAudience): { status: StatusVariant; label: string } {
   switch (audience) {
@@ -36,7 +38,11 @@ function audiencePill(audience: CalendarAudience): { status: StatusVariant; labe
 }
 
 function dateKey(iso: string): string {
-  return new Date(iso).toLocaleDateString('en-CA');
+  return toLocalYYYYMMDD(new Date(iso));
+}
+
+function localTimeValue(date: Date): string {
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
 }
 
 function formatDayHeader(key: string): string {
@@ -66,9 +72,7 @@ function formatMonthLabel(month: { year: number; month: number }): string {
 
 export const SchoolCalendarPage: React.FC = () => {
   const { schoolId, role } = useAuth();
-  const effectiveSchoolId = schoolId || '22222222-2222-2222-2222-222222222222';
-  const isStaff = ['teacher', 'admin', 'principal', 'head_teacher', 'super_admin'].includes(role);
-  const canManage = ['admin', 'principal'].includes(role);
+  const canManage = hasPermission(role, 'calendar.manage');
 
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -81,16 +85,15 @@ export const SchoolCalendarPage: React.FC = () => {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isSeeding, setIsSeeding] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   // Form fields
   const [title, setTitle] = useState('');
   const [eventType, setEventType] = useState<CalendarEventType>('assembly');
   const [audience, setAudience] = useState<CalendarAudience>('school');
-  const [startDate, setStartDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [startDate, setStartDate] = useState(() => toLocalYYYYMMDD());
   const [startTime, setStartTime] = useState('09:00');
-  const [endDate, setEndDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [endDate, setEndDate] = useState(() => toLocalYYYYMMDD());
   const [endTime, setEndTime] = useState('10:30');
   const [allDay, setAllDay] = useState(false);
   const [location, setLocation] = useState('');
@@ -100,8 +103,9 @@ export const SchoolCalendarPage: React.FC = () => {
     try {
       setIsLoading(true);
       setError(null);
-      const classIds = await calendarService.resolveViewerClassIds(effectiveSchoolId, role);
-      const fetched = await calendarService.getCalendarEvents(effectiveSchoolId, { role, childClassIds: classIds });
+      if (!schoolId) throw new Error('Your school could not be verified. Please sign in again.');
+      const classIds = await calendarService.resolveViewerClassIds(schoolId, role);
+      const fetched = await calendarService.getCalendarEvents(schoolId, { role, childClassIds: classIds });
       setEvents(fetched);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load the school calendar.');
@@ -109,25 +113,11 @@ export const SchoolCalendarPage: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [effectiveSchoolId, role]);
+  }, [schoolId, role]);
 
   useEffect(() => {
     load();
   }, [load]);
-
-  const handleSeedEvents = async () => {
-    try {
-      setIsSeeding(true);
-      const seeded = await calendarService.seedDefaultEvents(effectiveSchoolId);
-      if (seeded.length > 0) {
-        setEvents((prev) => [...prev, ...seeded].sort((a, b) => new Date(a.startDatetime).getTime() - new Date(b.startDatetime).getTime()));
-      }
-    } catch (err) {
-      console.error('Failed to seed events:', err);
-    } finally {
-      setIsSeeding(false);
-    }
-  };
 
   const resetForm = () => {
     setTitle('');
@@ -140,6 +130,7 @@ export const SchoolCalendarPage: React.FC = () => {
   };
 
   const openEditModal = (ev: CalendarEvent) => {
+    if (!canManage || !schoolId) return;
     setEditingEvent(ev);
     setTitle(ev.title);
     setDescription(ev.description ?? '');
@@ -148,24 +139,25 @@ export const SchoolCalendarPage: React.FC = () => {
     setAudience(ev.audience);
     const s = new Date(ev.startDatetime);
     const en = new Date(ev.endDatetime);
-    setStartDate(s.toISOString().split('T')[0]);
-    setStartTime(s.toISOString().slice(11, 16));
-    setEndDate(en.toISOString().split('T')[0]);
-    setEndTime(en.toISOString().slice(11, 16));
+    setStartDate(toLocalYYYYMMDD(s));
+    setStartTime(localTimeValue(s));
+    setEndDate(toLocalYYYYMMDD(en));
+    setEndTime(localTimeValue(en));
     setAllDay(ev.allDay);
     setFormError(null);
     setIsCreateModalOpen(true);
   };
 
   const handleDeleteEvent = async (id: string) => {
-    if (!window.confirm('Delete this calendar event? This cannot be undone.')) return;
+    if (!canManage || !schoolId) return;
+    if (!window.confirm('Cancel this calendar event? It will be removed from upcoming events and kept in the school history.')) return;
     try {
       setDeletingId(id);
       setActionError(null);
       await calendarService.deleteCalendarEvent(id);
       setEvents((prev) => prev.filter((e) => e.id !== id));
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Failed to delete event.');
+      setActionError(err instanceof Error ? err.message : 'Could not cancel the event.');
     } finally {
       setDeletingId(null);
     }
@@ -173,6 +165,7 @@ export const SchoolCalendarPage: React.FC = () => {
 
   const handleCreateEvent = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canManage || !schoolId) return;
     if (!title.trim()) {
       setFormError('Please enter an event title.');
       return;
@@ -207,7 +200,7 @@ export const SchoolCalendarPage: React.FC = () => {
         );
       } else {
         const newEv = await calendarService.createCalendarEvent({
-          schoolId: effectiveSchoolId,
+          schoolId,
           title: title.trim(),
           description: description.trim() || null,
           eventType,
@@ -295,19 +288,7 @@ export const SchoolCalendarPage: React.FC = () => {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          {events.length === 0 && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleSeedEvents}
-              disabled={isSeeding}
-              className="gap-1.5"
-            >
-              {isSeeding ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4 text-amber-500" />}
-              Seed Term Events
-            </Button>
-          )}
-          {isStaff && (
+          {canManage && (
             <Button
               variant="primary"
               size="sm"
@@ -347,9 +328,9 @@ export const SchoolCalendarPage: React.FC = () => {
         <EmptyState
           icon={CalendarDays}
           title="No upcoming events"
-          description="There are no upcoming events scheduled for your school yet. You can create a new event or load standard term events."
-          actionLabel="Load Sample Events"
-          onAction={handleSeedEvents}
+          description={canManage
+            ? 'Create your school’s next event using the button above.'
+            : 'There are no upcoming school events to show. School leadership maintains this calendar.'}
         />
       ) : groups.length === 0 ? (
         <EmptyState
@@ -410,7 +391,7 @@ export const SchoolCalendarPage: React.FC = () => {
                               disabled={deletingId === e.id}
                               onClick={() => handleDeleteEvent(e.id)}
                             >
-                              {deletingId === e.id ? 'Deleting…' : 'Delete'}
+                              {deletingId === e.id ? 'Cancelling…' : 'Cancel event'}
                             </Button>
                           </div>
                         )}
@@ -432,9 +413,9 @@ export const SchoolCalendarPage: React.FC = () => {
 
       {/* Create Event Modal */}
       <Modal
-        isOpen={isCreateModalOpen}
+        isOpen={canManage && isCreateModalOpen}
         onClose={() => setIsCreateModalOpen(false)}
-        title="Create School Calendar Event"
+        title={editingEvent ? 'Edit School Calendar Event' : 'Create School Calendar Event'}
       >
         <form onSubmit={handleCreateEvent} className="space-y-4">
           {formError && (

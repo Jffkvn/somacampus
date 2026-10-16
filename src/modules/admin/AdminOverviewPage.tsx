@@ -16,6 +16,7 @@ import { inventoryService } from '../inventory/inventoryService';
 import { Card, CardHeader, CardContent } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { LoadingState } from '../../components/ui/LoadingState';
+import { SchoolFeaturesCard } from './SchoolFeaturesCard';
 import {
   School,
   Calendar,
@@ -248,6 +249,8 @@ export const AdminOverviewPage: React.FC = () => {
           </Link>
         </div>
       </div>
+
+      <SchoolFeaturesCard />
 
       {errorMessage && (
         <div className="p-4 bg-red-50 border border-red-200 rounded-xl flex items-center justify-between text-red-800">

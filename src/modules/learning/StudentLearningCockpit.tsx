@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import type { CockpitWorkItem, StudentLearningCockpit } from './learningCockpitDomain';
 import { StudentWorkSubmitModal } from './StudentWorkSubmitModal';
+import { useSchoolIdentity } from '../../lib/useSchoolIdentity';
 
 const STATE_PILL: Record<string, StatusVariant> = {
   reviewed: 'success',
@@ -76,7 +77,10 @@ export const StudentLearningCockpitPanels: React.FC<{
   const { progress, next } = cockpit;
   const [submitTarget, setSubmitTarget] = useState<CockpitWorkItem | null>(null);
 
-  const openSubmit = (item: CockpitWorkItem) => setSubmitTarget(item);
+  // Photo hand-in only where the school allows homework uploads; otherwise work goes in on paper.
+  const school = useSchoolIdentity(schoolId);
+  const uploadsAllowed = school.features?.homeworkUploads === true;
+  const openSubmit = uploadsAllowed ? (item: CockpitWorkItem) => setSubmitTarget(item) : undefined;
   const assignmentIdFrom = (item: CockpitWorkItem) =>
     item.id.startsWith('assignment:') ? item.id.slice('assignment:'.length) : item.id;
 

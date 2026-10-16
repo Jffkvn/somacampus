@@ -21,6 +21,7 @@ export type PermissionCode =
   | 'teacher.clock_in'
   | 'timetable.view_all'
   | 'timetable.view_assigned'
+  | 'timetable.manage'
   | 'attendance.student.record'
   | 'attendance.student.correct'
   | 'lessons.create'
@@ -53,6 +54,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, PermissionCode[]> = {
     'announcements.view',
     'teacher.clock_in',
     'timetable.view_all',
+    'timetable.manage',
     'attendance.student.record',
     'attendance.student.correct',
     'lessons.create',
@@ -75,6 +77,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, PermissionCode[]> = {
     'announcements.view',
     'teacher.clock_in',
     'timetable.view_all',
+    'timetable.manage',
     'lessons.notes.view_leadership',
     'student.profile.view',
     'student.learning.view',

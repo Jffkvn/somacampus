@@ -47,8 +47,9 @@ describe('Phase 6: Cambridge Primary Pilot Pack #1 Architecture Suite', () => {
     // 2. English uses 3-level hierarchy (Strand -> Sub-strand -> Objective)
     const engStrands = subjects.english.strands;
     expect(engStrands.some((s) => (s.sub_strands?.length ?? 0) > 0)).toBe(true);
-    const engObjWithSub = subjects.english.objectives.find((o) => o.code === '5Ri.01');
-    expect(engObjWithSub?.sub_strand_code).toBe('Ri');
+    // English goals are loaded from the school's own copy of the official framework (0058), never from this demo pack.
+    expect(subjects.english.objectives).toHaveLength(0);
+    expect(engStrands.flatMap((s) => s.sub_strands ?? []).map((ss) => ss.code)).toContain('SLr');
 
     // 3. Global Perspectives uses 2-level hierarchy (Strand -> Objective) with NO synthetic sub-strands
     const gpStrands = subjects.global_perspectives.strands;
@@ -75,7 +76,7 @@ describe('Phase 6: Cambridge Primary Pilot Pack #1 Architecture Suite', () => {
         expect(obj.code).toMatch(/^[1-6][A-Za-z]+\.[0-9]{2}$/);
       }
     }
-    expect(seenCodes.size).toBeGreaterThanOrEqual(30);
+    expect(seenCodes.size).toBeGreaterThanOrEqual(25);
   });
 
   it('validates prerequisite graph integrity without dangling references or self-loops', () => {

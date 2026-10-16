@@ -66,15 +66,13 @@ describe('Track A: Core AI Teaching Loop Grounding Engine', () => {
       expect(obj.description).toBeDefined();
     });
 
-    it('resolves Cambridge science and english objectives by code', () => {
+    it('resolves Cambridge science objectives by code; English is not in the demo pack', () => {
       const sciObj = resolveCambridgeObjective('5Bp.01');
       expect(sciObj.code).toBe('5Bp.01');
       expect(sciObj.subjectCode).toBe('SCIENCE');
 
-      const engObj = resolveCambridgeObjective('5Ri.01');
-      expect(engObj.code).toBe('5Ri.01');
-      expect(engObj.stageNumber).toBe(5);
-      expect(engObj.subjectCode).toBe('ENGLISH');
+      // English goals now come only from the school's loaded official framework.
+      expect(() => resolveCambridgeObjective('5Ri.01')).toThrow(/Cannot resolve Cambridge Primary objective/);
     });
 
     it('fails closed on unknown or invalid curriculum query', () => {
