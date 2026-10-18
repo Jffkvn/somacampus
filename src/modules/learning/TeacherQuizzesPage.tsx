@@ -46,7 +46,11 @@ interface SubmissionRow {
   submittedAt: string | null;
 }
 
-export const TeacherQuizzesPage: React.FC = () => {
+/**
+ * Online quizzes: shown as the "Online quizzes" tab of Homework (embedded), where teachers
+ * try a quiz, see results, publish and archive.
+ */
+export const TeacherQuizzesPage: React.FC<{ embedded?: boolean }> = ({ embedded = false }) => {
   const navigate = useNavigate();
   const { schoolId, role } = useAuth();
   const isLeadership = role === 'admin' || role === 'principal';
@@ -138,7 +142,7 @@ export const TeacherQuizzesPage: React.FC = () => {
   };
 
   const handleArchive = async (quizId: string) => {
-    if (!window.confirm('Archive this quiz? Past learner submissions will remain preserved in the gradebook.')) {
+    if (!window.confirm('Archive this quiz? Pupils can no longer do it. Their results are kept.')) {
       return;
     }
     try {
@@ -170,26 +174,28 @@ export const TeacherQuizzesPage: React.FC = () => {
   }, [quizzes, searchQuery, statusFilter]);
 
   if (isLoading) {
-    return <LoadingState label="Loading quizzes from academic spine…" />;
+    return <LoadingState label="Loading quizzes…" />;
   }
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <PageHeader
-          eyebrow="Teaching Loop"
-          title="Diagnostic Quizzes"
-          description="Interactive curriculum quizzes with deterministic scoring. Scores land directly in the official gradebook."
-        />
-        <Button
-          type="button"
-          variant="primary"
-          leftIcon={<Plus className="w-4 h-4" />}
-          onClick={() => navigate('/teaching/quizzes/new')}
-        >
-          Create Quiz
-        </Button>
-      </div>
+      {!embedded && (
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <PageHeader
+            eyebrow="Homework"
+            title="Online quizzes"
+            description="Pupils from Year 3 answer on a phone or computer, and the quiz is marked automatically."
+          />
+          <Button
+            type="button"
+            variant="primary"
+            leftIcon={<Plus className="w-4 h-4" />}
+            onClick={() => navigate('/teaching/assignments/new?how=online')}
+          >
+            New online quiz
+          </Button>
+        </div>
+      )}
 
       {error && (
         <Card className="border-rose-200 bg-rose-50/60">
@@ -212,7 +218,7 @@ export const TeacherQuizzesPage: React.FC = () => {
           <input
             type="text"
             className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
-            placeholder="Search by title or subject…"
+            placeholder="Search by title, class or subject"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
@@ -239,15 +245,15 @@ export const TeacherQuizzesPage: React.FC = () => {
       {filteredQuizzes.length === 0 ? (
         quizzes.length === 0 ? (
           <EmptyState
-            title="No quizzes created yet"
-            description="Create diagnostic quizzes for your physical classes or online offerings. Learners answer online and scores calculate automatically."
-            actionLabel="Create your first quiz"
-            onAction={() => navigate('/teaching/quizzes/new')}
+            title="No online quizzes yet"
+            description="Set one from New homework and choose Online quiz. Pupils from Year 3 answer on a phone or computer."
+            actionLabel="New online quiz"
+            onAction={() => navigate('/teaching/assignments/new?how=online')}
           />
         ) : (
           <Card>
             <CardContent className="py-8 text-center text-sm text-slate-500">
-              No quizzes match the current search or status filter.
+              No quizzes match your search.
             </CardContent>
           </Card>
         )
@@ -294,23 +300,23 @@ export const TeacherQuizzesPage: React.FC = () => {
                   <div className="grid grid-cols-2 gap-2 p-2.5 bg-slate-50 rounded-xl text-xs text-slate-600">
                     <div className="flex items-center gap-1.5">
                       <ListChecks className="w-3.5 h-3.5 text-slate-400" />
-                      <span>{quiz.questionCount ?? 0} questions</span>
+                      <span>{quiz.questionCount ?? 0} {quiz.questionCount === 1 ? 'question' : 'questions'}</span>
                     </div>
                     <div className="flex items-center gap-1.5">
                       <Award className="w-3.5 h-3.5 text-slate-400" />
-                      <span>{quiz.totalMarks ?? 0} total marks</span>
+                      <span>{quiz.totalMarks ?? 0} {quiz.totalMarks === 1 ? 'mark' : 'marks'}</span>
                     </div>
                     <div className="flex items-center gap-1.5">
                       <Clock className="w-3.5 h-3.5 text-slate-400" />
                       <span>
-                        {quiz.timeLimitSeconds
-                          ? `${Math.round(quiz.timeLimitSeconds / 60)} mins`
-                          : 'Untimed'}
+                        {quiz.dueDate
+                          ? `Hand in by ${new Date(`${quiz.dueDate}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`
+                          : 'No hand-in date'}
                       </span>
                     </div>
                     <div className="flex items-center gap-1.5">
                       <CheckCircle2 className="w-3.5 h-3.5 text-slate-400" />
-                      <span>{quiz.submissionCount ?? 0} submitted</span>
+                      <span>{quiz.submissionCount ?? 0} done</span>
                     </div>
                   </div>
 
@@ -323,7 +329,7 @@ export const TeacherQuizzesPage: React.FC = () => {
                       leftIcon={<Edit3 className="w-3.5 h-3.5" />}
                       onClick={() => navigate(`/teaching/quizzes/${quiz.id}/edit`)}
                     >
-                      {quiz.isPublished ? 'View / Edit' : 'Edit Draft'}
+                      {quiz.isPublished ? 'Open' : 'Edit draft'}
                     </Button>
 
                     <div className="flex items-center gap-1.5">
@@ -331,23 +337,23 @@ export const TeacherQuizzesPage: React.FC = () => {
                         type="button"
                         size="sm"
                         variant="outline"
-                        title="Safe Teacher Practice Mode"
+                        title="Try the quiz yourself. Nothing is recorded."
                         leftIcon={<PlayCircle className="w-3.5 h-3.5" />}
                         disabled={actionInProgress === quiz.id}
                         onClick={() => handleOpenPractice(quiz.id)}
                       >
-                        Practice
+                        Try it
                       </Button>
 
                       <Button
                         type="button"
                         size="sm"
                         variant="outline"
-                        title="View student submissions"
+                        title="See pupils' results"
                         leftIcon={<Users className="w-3.5 h-3.5" />}
                         onClick={() => handleOpenSubmissions(quiz)}
                       >
-                        Submissions
+                        Results
                       </Button>
 
                       {!quiz.isPublished && quiz.status !== 'archived' && (
@@ -400,7 +406,7 @@ export const TeacherQuizzesPage: React.FC = () => {
                 <div>
                   <div className="flex items-center gap-2 mb-1">
                     <span className="px-2 py-0.5 text-[11px] font-bold rounded-full bg-amber-100 text-amber-900 border border-amber-300">
-                      Teacher Practice Mode — No grades recorded
+                      Trying it yourself. Nothing is recorded.
                     </span>
                   </div>
                   <h3 className="text-lg font-bold text-slate-900">{practiceQuiz.quiz.title}</h3>
@@ -418,7 +424,7 @@ export const TeacherQuizzesPage: React.FC = () => {
               {/* Live scoring bar */}
               <div className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between">
                 <div>
-                  <span className="text-xs text-slate-500 font-medium">Practice Score:</span>
+                  <span className="text-xs text-slate-500 font-medium">Your score:</span>
                   <span className="ml-1.5 text-sm font-bold text-slate-900">
                     {liveScore.score} / {liveScore.maxScore} marks
                   </span>
@@ -609,7 +615,7 @@ export const TeacherQuizzesPage: React.FC = () => {
 
               <div className="pt-3 border-t flex justify-end">
                 <Button type="button" onClick={() => setPracticeQuiz(null)}>
-                  Close Practice Preview
+                  Close
                 </Button>
               </div>
             </div>
@@ -624,7 +630,7 @@ export const TeacherQuizzesPage: React.FC = () => {
             <div className="p-5 border-b flex items-center justify-between">
               <div>
                 <h3 className="text-lg font-bold text-slate-900">
-                  Submissions: {submissionsQuiz.title}
+                  Results: {submissionsQuiz.title}
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
                   Official pupil attempts and deterministic scores recorded in the gradebook.
@@ -642,11 +648,11 @@ export const TeacherQuizzesPage: React.FC = () => {
 
             <div className="flex-1 overflow-y-auto p-5">
               {isLoadingSubmissions ? (
-                <LoadingState label="Loading learner submissions roster…" />
+                <LoadingState label="Loading results…" />
               ) : submissionsList.length === 0 ? (
                 <EmptyState
-                  title="No submissions yet"
-                  description="Learners enrolled in this context have not started or submitted attempts yet."
+                  title="No results yet"
+                  description="No pupil in this class has finished the quiz yet."
                 />
               ) : (
                 <div className="border border-slate-200 rounded-xl overflow-hidden">

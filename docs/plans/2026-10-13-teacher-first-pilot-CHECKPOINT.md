@@ -68,3 +68,13 @@ Owner decision: the admin or principal creates staff logins in SomaCampus; no em
 - Migration `20261018000001_staff_sign_in` (applied live, proof `supabase/tests/staff_sign_in.sql`, 12 PASS): `staff_sign_in_events`, server-only `attach_staff_sign_in`, and a trigger so `people.auth_user_id` cannot be set or changed from the app (an admin could previously have linked their own login to another staff record).
 - Verified end to end on the local copy against the live test database: create → slip → first sign-in gate → own password → Today; reset (old passwords stop working); teacher refused; turned-off login refused with a plain message. Test record left in the test school: staff "QA Sign-in Test" (qa.signin@somacampus.test), sign-in turned off.
 - Public sign-ups are off in Supabase Auth (owner, 18 October).
+
+## Homework and online quizzes in one place (18 October 2026, branch `feat/homework-online-quizzes`, not pushed)
+
+Owner decision: quizzes are online homework for pupils from Year 3, set from Homework; plain modern English, no "diagnostic", "deterministic", "physical class / online offering" or "evidence track".
+
+- Homework page: tabs "On paper" and "Online quizzes" (the quiz list, with Try it, Results, Publish, Archive). "Quizzes" removed from the menu; `/teaching/quizzes` opens the Online quizzes tab. Homework now in the principal's menu too.
+- New homework: "How will pupils do it?" On paper / Online quiz. Online quiz is greyed out below Year 3 (`onlineHomework.ts`, KG never) and goes to the quiz editor with class, subject, title and hand-in date filled in. "Does it count towards marks?" replaces the evidence-track wording.
+- Quiz editor: only the teacher's own classes and subjects (unchanged rule; the test school's Sarah only has Year 2 Test assigned, which is why her lists looked thin); "Online course" choice only when the school teaches online; hand-in date; pass mark, time limit, tries and order under "More options"; refuses a class below Year 3. Fixed a groups (streams) query that asked for a column that does not exist.
+- Migration `20261018000002_quiz_hand_in_date` (applied live, proof `supabase/tests/quiz_hand_in_date.sql`, 3 PASS): `learning_quizzes.due_date` and `set_learning_quiz_due_date` (the class's teacher or leadership). Pupils see "Hand in by" on their quiz list.
+- Pupils from Year 3 still need sign-ins to take quizzes: to build at onboarding (same login-slip approach as staff).

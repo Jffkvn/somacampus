@@ -56,6 +56,8 @@ export interface LearningQuiz {
   shuffleOptions: boolean;
   allowRetakes: boolean;
   releaseResultsAt: string | null;
+  /** Hand-in date: online quizzes are homework. */
+  dueDate: string | null;
   totalMarks?: number;
   questionCount?: number;
   contextLabel?: string;
@@ -114,6 +116,7 @@ function mapQuiz(r: any): LearningQuiz {
     shuffleOptions: Boolean(r.shuffle_options),
     allowRetakes: r.allow_retakes !== false,
     releaseResultsAt: r.release_results_at ?? null,
+    dueDate: r.due_date ?? null,
   };
 }
 
@@ -627,6 +630,13 @@ export const quizService = {
   },
 
   /** Publish an existing quiz via server validation RPC. */
+  /** Sets or clears the hand-in date (a teacher of the class and subject, or leadership). */
+  async setDueDate(quizId: string, dueDate: string | null): Promise<void> {
+    if (isMockEnv()) return;
+    const { error } = await supabase.rpc('set_learning_quiz_due_date', { p_quiz_id: quizId, p_due_date: dueDate });
+    if (error) throw new Error(`The hand-in date could not be saved: ${error.message}`);
+  },
+
   async publishQuiz(quizId: string): Promise<void> {
     if (isMockEnv()) return;
     const { error } = await supabase.rpc('publish_learning_quiz', {

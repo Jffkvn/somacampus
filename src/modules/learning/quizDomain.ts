@@ -251,21 +251,21 @@ export function validateQuizDraft(
   },
   mode: 'draft' | 'publish' = 'publish',
 ): string | null {
-  if (!quiz.title.trim()) return 'Quiz title is required.';
-  if (quiz.title.trim().length < 2) return 'Quiz title must be at least 2 characters.';
+  if (!quiz.title.trim()) return 'Give the quiz a title.';
+  if (quiz.title.trim().length < 2) return 'The title needs at least 2 characters.';
 
   if (mode === 'publish' || quiz.requireContext) {
     if (!quiz.classId && !quiz.onlineOfferingId && !quiz.teachingSequenceId) {
-      return 'Select an academic class or online offering context.';
+      return 'Choose a class and subject.';
     }
     if (quiz.classId && !quiz.subjectId) {
-      return 'Select a subject for the physical class context.';
+      return 'Choose a subject for this class.';
     }
   }
 
   if (mode === 'draft') {
     if (quiz.classId && !quiz.subjectId) {
-      return 'Please select a Subject for your chosen Class.';
+      return 'Choose a subject for this class.';
     }
     for (let i = 0; i < quiz.questions.length; i++) {
       const q = quiz.questions[i];
@@ -277,10 +277,10 @@ export function validateQuizDraft(
   }
 
   if (!quiz.classId && !quiz.onlineOfferingId && !quiz.teachingSequenceId) {
-    return 'Select an academic class or online offering context.';
+    return 'Choose a class and subject.';
   }
   if (quiz.classId && !quiz.subjectId) {
-    return 'Select a subject for the physical class context.';
+    return 'Choose a subject for this class.';
   }
   if (quiz.questions.length === 0) {
     return 'Add at least one question before publishing.';

@@ -45,7 +45,6 @@ import { ExamMarkEntryPage } from './modules/learning/ExamMarkEntryPage';
 import { ExamSittingCreatePage } from './modules/learning/ExamSittingCreatePage';
 import { IssuedReportPage } from './modules/learning/IssuedReportPage';
 import { ExamPaperBuilderPage } from './modules/learning/ExamPaperBuilderPage';
-import { TeacherQuizzesPage } from './modules/learning/TeacherQuizzesPage';
 import { QuizEditorPage } from './modules/learning/QuizEditorPage';
 import { ResultsSlipDocument } from './modules/learning/ResultsSlipDocument';
 import { SchoolCalendarPage } from './modules/calendar/SchoolCalendarPage';
@@ -74,7 +73,7 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#002b36]">
-        <LoadingState label="Verifying institutional session..." className="text-white bg-transparent border-0" />
+        <LoadingState label="Signing you in..." className="text-white bg-transparent border-0" />
       </div>
     );
   }
@@ -416,14 +415,7 @@ const appRouter = createBrowserRouter(createRoutesFromElements(
               <RequireAccess path="/teaching/worksheets"><WorksheetsPage /></RequireAccess>
             }
           />
-          <Route
-            path="teaching/quizzes"
-            element={
-              <RequireAccess path="/teaching/quizzes">
-                <TeacherQuizzesPage />
-              </RequireAccess>
-            }
-          />
+          <Route path="teaching/quizzes" element={<Navigate to="/teaching/assignments?tab=online" replace />} />
           <Route
             path="teaching/quizzes/new"
             element={
