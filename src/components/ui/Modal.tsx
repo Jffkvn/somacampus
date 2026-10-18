@@ -12,6 +12,12 @@ export interface ModalProps {
 
 const EXIT_MS = 140;
 
+const FIRST_FIELD = [
+  'input:not([disabled]):not([type="hidden"]):not([type="file"]):not([type="checkbox"]):not([type="radio"])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+].map((f) => `[data-modal-body] ${f}`).join(', ');
+
 const FOCUSABLE =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -31,6 +37,11 @@ export const Modal: React.FC<ModalProps> = ({
   const panelRef = useRef<HTMLDivElement>(null);
   const restoreFocusRef = useRef<HTMLElement | null>(null);
   const titleId = useRef(`modal-title-${Math.random().toString(36).slice(2, 9)}`).current;
+  // The latest onClose, so the focus set-up below runs once per opening. Pages often pass a
+  // new onClose on every render; depending on it re-ran the set-up on each keystroke and
+  // moved the cursor out of the field being typed in.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   // Mount / unmount with exit animation
   useEffect(() => {
@@ -56,14 +67,16 @@ export const Modal: React.FC<ModalProps> = ({
 
     const panel = panelRef.current;
     if (panel) {
+      // Start in the first field of the form, so the teacher can type straight away.
+      const firstField = panel.querySelector<HTMLElement>(FIRST_FIELD);
       const focusables = panel.querySelectorAll<HTMLElement>(FOCUSABLE);
-      (focusables[0] ?? panel).focus();
+      (firstField ?? focusables[0] ?? panel).focus();
     }
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (e.key !== 'Tab' || !panelRef.current) return;
@@ -95,14 +108,11 @@ export const Modal: React.FC<ModalProps> = ({
       document.body.style.overflow = prevOverflow;
       restoreFocusRef.current?.focus?.();
     };
-  }, [mounted, exiting, onClose]);
+  }, [mounted, exiting]);
 
-  const onBackdrop = useCallback(
-    (e: React.MouseEvent) => {
-      if (e.target === e.currentTarget) onClose();
-    },
-    [onClose],
-  );
+  const onBackdrop = useCallback((e: React.MouseEvent) => {
+    if (e.target === e.currentTarget) onCloseRef.current();
+  }, []);
 
   if (!mounted) return null;
 
@@ -140,7 +150,7 @@ export const Modal: React.FC<ModalProps> = ({
             <X className="w-5 h-5" />
           </button>
         </div>
-        <div className="p-6 overflow-y-auto">{children}</div>
+        <div data-modal-body className="p-6 overflow-y-auto">{children}</div>
       </div>
     </div>
   );

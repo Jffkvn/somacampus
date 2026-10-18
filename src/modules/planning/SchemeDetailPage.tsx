@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useLocation } from 'react-router-dom';
 import {
   ArrowLeft,
   Clock,
@@ -21,6 +21,10 @@ export const SchemeDetailPage: React.FC = () => {
   const { schemeId } = useParams<{ schemeId: string }>();
   const { schoolId, role } = useAuth();
   const [myEmployeeId, setMyEmployeeId] = useState<string | null>(null);
+  // Photos that "Read my plan" can read (PDFs are kept but cannot be read yet).
+  const [photoCount, setPhotoCount] = useState<number | undefined>(undefined);
+  // A page that could not be added when the plan was created (from New term plan).
+  const notice = (useLocation().state as { notice?: string } | null)?.notice ?? null;
   const [data, setData] = useState<{
     scheme: SchemeOfWork;
     units: Array<MediumTermPlan & { sequences: Array<TeachingSequence & { objectives: LearningObjective[] }> }>;
@@ -122,12 +126,15 @@ export const SchemeDetailPage: React.FC = () => {
         </div>
       </div>
 
+      {notice && <p role="alert" className="rounded-lg border border-warning-border bg-warning-tint text-warning-text p-3 text-sm">{notice}</p>}
+
       {schoolId && scheme.schoolId === schoolId && (
-        <TermPlanFiles schoolId={schoolId} schemeId={scheme.id} canEdit={canEditFiles} />
+        <TermPlanFiles schoolId={schoolId} schemeId={scheme.id} canEdit={canEditFiles}
+          onFilesChanged={(files) => setPhotoCount(files.filter((f) => f.mimeType.startsWith('image/')).length)} />
       )}
 
       {schoolId && scheme.schoolId === schoolId && canEditFiles && (
-        <PlanUnitsEditor schoolId={schoolId} schemeId={scheme.id} onSaved={() => setReloadKey((k) => k + 1)} />
+        <PlanUnitsEditor schoolId={schoolId} schemeId={scheme.id} photoCount={photoCount} onSaved={() => setReloadKey((k) => k + 1)} />
       )}
 
       {schoolId && scheme.schoolId === schoolId && (canEditFiles || myEmployeeId === scheme.createdByEmployeeId) && (

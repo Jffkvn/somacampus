@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ChevronRight, Plus } from 'lucide-react';
+import { ChevronRight, Plus, Upload, X } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
@@ -14,6 +14,7 @@ import { curriculumService } from '../curriculum/curriculumService';
 import { teachingCurriculumService, type TeachingChoice } from '../curriculum/teachingCurriculumService';
 import type { SchemeOfWork } from '@/types/domain';
 import { PlanProgressLine } from './TermProgressPanel';
+import { termPlanFileService, TERM_PLAN_FILE_TYPES, TERM_PLAN_FILE_MAX_BYTES } from './termPlanFileService';
 
 const STATUS: Record<SchemeOfWork['status'], { variant: StatusVariant; label: string }> = {
   draft: { variant: 'pending', label: 'Draft · awaiting approval' },
@@ -41,6 +42,9 @@ export const SchemesOfWorkPage: React.FC = () => {
   const [newTitle, setNewTitle] = useState('');
   const [newPair, setNewPair] = useState('');
   const [newOverview, setNewOverview] = useState('');
+  // Photos or a PDF of the handwritten plan, added with the plan (optional; can also be added later).
+  const [newFiles, setNewFiles] = useState<File[]>([]);
+  const [uploadStatus, setUploadStatus] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -93,11 +97,29 @@ export const SchemesOfWorkPage: React.FC = () => {
         createdByEmployeeId: teacherId, title: newTitle.trim(), overviewText: newOverview.trim() || undefined,
       });
       setSchemes((prev) => [created, ...prev]);
-      setIsCreateOpen(false); setNewTitle(''); setNewOverview('');
-      navigate(`/planning/schemes/${created.id}`);
+      // The plan is saved; now its pages. A page that fails is named on the plan page to add again.
+      const failed: string[] = [];
+      for (const [index, file] of newFiles.entries()) {
+        setUploadStatus(`Adding page ${index + 1} of ${newFiles.length}…`);
+        try { await termPlanFileService.add(schoolId, created.id, file); }
+        catch { failed.push(file.name); }
+      }
+      setIsCreateOpen(false); setNewTitle(''); setNewOverview(''); setNewFiles([]); setUploadStatus('');
+      navigate(`/planning/schemes/${created.id}`, failed.length
+        ? { state: { notice: `The plan was saved, but ${failed.length === 1 ? 'this page' : 'these pages'} could not be added: ${failed.join(', ')}. Add ${failed.length === 1 ? 'it' : 'them'} again below.` } }
+        : undefined);
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : 'The plan could not be saved.');
-    } finally { setIsSubmitting(false); }
+    } finally { setIsSubmitting(false); setUploadStatus(''); }
+  };
+
+  const chooseFiles = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const chosen = Array.from(event.target.files ?? []);
+    event.target.value = '';
+    const bad = chosen.find((f) => !TERM_PLAN_FILE_TYPES.includes(f.type) || f.size <= 0 || f.size > TERM_PLAN_FILE_MAX_BYTES);
+    if (bad) { setSubmitError(`"${bad.name}" cannot be added. Use photos (JPG, PNG or WebP) or a PDF, each up to 10 MB.`); return; }
+    setSubmitError(null);
+    setNewFiles((current) => [...current, ...chosen].slice(0, 12));
   };
 
   const decide = async (scheme: SchemeOfWork, decision: 'approve' | 'return') => {
@@ -189,10 +211,28 @@ export const SchemesOfWorkPage: React.FC = () => {
             <label className="block font-medium">What will pupils learn this term?
               <textarea value={newOverview} onChange={(e) => setNewOverview(e.target.value)} rows={4} placeholder="The main topics and what you want pupils to be able to do by the end of term." className="block mt-1 w-full border border-line-field rounded-lg p-2" />
             </label>
-            <p className="text-text-muted">The plan is saved as a draft for the current term. Next you add photos or a PDF of your handwritten plan, and school leadership approves it.</p>
+            <div className="space-y-2">
+              <p className="font-medium">Your handwritten plan (optional)</p>
+              <label className="inline-flex items-center gap-2 min-h-11 px-3 rounded-lg border border-line-field bg-surface cursor-pointer text-primary font-semibold hover:bg-surface-tint/40">
+                <Upload className="w-4 h-4" /> Add photos or a PDF
+                <input type="file" multiple accept={TERM_PLAN_FILE_TYPES.join(',')} onChange={chooseFiles} disabled={isSubmitting} className="sr-only" aria-label="Add photos or a PDF of the plan" />
+              </label>
+              {newFiles.length > 0 && (
+                <ul className="space-y-1">
+                  {newFiles.map((f, i) => (
+                    <li key={`${f.name}-${i}`} className="flex items-center justify-between gap-2 text-text-muted">
+                      <span className="truncate">Page {i + 1} · {f.name}</span>
+                      <button type="button" aria-label={`Remove ${f.name}`} disabled={isSubmitting} onClick={() => setNewFiles((c) => c.filter((_, j) => j !== i))} className="p-1 rounded hover:text-critical-text"><X className="w-4 h-4" /></button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="text-text-muted">A photo of each page works best. You can also add them later. SomaCampus can then read the units from your photos, and school leadership approves the plan.</p>
+            </div>
+            {uploadStatus && <p role="status" className="text-text-muted">{uploadStatus}</p>}
             {submitError && <p role="alert" className="text-critical-text">{submitError}</p>}
             <div className="flex justify-end gap-2 pt-2 border-t border-line">
-              <Button type="button" variant="ghost" onClick={() => setIsCreateOpen(false)} disabled={isSubmitting}>Cancel</Button>
+              <Button type="button" variant="ghost" onClick={() => { setIsCreateOpen(false); setNewFiles([]); }} disabled={isSubmitting}>Cancel</Button>
               <Button type="submit" variant="primary" isLoading={isSubmitting}>Save draft</Button>
             </div>
           </form>
