@@ -217,6 +217,11 @@ BEGIN
     ('Joel', 'Kiggundu', '2016-05-30'::date, 'male', 'Year 5', 'rejected', '2026-09-08 14:00+03'::timestamptz)
   ) AS x(f, l, dob, g, cls, status, asked)
   JOIN public.classes c ON c.school_id = v_school AND c.name = x.cls;
+  INSERT INTO public.admission_application_guardians(application_id, name, relationship, phone, is_primary, is_emergency)
+  SELECT a.id, x.parent, x.rel, x.phone, true, true
+  FROM (VALUES ('Amara', 'Grace Byaruhanga', 'Mother', '0393 100 051'), ('Daniel', 'Samuel Ouma', 'Father', '0393 100 052'),
+               ('Hope', 'Juliet Atuhaire', 'Mother', '0393 100 053'), ('Joel', 'Ronald Kiggundu', 'Father', '0393 100 054')) AS x(child, parent, rel, phone)
+  JOIN public.admission_applications a ON a.school_id = v_school AND a.student_first_name = x.child;
 
   ---------------------------------------------------------------------------------------------
   -- 8. Mid-term exams (12-16 October): Years 1 to 6, English, Mathematics and Science, marked by
@@ -245,12 +250,17 @@ BEGIN
     FOR r IN SELECT se.student_id FROM public.student_enrolments se WHERE se.class_id = t.class_id AND se.status = 'active' LOOP
       v_ability := 52 + abs(hashtext(r.student_id::text)) % 40;                                  -- each pupil's usual level
       v_score := LEAST(100, GREATEST(18, v_ability + (abs(hashtext(r.student_id::text || t.code)) % 21) - 10));
+      -- Ethan (the demo pupil): marks that match his teachers' notes.
+      IF EXISTS (SELECT 1 FROM public.students st WHERE st.id = r.student_id AND st.admission_number = 'RAO-2026-0031') THEN
+        v_score := CASE t.code WHEN 'ENG' THEN 74 WHEN 'MAT' THEN 86 ELSE 71 END;
+      END IF;
       PERFORM public.record_exam_mark(v_id, r.student_id, v_score, NULL);
     END LOOP;
     UPDATE public.exam_sittings SET status = 'marks_entered', updated_at = t.exam_day + time '17:00' WHERE id = v_id;
   END LOOP;
   -- Marks come in a few days after each paper.
-  UPDATE public.learning_results lr SET created_at = es.exam_date + time '18:00' + (abs(hashtext(lr.student_id::text)) % 3) * interval '1 day'
+  UPDATE public.learning_results lr SET created_at = es.exam_date + time '17:00' + (abs(hashtext(lr.student_id::text)) % 2 + 1) * interval '1 day',
+    marked_at = es.exam_date + time '17:00' + (abs(hashtext(lr.student_id::text)) % 2 + 1) * interval '1 day'
   FROM public.exam_sittings es WHERE es.school_id = v_school AND lr.school_id = v_school
     AND EXISTS (SELECT 1 FROM public.exam_marks em WHERE em.sitting_id = es.id AND em.learning_result_id = lr.id);
 

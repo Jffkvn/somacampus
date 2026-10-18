@@ -26,6 +26,12 @@ export interface ReportCardPageProps {
   canComment?: boolean;
 }
 
+const EVIDENCE_LABEL: Record<string, string> = {
+  strong: 'Enough marks',
+  thin: 'Only a few marks so far',
+  none: 'No marks yet',
+};
+
 const EVIDENCE_PILL: Record<string, 'success' | 'pending' | 'neutral'> = {
   strong: 'success',
   thin: 'pending',
@@ -166,13 +172,13 @@ export const ReportCardPage: React.FC<ReportCardPageProps> = ({
       <PageHeader
         eyebrow="Reporting"
         title="Report card"
-        description="Live preview from the gradebook (Progress ≠ completion). Only an issued report is the official immutable record."
+        description="Built from the marks teachers have entered this term. Issue it to give families a copy that will not change."
       />
 
       {issuedId && (
         <Card className="border-emerald-200 bg-emerald-50/60">
           <CardContent className="py-3 text-sm text-emerald-900">
-            <p className="font-semibold">Official report issued (immutable snapshot).</p>
+            <p className="font-semibold">Report issued. This copy will not change.</p>
             <button
               type="button"
               className="underline"
@@ -185,7 +191,7 @@ export const ReportCardPage: React.FC<ReportCardPageProps> = ({
       )}
       {!issuedId && card && canComment && (
         <p className="text-xs text-slate-500">
-          <strong>Preview only</strong> — this page rebuilds from live marks. Issue to freeze a historical copy for families.
+          <strong>Draft</strong>: this updates as marks are entered. Issue it when it is ready for the family.
         </p>
       )}
       {error && (
@@ -239,12 +245,12 @@ export const ReportCardPage: React.FC<ReportCardPageProps> = ({
                       <div>
                         <p className="text-sm font-bold text-slate-900">{s.subjectName}</p>
                         <p className="text-xs text-slate-500">
-                          {s.averagePct != null ? `Average ${s.averagePct}%` : 'Average —'}
+                          {s.averagePct != null ? `Average ${s.averagePct}%${s.grade ? ` · Grade ${s.grade}` : ''}` : 'Average —'}
                         </p>
                       </div>
                       <StatusPill
                         status={EVIDENCE_PILL[s.evidenceLevel] ?? 'neutral'}
-                        label={`${s.evidenceLevel} evidence`}
+                        label={EVIDENCE_LABEL[s.evidenceLevel] ?? s.evidenceLevel}
                       />
                     </div>
 
@@ -294,7 +300,7 @@ export const ReportCardPage: React.FC<ReportCardPageProps> = ({
                       onChange={(e) => setComment(e.target.value)}
                       rows={3}
                       maxLength={2000}
-                      placeholder="Human comment only — never auto-written grades."
+                      placeholder="The class teacher's comment for the family."
                       className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white"
                     />
                     <div className="flex gap-2 mt-2">
@@ -323,10 +329,10 @@ export const ReportCardPage: React.FC<ReportCardPageProps> = ({
                           }
                         }}
                       >
-                        AI draft (edit before Issue)
+                        Suggest a comment (AI)
                       </Button>
                       <Button type="button" size="sm" onClick={() => void load()}>
-                        Refresh report with comment
+                        Update the report
                       </Button>
                       <Button
                         type="button"
@@ -336,7 +342,7 @@ export const ReportCardPage: React.FC<ReportCardPageProps> = ({
                         onClick={() => void issueReport()}
                       >
                         <Stamp className="w-4 h-4 mr-1" />
-                        {isIssuing ? 'Issuing…' : 'Issue term report (immutable)'}
+                        {isIssuing ? 'Issuing…' : 'Issue this report'}
                       </Button>
                     </div>
                   </>

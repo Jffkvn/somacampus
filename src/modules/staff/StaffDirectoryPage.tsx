@@ -95,9 +95,9 @@ export const StaffDirectoryPage: React.FC = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
       <PageHeader
-        eyebrow="People & Operations"
-        title="Staff Directory"
-        description="Faculty appointments, subjects, and personnel dossiers"
+        eyebrow="Staff"
+        title="All staff"
+        description="Everyone who works at the school, their role and the subjects they teach."
         chips={<StatusPill status="info" label={`${filteredStaff.length} members`} />}
         actions={
           canHire ? (

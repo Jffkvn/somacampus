@@ -153,8 +153,8 @@ export const HRApprovalsPage: React.FC = () => {
     <div className="space-y-6 max-w-6xl mx-auto animate-in fade-in duration-300">
       <PageHeader
         eyebrow="Administration"
-        title="HR Operations & Approvals"
-        description="Review staff requests, maintain leave quotas, and configure compensation profiles."
+        title="Staff requests"
+        description="Approve leave and salary advances, set leave days, and keep each person's pay details."
         actions={
           activeTab === 'policies' ? (
             <Button
@@ -198,7 +198,7 @@ export const HRApprovalsPage: React.FC = () => {
           }`}
         >
           <Clock className="w-4 h-4" />
-          <span>Leave Requests</span>
+          <span>Leave</span>
           <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">
             {leaveRequests.length}
           </span>
@@ -228,7 +228,7 @@ export const HRApprovalsPage: React.FC = () => {
           }`}
         >
           <Calendar className="w-4 h-4" />
-          <span>Leave Policies & Quotas</span>
+          <span>Leave types and days</span>
         </button>
 
         <button
@@ -240,7 +240,7 @@ export const HRApprovalsPage: React.FC = () => {
           }`}
         >
           <CreditCard className="w-4 h-4" />
-          <span>Staff Payroll Profiles</span>
+          <span>Pay details</span>
         </button>
       </div>
 
@@ -248,9 +248,9 @@ export const HRApprovalsPage: React.FC = () => {
       {activeTab === 'leave' && (
         <Card>
           <CardHeader>
-            <CardTitle>Pending Leave Requests ({leaveRequests.length})</CardTitle>
+            <CardTitle>Leave waiting for a decision ({leaveRequests.length})</CardTitle>
             <CardDescription>
-              Review staff time-off requests. Approval atomically deducts from effective employee quotas.
+              When you approve, the days come off that person's leave for the year.
             </CardDescription>
           </CardHeader>
           <CardContent className="p-0">
@@ -312,9 +312,9 @@ export const HRApprovalsPage: React.FC = () => {
       {activeTab === 'advances' && (
         <Card>
           <CardHeader>
-            <CardTitle>Pending Salary Advances ({advances.length})</CardTitle>
+            <CardTitle>Salary advances waiting for a decision ({advances.length})</CardTitle>
             <CardDescription>
-              Review requested advances. Maximum permitted amount is strictly 50% of gross monthly salary.
+              An advance can be at most half of the person's monthly salary.
             </CardDescription>
           </CardHeader>
           <CardContent className="p-0">
@@ -378,9 +378,9 @@ export const HRApprovalsPage: React.FC = () => {
       {activeTab === 'policies' && (
         <Card>
           <CardHeader>
-            <CardTitle>School Leave Types & Annual Entitlements</CardTitle>
+            <CardTitle>Leave types and days per year</CardTitle>
             <CardDescription>
-              Configured leave categories, default statutory allocations, and evidence requirements.
+              The kinds of leave staff can take, how many days each, and when a note is needed.
             </CardDescription>
           </CardHeader>
           <CardContent className="p-0">
@@ -388,11 +388,11 @@ export const HRApprovalsPage: React.FC = () => {
               <table className="w-full text-left text-sm">
                 <thead className="bg-slate-50 border-b border-slate-100 text-xs text-slate-400 uppercase font-semibold">
                   <tr>
-                    <th className="py-3 px-4">Leave Name</th>
+                    <th className="py-3 px-4">Leave</th>
                     <th className="py-3 px-4">Code</th>
-                    <th className="py-3 px-4">Default Quota</th>
-                    <th className="py-3 px-4">Compensation</th>
-                    <th className="py-3 px-4">Evidence</th>
+                    <th className="py-3 px-4">Days per year</th>
+                    <th className="py-3 px-4">Paid?</th>
+                    <th className="py-3 px-4">Note needed?</th>
                     <th className="py-3 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
@@ -447,9 +447,9 @@ export const HRApprovalsPage: React.FC = () => {
       {activeTab === 'profiles' && (
         <Card>
           <CardHeader>
-            <CardTitle>Staff Statutory & Payroll Profiles</CardTitle>
+            <CardTitle>Pay details</CardTitle>
             <CardDescription>
-              Configured base salaries, banking details, and statutory NSSF compliance. Completing profiles removes fallback payroll calculations.
+              Each person's salary, how they are paid, and whether NSSF applies. Payroll uses these.
             </CardDescription>
           </CardHeader>
           <CardContent className="p-0">
@@ -463,7 +463,7 @@ export const HRApprovalsPage: React.FC = () => {
                   <thead className="bg-slate-50 border-b border-slate-100 text-xs text-slate-400 uppercase font-semibold">
                     <tr>
                       <th className="py-3 px-4">Staff Member</th>
-                      <th className="py-3 px-4">Base Salary</th>
+                      <th className="py-3 px-4">Monthly salary</th>
                       <th className="py-3 px-4">Payment Method</th>
                       <th className="py-3 px-4">Bank / Provider</th>
                       <th className="py-3 px-4">NSSF</th>
@@ -760,7 +760,7 @@ const LeaveTypeEditModal: React.FC<LeaveTypeEditModalProps> = ({ schoolId, initi
           </div>
           <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
             <Button variant="secondary" size="sm" type="button" onClick={onClose}>Cancel</Button>
-            <Button variant="primary" size="sm" type="submit" isLoading={isSubmitting}>Save Leave Policy</Button>
+            <Button variant="primary" size="sm" type="submit" isLoading={isSubmitting}>Save leave type</Button>
           </div>
         </form>
       </div>
@@ -826,7 +826,7 @@ const PayrollProfileEditModal: React.FC<PayrollProfileEditModalProps> = ({
       <div className="bg-white rounded-3xl p-6 max-w-md w-full space-y-4 shadow-xl animate-in zoom-in-95">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="text-lg font-extrabold text-slate-900">Configure Payroll Profile</h3>
+            <h3 className="text-lg font-extrabold text-slate-900">Pay details</h3>
             <p className="text-xs text-slate-500">{staffName} ({emp?.employee_number})</p>
           </div>
           <button onClick={onClose} className="text-slate-400 hover:text-slate-600">
@@ -837,7 +837,7 @@ const PayrollProfileEditModal: React.FC<PayrollProfileEditModalProps> = ({
         <form onSubmit={handleSubmit} className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-600 mb-1" htmlFor="prof-salary">Base Salary</label>
+              <label className="block text-xs font-semibold text-slate-600 mb-1" htmlFor="prof-salary">Monthly salary</label>
               <input
                 id="prof-salary"
                 type="number"

@@ -186,8 +186,8 @@ export const AdmitStudentPage: React.FC = () => {
             <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto" />
             <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">Application submitted</h1>
             <p className="text-sm text-slate-500 max-w-md mx-auto">
-              {firstName} {lastName} is now awaiting a leadership decision. Approval creates the
-              student record atomically — nothing is enrolled yet.
+              {firstName} {lastName} is now waiting for the head or admin to approve. The pupil joins
+              the class only after approval.
             </p>
             <div className="flex items-center justify-center gap-3">
               <StatusPill status="pending" label="Pending review" />

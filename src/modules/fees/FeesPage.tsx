@@ -166,9 +166,9 @@ export const FeesPage: React.FC = () => {
       )}
       {/* Top Header & Actions */}
       <PageHeader
-        eyebrow="School Finance & Fee Accounting"
-        title="Fee Accounts & Clearance"
-        description="Real-time charges, intake reconciliation & clearance tracking"
+        eyebrow="Money"
+        title="School fees"
+        description="What each family has been charged, what they have paid, and who still owes."
         actions={
           <>
             <Button
@@ -186,7 +186,7 @@ export const FeesPage: React.FC = () => {
               leftIcon={<Upload className="w-4 h-4" />}
               onClick={() => navigate('/fees/import')}
             >
-              Import Bank / Telco Statement
+              Import a bank or mobile money statement
             </Button>
           </>
         }
@@ -221,41 +221,41 @@ export const FeesPage: React.FC = () => {
           <div className="sm:col-span-1 rounded-2xl border border-line-decorative bg-surface-tint p-5 shadow-[var(--elev-1)]">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold uppercase tracking-wider text-primary">
-                Cash Received
+                Fees received
               </span>
               <Wallet className="w-4 h-4 text-primary" />
             </div>
             <p className="mt-2 text-3xl font-bold tracking-tight tabular-nums text-slate-900">
               {totalCashReceived == null ? 'Unknown (credit load failed)' : formatCurrency(totalCashReceived)}
             </p>
-            <p className="mt-1 text-xs text-slate-500">Bank &amp; mobile money · includes unallocated credit</p>
+            <p className="mt-1 text-xs text-slate-500">By bank and mobile money this term</p>
           </div>
           <StatCard
-            label="Allocated to invoices"
+            label="Matched to fees"
             value={formatCurrency(totalCollected)}
-            subValue={`${clearancePercentage}% of assessed cleared`}
+            subValue={`${clearancePercentage}% of all fees paid`}
             icon={CheckCircle2}
             iconColor="text-emerald-600"
           />
           <StatCard
-            label="Unallocated credit"
+            label="Paid in advance"
             value={unallocatedCredit == null ? 'Unknown' : formatCurrency(unallocatedCredit)}
-            subValue="Pupil advance · allocate or refund"
+            subValue="Extra paid by families, not yet used"
             icon={Receipt}
             iconColor="text-amber-600"
           />
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <StatCard
-            label="Total assessed"
+            label="Total fees charged"
             value={formatCurrency(totalAssessed)}
-            subValue="Term 1 obligations"
+            subValue="This term"
             icon={DollarSign}
           />
           <StatCard
-            label="Outstanding balance"
+            label="Still owed"
             value={formatCurrency(totalOutstanding)}
-            subValue="Unpaid student arrears"
+            subValue="By families who have not paid in full"
             icon={AlertCircle}
             iconColor="text-red-600"
           />
@@ -278,9 +278,9 @@ export const FeesPage: React.FC = () => {
       <Card>
         <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <CardTitle>Student Accounts Ledger</CardTitle>
+            <CardTitle>Each pupil</CardTitle>
             <CardDescription>
-              Operational balance derived deterministically from charges, payments, and adjustments
+              Fees charged, paid and still owed. Open a statement to see every payment.
             </CardDescription>
           </div>
 
@@ -306,7 +306,7 @@ export const FeesPage: React.FC = () => {
                   <th className="py-3 px-4 text-right">Assessed</th>
                   <th className="py-3 px-4 text-right">Paid</th>
                   <th className="py-3 px-4 text-right">Balance</th>
-                  <th className="py-3 px-4">Clearance Status</th>
+                  <th className="py-3 px-4">Status</th>
                   <th className="py-3 px-4 text-center">Action</th>
                 </tr>
               </thead>

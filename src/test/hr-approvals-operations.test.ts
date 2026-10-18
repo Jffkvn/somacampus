@@ -125,6 +125,9 @@ describe('HR Approvals & Carried Bug Fixes (Slice 2)', () => {
     expect(pending.leaveRequests[0].leaveTypeName).toBe('Sick Leave');
     expect(pending.advances).toHaveLength(1);
     expect(pending.advances[0].employeeName).toBe('David Otim');
+    // The approvals page shows these: they must arrive under the app's own names.
+    expect(pending.leaveRequests[0]).toMatchObject({ startDate: '2026-10-01', endDate: '2026-10-02', workingDays: 2, dayPortion: 'full' });
+    expect(pending.advances[0]).toMatchObject({ amount: 400000, monthlyDeduction: 200000, numInstalments: 2 });
     expect(mockFrom).toHaveBeenCalledWith('leave_requests');
     expect(mockFrom).toHaveBeenCalledWith('staff_advances');
   });
