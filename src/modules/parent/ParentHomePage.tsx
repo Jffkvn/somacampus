@@ -576,7 +576,12 @@ export const ParentHomePage: React.FC = () => {
                               <p className="text-sm font-semibold text-slate-800 truncate">{c.description}</p>
                               <p className="text-xs text-slate-400">Due {c.dueDate}</p>
                             </div>
-                            <p className="text-sm font-bold text-slate-900 shrink-0">{formatMoney(c.balance, c.currency)}</p>
+                            <div className="text-right shrink-0">
+                              <p className="text-sm font-bold text-slate-900">{formatMoney(c.amount, c.currency)}</p>
+                              <p className={`text-xs font-semibold ${c.balance > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>
+                                {c.balance > 0 ? `${formatMoney(c.balance, c.currency)} still to pay` : 'Paid'}
+                              </p>
+                            </div>
                           </li>
                         ))}
                       </ul>
