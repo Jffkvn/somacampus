@@ -27,3 +27,12 @@ export function toSignInEmail(input: string): string {
   const slug = value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
   return `${slug}@${PUPIL_EMAIL_DOMAIN}`;
 }
+
+/** What to show as someone's username: the admission number or phone, never the internal address. */
+export function displayUsername(email: string | null | undefined): string {
+  if (!email) return '';
+  const [local, domain] = email.split('@');
+  if (domain === PUPIL_EMAIL_DOMAIN) return local.toUpperCase();
+  if (domain === PARENT_EMAIL_DOMAIN) return local.startsWith('256') && local.length === 12 ? `0${local.slice(3)}` : `+${local}`;
+  return email;
+}

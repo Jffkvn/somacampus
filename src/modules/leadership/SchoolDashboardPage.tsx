@@ -93,9 +93,9 @@ export const SchoolDashboardPage: React.FC = () => {
     <div className="space-y-8 animate-in fade-in duration-300">
       {/* Leadership Header Context */}
       <PageHeader
-        eyebrow="Executive Leadership Cockpit"
+        eyebrow="School overview"
         title={data.schoolName}
-        description={`${data.academicTerm} · Operational & Academic Monitor`}
+        description={`${data.academicTerm} · Teaching, attendance and money at a glance`}
       />
 
       {/* 4 Focused Headline Stat Cards (Meaningful hierarchy, NOT 12 small cards) */}
@@ -103,7 +103,7 @@ export const SchoolDashboardPage: React.FC = () => {
         <StatCard
           label="Enrolled Students"
           value={data.stats.enrolledStudents.toLocaleString()}
-          subValue="Primary Stages 1 - 7"
+          subValue="Across all classes this term"
           icon={Users}
           href="/students"
         />

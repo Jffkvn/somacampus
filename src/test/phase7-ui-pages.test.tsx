@@ -258,7 +258,7 @@ describe('Phase 7 UI Pages & Components Suite', () => {
       );
 
       await waitFor(() => {
-        expect(screen.getByText('Executive Leadership Cockpit')).toBeInTheDocument();
+        expect(screen.getByText('School overview')).toBeInTheDocument();
       });
 
       // Cash Flow card (P2 hierarchy: one title, in/out as number heroes)

@@ -369,18 +369,19 @@ export const parentService = {
     const childIds = (await resolveMyChildIds(schoolId)) ?? [];
     if (childIds.length === 0) return [];
 
-    const { data: students, error: studentError } = await supabase
-      .from('students')
-      .select('id, admission_number, person:people!students_person_id_fkey(first_name, last_name)')
-      .in('id', childIds);
+    const [{ data: students, error: studentError }, { data: enrolments, error: enrolError }] = await Promise.all([
+      supabase
+        .from('students')
+        .select('id, admission_number, person:people!students_person_id_fkey(first_name, last_name)')
+        .in('id', childIds),
+      supabase
+        .from('student_enrolments')
+        .select('student_id, classes(id, name), streams(id, name)')
+        .eq('school_id', schoolId)
+        .eq('status', 'active')
+        .in('student_id', childIds),
+    ]);
     if (studentError) throw new Error('Failed to load linked children.', { cause: studentError });
-
-    const { data: enrolments, error: enrolError } = await supabase
-      .from('student_enrolments')
-      .select('student_id, classes(id, name), streams(id, name)')
-      .eq('school_id', schoolId)
-      .eq('status', 'active')
-      .in('student_id', childIds);
     if (enrolError) throw new Error('Failed to load linked children.', { cause: enrolError });
 
     const classByStudent = new Map<string, string>();
@@ -395,7 +396,7 @@ export const parentService = {
       name: personName(s.person) ?? 'Unknown student',
       admission: s.admission_number ?? '—',
       class: classByStudent.get(s.id) ?? '—',
-    }));
+    })).sort((a, b) => a.name.localeCompare(b.name));
   },
 
   /**
@@ -411,22 +412,23 @@ export const parentService = {
     const memberIds = await resolveMyChildIds(schoolId);
     if (!memberIds.includes(studentId)) return null;
 
-    const { data: student, error: studentError } = await supabase
-      .from('students')
-      .select('id, admission_number, person:people!students_person_id_fkey(first_name, last_name)')
-      .eq('id', studentId)
-      .maybeSingle();
+    const [{ data: student, error: studentError }, { data: enrol, error: enrolError }] = await Promise.all([
+      supabase
+        .from('students')
+        .select('id, admission_number, person:people!students_person_id_fkey(first_name, last_name)')
+        .eq('id', studentId)
+        .maybeSingle(),
+      supabase
+        .from('student_enrolments')
+        .select('student_id, class_id, classes(id, name), streams(id, name)')
+        .eq('student_id', studentId)
+        .eq('school_id', schoolId)
+        .eq('status', 'active')
+        .maybeSingle(),
+    ]);
     if (studentError) throw new Error('Failed to load child overview.', { cause: studentError });
     const studentRow = one(student);
     if (!studentRow) return null;
-
-    const { data: enrol, error: enrolError } = await supabase
-      .from('student_enrolments')
-      .select('student_id, class_id, classes(id, name), streams(id, name)')
-      .eq('student_id', studentId)
-      .eq('school_id', schoolId)
-      .eq('status', 'active')
-      .maybeSingle();
     if (enrolError) throw new Error('Failed to load child overview.', { cause: enrolError });
     const enrolRow = one(enrol);
     const cls = one(enrolRow?.classes);
