@@ -452,11 +452,8 @@ export const parentService = {
       .select(`id, assignment_id, submission_status, teacher_feedback, created_at,
         assignment:assignments!student_submissions_assignment_id_fkey(id, title, due_date, subjects(name))`)
       .eq('school_id', schoolId).eq('student_id', studentId).order('created_at', { ascending: false });
-    const observationQuery = supabase.from('teacher_observations')
-      .select(`id, observation_text, observed_at, visibility,
-        teacher:employees(people(first_name, last_name)), subjects(name)`)
-      .eq('school_id', schoolId).eq('student_id', studentId).eq('visibility', 'parent_visible')
-      .order('observed_at', { ascending: false });
+    // Parent-visible notes with the teacher's name (parents cannot read staff records directly).
+    const observationQuery = supabase.rpc('get_child_teacher_notes', { p_school_id: schoolId, p_student_id: studentId });
     // Class lesson notes are for school leadership and teachers; parents see notes about their own child only.
     const [attendanceResult, submissionResult, observationResult, statement, memberships] = await Promise.all([
       attendanceQuery, submissionQuery, observationQuery,
@@ -476,10 +473,10 @@ export const parentService = {
       observations: asArray(observationRows).map((o: any) => ({
         id: o.id,
         date: String(o.observed_at ?? '').slice(0, 10),
-        teacherName: personName(one(one(o.teacher)?.people)) ?? personName(one(o.teacher)) ?? 'Teacher',
+        teacherName: o.teacher_name || 'Teacher',
         text: o.observation_text,
-        subjectName: one(o.subjects)?.name ?? 'General',
-        visibility: o.visibility ?? 'parent_visible',
+        subjectName: o.subject_name ?? 'General',
+        visibility: 'parent_visible',
       })),
       assignments: asArray(submissionRows).map((s: any) => {
         const a = one(s.assignment);

@@ -235,6 +235,11 @@ export const ParentHomePage: React.FC = () => {
     return () => { overviewSequence.current += 1; };
   }, [loadOverview]);
 
+  // Online learning shows only for schools that teach online, or when a child already has some.
+  const hasOnline = !!online && (online.upcomingSessions.length > 0 || online.participation.length > 0
+    || online.charges.length > 0 || online.feedback.length > 0);
+  const showOnline = schoolIdentity.features?.teachesOnline === true || hasOnline;
+
   if (loadingChildren || childrenIdentity !== identityKey) {
     return <LoadingState label="Loading your children — this can take a moment on first sign-in..." />;
   }
@@ -284,7 +289,7 @@ export const ParentHomePage: React.FC = () => {
             : 'Family Portal'
         }
         title="Home & Overview"
-        description={`Learning progress, attendance, online learning, fees and activities for your ${children.length > 1 ? 'children' : 'child'}.`}
+        description={`Learning progress, attendance, ${showOnline ? 'online learning, ' : ''}fees and activities for your ${children.length > 1 ? 'children' : 'child'}.`}
       />
 
       {user?.app_metadata?.given_password === true && (
@@ -437,102 +442,104 @@ export const ParentHomePage: React.FC = () => {
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader>
-              <div>
-                <CardTitle>
-                  <span className="inline-flex items-center gap-2"><Wifi className="w-4 h-4 text-primary" /> Online Learning</span>
-                </CardTitle>
-                <CardDescription>Upcoming online sessions, participation and teacher feedback.</CardDescription>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-5">
-              {!online ||
-              (online.upcomingSessions.length === 0 &&
-                online.participation.length === 0 &&
-                online.charges.length === 0 &&
-                online.feedback.length === 0) ? (
-                <p className="text-sm text-slate-400">No online learning yet</p>
-              ) : (
-                <>
-                  <div>
-                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Upcoming sessions</p>
-                    {online.upcomingSessions.length === 0 ? (
-                      <p className="text-sm text-slate-400">No upcoming online sessions.</p>
-                    ) : (
-                      <ul className="divide-y divide-slate-100">
-                        {online.upcomingSessions.map((s) => (
-                          <li key={s.sessionId} className="flex items-center justify-between gap-4 py-2">
-                            <div className="min-w-0">
-                              <p className="text-sm font-semibold text-slate-800 truncate">{s.subject}</p>
-                              <p className="text-xs text-slate-400">{s.teacherName} • {formatSessionStart(s.start)}</p>
-                            </div>
-                            <StatusPill status="info" label={s.status} />
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                  <div>
-                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Participation history</p>
-                    {online.participation.length === 0 ? (
-                      <p className="text-sm text-slate-400">No participation history yet.</p>
-                    ) : (
-                      <ul className="divide-y divide-slate-100">
-                        {online.participation.map((p) => {
-                          const pill = participationPill(p.status);
-                          return (
-                            <li key={p.sessionId} className="flex items-center justify-between gap-4 py-2">
+          {showOnline && (
+            <Card>
+              <CardHeader>
+                <div>
+                  <CardTitle>
+                    <span className="inline-flex items-center gap-2"><Wifi className="w-4 h-4 text-primary" /> Online Learning</span>
+                  </CardTitle>
+                  <CardDescription>Upcoming online sessions, participation and teacher feedback.</CardDescription>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-5">
+                {!online ||
+                (online.upcomingSessions.length === 0 &&
+                  online.participation.length === 0 &&
+                  online.charges.length === 0 &&
+                  online.feedback.length === 0) ? (
+                  <p className="text-sm text-slate-400">No online learning yet</p>
+                ) : (
+                  <>
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Upcoming sessions</p>
+                      {online.upcomingSessions.length === 0 ? (
+                        <p className="text-sm text-slate-400">No upcoming online sessions.</p>
+                      ) : (
+                        <ul className="divide-y divide-slate-100">
+                          {online.upcomingSessions.map((s) => (
+                            <li key={s.sessionId} className="flex items-center justify-between gap-4 py-2">
                               <div className="min-w-0">
-                                <p className="text-sm font-semibold text-slate-800 truncate">{p.subject}</p>
-                                <p className="text-xs text-slate-400">{p.date}{p.teacherNote ? ` • ${p.teacherNote}` : ''}</p>
+                                <p className="text-sm font-semibold text-slate-800 truncate">{s.subject}</p>
+                                <p className="text-xs text-slate-400">{s.teacherName} • {formatSessionStart(s.start)}</p>
                               </div>
-                              <StatusPill status={pill.status} label={pill.label} />
+                              <StatusPill status="info" label={s.status} />
                             </li>
-                          );
-                        })}
-                      </ul>
-                    )}
-                  </div>
-                  {online.charges.length > 0 && (
-                    <div>
-                      <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Online charges (read-only)</p>
-                      <ul className="divide-y divide-slate-100">
-                        {online.charges.map((c) => (
-                          <li key={c.id} className="flex items-center justify-between gap-4 py-2">
-                            <div className="min-w-0">
-                              <p className="text-sm font-semibold text-slate-800 truncate">{c.description}</p>
-                              <p className="text-xs text-slate-400">Due {c.dueDate}</p>
-                            </div>
-                            <p className="text-sm font-bold text-slate-900 shrink-0">{formatMoney(c.balance, c.currency)}</p>
-                          </li>
-                        ))}
-                      </ul>
+                          ))}
+                        </ul>
+                      )}
                     </div>
-                  )}
-                  {online.feedback.length > 0 && (
                     <div>
-                      <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Teacher feedback</p>
-                      <ul className="space-y-2">
-                        {online.feedback.map((f, i) => (
-                          <li key={`${f.sessionId}-${i}`} className="text-sm bg-slate-50 border border-slate-100 rounded-xl px-4 py-3">
-                            <p className="font-semibold text-slate-800">{f.subject} <span className="font-normal text-slate-400">• {f.date}</span></p>
-                            <p className="text-slate-600 mt-0.5">{f.text}</p>
-                          </li>
-                        ))}
-                      </ul>
-                      {/* Advisory AI (Phase 9I): read-only summary composed from the
-                          already-parent-visible feedback above (approved evidence by
-                          construction). No amounts, no internal notes, no actions. */}
-                      <div className="mt-2">
-                        <ParentAiSummary studentName={selected.name} feedback={online.feedback} />
+                      <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Participation history</p>
+                      {online.participation.length === 0 ? (
+                        <p className="text-sm text-slate-400">No participation history yet.</p>
+                      ) : (
+                        <ul className="divide-y divide-slate-100">
+                          {online.participation.map((p) => {
+                            const pill = participationPill(p.status);
+                            return (
+                              <li key={p.sessionId} className="flex items-center justify-between gap-4 py-2">
+                                <div className="min-w-0">
+                                  <p className="text-sm font-semibold text-slate-800 truncate">{p.subject}</p>
+                                  <p className="text-xs text-slate-400">{p.date}{p.teacherNote ? ` • ${p.teacherNote}` : ''}</p>
+                                </div>
+                                <StatusPill status={pill.status} label={pill.label} />
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+                    </div>
+                    {online.charges.length > 0 && (
+                      <div>
+                        <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Online charges (read-only)</p>
+                        <ul className="divide-y divide-slate-100">
+                          {online.charges.map((c) => (
+                            <li key={c.id} className="flex items-center justify-between gap-4 py-2">
+                              <div className="min-w-0">
+                                <p className="text-sm font-semibold text-slate-800 truncate">{c.description}</p>
+                                <p className="text-xs text-slate-400">Due {c.dueDate}</p>
+                              </div>
+                              <p className="text-sm font-bold text-slate-900 shrink-0">{formatMoney(c.balance, c.currency)}</p>
+                            </li>
+                          ))}
+                        </ul>
                       </div>
-                    </div>
-                  )}
-                </>
-              )}
-            </CardContent>
-          </Card>
+                    )}
+                    {online.feedback.length > 0 && (
+                      <div>
+                        <p className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Teacher feedback</p>
+                        <ul className="space-y-2">
+                          {online.feedback.map((f, i) => (
+                            <li key={`${f.sessionId}-${i}`} className="text-sm bg-slate-50 border border-slate-100 rounded-xl px-4 py-3">
+                              <p className="font-semibold text-slate-800">{f.subject} <span className="font-normal text-slate-400">• {f.date}</span></p>
+                              <p className="text-slate-600 mt-0.5">{f.text}</p>
+                            </li>
+                          ))}
+                        </ul>
+                        {/* Advisory AI (Phase 9I): read-only summary composed from the
+                            already-parent-visible feedback above (approved evidence by
+                            construction). No amounts, no internal notes, no actions. */}
+                        <div className="mt-2">
+                          <ParentAiSummary studentName={selected.name} feedback={online.feedback} />
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
+              </CardContent>
+            </Card>
+          )}
 
           <Card>
             <CardHeader>

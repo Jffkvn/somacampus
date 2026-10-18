@@ -7,10 +7,15 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 
-const { mockGetParentChildren, mockGetChildOverview, mockGetChildOnlineOverview } = vi.hoisted(() => ({
+const { mockGetParentChildren, mockGetChildOverview, mockGetChildOnlineOverview, school } = vi.hoisted(() => ({
   mockGetParentChildren: vi.fn(),
   mockGetChildOverview: vi.fn(),
   mockGetChildOnlineOverview: vi.fn(),
+  school: { teachesOnline: true },
+}));
+
+vi.mock('../lib/useSchoolIdentity', () => ({
+  useSchoolIdentity: () => ({ status: 'verified', name: 'Our School', features: { teachesOnline: school.teachesOnline, homeworkUploads: false } }),
 }));
 
 vi.mock('../lib/authContext', () => ({
@@ -68,6 +73,7 @@ beforeEach(() => {
   mockGetParentChildren.mockReset();
   mockGetChildOverview.mockReset();
   mockGetChildOnlineOverview.mockReset();
+  school.teachesOnline = true;
   errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 
@@ -107,5 +113,20 @@ describe('ParentHomePage online-fetch isolation', () => {
     await waitFor(() => {
       expect(screen.getByText('No overview available')).toBeInTheDocument();
     });
+  });
+
+  it('leaves out the online card for a school that does not teach online', async () => {
+    school.teachesOnline = false;
+    mockGetParentChildren.mockResolvedValue([CHILD]);
+    mockGetChildOverview.mockResolvedValue(OVERVIEW);
+    mockGetChildOnlineOverview.mockResolvedValue(null);
+
+    render(<ParentHomePage />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Attendance')).toBeInTheDocument();
+    });
+    expect(screen.queryByText('Online Learning')).not.toBeInTheDocument();
+    expect(screen.queryByText(/online learning, fees/)).not.toBeInTheDocument();
   });
 });
