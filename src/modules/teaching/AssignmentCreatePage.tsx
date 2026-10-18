@@ -234,6 +234,28 @@ export const AssignmentCreatePage: React.FC = () => {
   const [dueDate, setDueDate] = useState(nextWeek);
   // How pupils do it: on paper (printed sheet or exercise book) or an online quiz (Year 3 and up).
   const [doneHow, setDoneHow] = useState<'paper' | 'online'>(searchParams.get('how') === 'online' ? 'online' : 'paper');
+  // A worksheet made for this homework (New homework → On paper → Make a worksheet with AI).
+  const [worksheet, setWorksheet] = useState<{ id: string; title: string } | null>(null);
+  useEffect(() => {
+    const resourceId = searchParams.get('resourceId');
+    if (!schoolId || !resourceId) return;
+    let active = true;
+    resourceLibraryService.getResourceById(schoolId, resourceId).then((r) => {
+      if (!active || !r) return;
+      setWorksheet({ id: r.id, title: r.title });
+      setTitle((t) => t || r.title);
+      setSubmissionType('worksheet');
+      setInstructions((i) => i || `Do the worksheet "${r.title}". Your teacher gives you the printed sheet.`);
+    }).catch(() => { /* The homework can still be written by hand. */ });
+    return () => { active = false; };
+  }, [schoolId, searchParams]);
+  const worksheetLink = () => {
+    const q = new URLSearchParams({ for: 'homework' });
+    if (prefillClassId) q.set('classId', prefillClassId);
+    if (prefillSubjectId) q.set('subjectId', prefillSubjectId);
+    if (title.trim()) q.set('topic', title.trim());
+    return `/teaching/worksheets?${q.toString()}`;
+  };
   const selectedPair = allocPairs.find((p) => p.classId === prefillClassId);
   const onlineAllowed = !selectedPair || canSetOnlineQuiz({ name: selectedPair.className, stageLevel: selectedPair.stageLevel });
   const goToOnlineQuiz = () => {
@@ -434,7 +456,7 @@ export const AssignmentCreatePage: React.FC = () => {
         aiDraftApprovedAt: isAiApproved ? new Date().toISOString() : undefined,
         curriculumObjectiveCode: groundedDraft?.grounding?.curriculumObjective?.code || (curriculumContext?.objectives.find((o) => o.id === searchParams.get('objectiveId'))?.code) || undefined,
         curriculumObjectiveTitle: groundedDraft?.grounding?.curriculumObjective?.title,
-        resourceIdUsed: groundedDraft?.resourceIdUsed,
+        resourceIdUsed: worksheet?.id ?? groundedDraft?.resourceIdUsed,
       });
 
       navigate(`/teaching/assignments/${created.id}`);
@@ -660,6 +682,18 @@ export const AssignmentCreatePage: React.FC = () => {
                 </div>
               </div>
             ) : (<>
+            {/* A printable worksheet made with AI, attached to this homework */}
+            <div className="p-3 rounded-lg border border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+              {worksheet ? (
+                <p className="text-xs text-slate-700">Worksheet: <span className="font-semibold">{worksheet.title}</span>. Print it from Worksheets.</p>
+              ) : (
+                <p className="text-xs text-slate-600">Want a printable sheet? Make one with AI, then come back here.</p>
+              )}
+              <Link to={worksheetLink()}>
+                <Button type="button" variant="outline" size="sm">{worksheet ? 'Make another worksheet' : 'Make a worksheet with AI'}</Button>
+              </Link>
+            </div>
+
             {/* Counts towards marks, or practice */}
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">

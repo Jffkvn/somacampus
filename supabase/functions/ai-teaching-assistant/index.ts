@@ -29,6 +29,7 @@ import {
   TermPlanReadingEdgeSchema,
   TermPlanCheckEdgeSchema,
   LessonNotesReadingEdgeSchema,
+  QuizDraftEdgeSchema,
   ObservationDraftEdgeSchema,
   InterventionDraftEdgeSchema,
 } from "./aiSchemas.ts";
@@ -52,6 +53,7 @@ interface RequestPayload {
     | "generate_assignment"
     | "generate_assignment_draft"
     | "generate_worksheet"
+    | "generate_quiz"
     | "extract_work_observation"
     | "suggest_intervention"
     | "payroll_run_brief"
@@ -326,6 +328,61 @@ serve(async (req) => {
         return json({ error: e.code, message: e.message }, e.status);
       }
       throw e;
+    }
+
+    if (action === 'generate_quiz') {
+      const admin = createClient(supabaseUrl(), serviceRoleKey());
+      const [cls, subject] = await Promise.all([
+        admin.from('classes').select('name, stage_level').eq('id', payload.classId).eq('school_id', payload.schoolId).maybeSingle(),
+        admin.from('subjects').select('name').eq('id', payload.subjectId).eq('school_id', payload.schoolId).maybeSingle(),
+      ]);
+      if (cls.error || subject.error || !cls.data || !subject.data) return json({ error: 'TEACHING_CONTEXT_UNAVAILABLE', message: 'Could not load the class and subject.' }, 400);
+      const classText = `${cls.data.stage_level ?? ''} ${cls.data.name ?? ''}`.toLowerCase();
+      const yearMatch = /\b(kg|kindergarten|nursery|reception)\b/.test(classText) ? null : classText.match(/(?:year|stage|grade|primary|p\.?)\s*(\d{1,2})/);
+      const year = yearMatch ? Number(yearMatch[1]) : null;
+      if (!year || year < 3) return json({ error: 'QUIZ_YEAR_TOO_YOUNG', message: 'Online quizzes are for Year 3 and up. Set homework on paper for this class.' }, 400);
+      let goal = '';
+      if (payload.objectiveId) {
+        const objective = await admin.from('learning_objectives').select('code, description').eq('id', payload.objectiveId).maybeSingle();
+        if (objective.error || !objective.data) return json({ error: 'OBJECTIVE_UNAVAILABLE', message: 'Could not load the selected learning goal.' }, 400);
+        goal = `${objective.data.code}: ${objective.data.description}`;
+      }
+      const count: number = payload.questionCount;
+      const trueFalse = payload.trueFalse === 'some' ? Math.max(1, Math.round(count / 4)) : 0;
+      const avoid: string[] = Array.isArray(payload.avoid) ? payload.avoid : [];
+      const prompt = `You write an online homework quiz for a Cambridge Primary school in Uganda. The teacher checks every question before pupils see it.
+Class: Year ${year} (Cambridge Stage ${year}). Subject: ${subject.data.name}.
+Topic: ${payload.topic}.${goal ? `\nOfficial learning goal: ${goal}. Every question must assess this goal.` : ''}${payload.note ? `\nTeacher's request: ${payload.note}` : ''}
+Difficulty: ${payload.difficulty === 'simple' ? 'easier' : payload.difficulty === 'challenge' ? 'harder' : 'standard'} for this year group.
+Write exactly ${count} question${count === 1 ? '' : 's'}: ${trueFalse ? `${count - trueFalse} multiple choice and ${trueFalse} true/false, mixed through the quiz` : 'all multiple choice'}.${avoid.length ? `\nDo not repeat or closely copy these questions already in the quiz:\n${avoid.map((a) => `- ${a}`).join('\n')}` : ''}
+Multiple choice ("mcq"): exactly 4 choices and exactly one correct answer ("correct" is its position, 0-3).
+- The 3 wrong choices must be mistakes pupils of this age really make about this topic (for 1/2 + 1/4: 2/6 from adding tops and bottoms, 2/4, 1/8), never silly or obviously wrong. All 4 choices similar in length and style.
+- Never "all of the above" or "none of the above". Do not repeat the choices in the question.
+True/false ("truefalse"): a clear statement that is either true or false, never "sometimes"; "answer" true or false.
+Every question:
+- Can be answered without a picture. Short, simple British English a Year ${year} child can read. Local Ugandan names, foods, places and shillings where they fit naturally.
+- Correct and unambiguous; check every calculation and fact twice.
+- Does not give its own answer away. Vary the numbers, facts and the position of the right answer.
+- "explanation": one or two short sentences for the child, shown after they finish, saying why the right answer is right (for example "Change 1/2 to 2/4 first, then add: 2/4 + 1/4 = 3/4."). Do not just repeat the answer.
+Do not include pupil names, personal information or scores. Plain text only: no markdown, HTML, emoji or links.
+Return strictly JSON: {"title":"short quiz title","questions":[{"type":"mcq","prompt":"string","choices":["string","string","string","string"],"correct":0,"explanation":"string"},{"type":"truefalse","prompt":"string","answer":true,"explanation":"string"}]}.`;
+      const parsed = QuizDraftEdgeSchema.safeParse(await callProviderJson(provider, prompt, null, 6000, globalThis.fetch, 90000));
+      if (!parsed.success) {
+        const where = parsed.error.issues.slice(0, 3).map((i) => i.path.join('.') || 'top level').join(', ');
+        throw invalidAiOutputError(`Quiz content was invalid (${where}).`);
+      }
+      // Drop any question whose choices repeat, then move the right answer to a random place.
+      const norm = (c: string) => c.toLowerCase().replace(/\s+/g, ' ').trim();
+      const questions = parsed.data.questions
+        .filter((q) => q.type !== 'mcq' || new Set(q.choices.map(norm)).size === 4)
+        .map((q) => {
+          if (q.type !== 'mcq') return q;
+          const order = [0, 1, 2, 3];
+          for (let i = 3; i > 0; i--) { const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1); [order[i], order[j]] = [order[j], order[i]]; }
+          return { ...q, choices: order.map((k) => q.choices[k]), correct: order.indexOf(q.correct) };
+        });
+      if (!questions.length) throw invalidAiOutputError('Quiz content was invalid (no usable questions).');
+      return json({ title: parsed.data.title, questions, year, provider: provider.provider, isAiDrafted: true, requiresHumanApproval: true });
     }
 
     if (action === 'generate_worksheet') {

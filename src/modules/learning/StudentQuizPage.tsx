@@ -46,9 +46,9 @@ export const StudentQuizPage: React.FC = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
       <PageHeader
-        eyebrow="Assessments"
-        title="Quiz"
-        description="Deterministic answer-key scoring. No AI marks."
+        eyebrow="Homework"
+        title="Online quiz"
+        description="Answer every question, then press Hand in. You see your mark straight away."
       />
       <StudentQuizPanel
         schoolId={schoolId}

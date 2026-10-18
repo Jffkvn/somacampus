@@ -36,6 +36,10 @@ export interface QuizDraftInput {
 }
 
 
+export type QuizReview =
+  | { available: false; reason: 'not_finished' | 'results_later' | 'after_due' | 'tries_left'; from: string | null }
+  | { available: true; items: Array<{ questionId: string; questionType: string; prompt: string; options: unknown; correctOptionId: string | null; correct: boolean | null; explanation: string | null; myAnswer: { option_id?: string; optionId?: string; value?: boolean } | null; isCorrect: boolean }> };
+
 export interface LearningQuiz {
   id: string;
   schoolId: string;
@@ -58,6 +62,11 @@ export interface LearningQuiz {
   releaseResultsAt: string | null;
   /** Hand-in date: online quizzes are homework. */
   dueDate: string | null;
+  /** When pupils see the right answers and explanations. */
+  revealAnswers: 'after_finish' | 'after_due';
+  /** Drafted with AI: a teacher must tick that they checked it before it is published. */
+  aiDrafted: boolean;
+  aiCheckedAt: string | null;
   totalMarks?: number;
   questionCount?: number;
   contextLabel?: string;
@@ -117,6 +126,9 @@ function mapQuiz(r: any): LearningQuiz {
     allowRetakes: r.allow_retakes !== false,
     releaseResultsAt: r.release_results_at ?? null,
     dueDate: r.due_date ?? null,
+    revealAnswers: r.reveal_answers === 'after_due' ? 'after_due' : 'after_finish',
+    aiDrafted: Boolean(r.ai_drafted),
+    aiCheckedAt: r.ai_checked_at ?? null,
   };
 }
 
@@ -630,11 +642,55 @@ export const quizService = {
   },
 
   /** Publish an existing quiz via server validation RPC. */
-  /** Sets or clears the hand-in date (a teacher of the class and subject, or leadership). */
-  async setDueDate(quizId: string, dueDate: string | null): Promise<void> {
+  /**
+   * Hand-in date, when pupils see the answers, and the AI check (a teacher of the class and
+   * subject, or leadership). An AI-drafted quiz cannot be published until aiChecked is true.
+   */
+  async setHomeworkSettings(quizId: string, s: { dueDate: string | null; revealAnswers: 'after_finish' | 'after_due'; aiDrafted: boolean; aiChecked: boolean | null }): Promise<void> {
     if (isMockEnv()) return;
-    const { error } = await supabase.rpc('set_learning_quiz_due_date', { p_quiz_id: quizId, p_due_date: dueDate });
-    if (error) throw new Error(`The hand-in date could not be saved: ${error.message}`);
+    const { error } = await supabase.rpc('set_learning_quiz_homework_settings', {
+      p_quiz_id: quizId, p_due_date: s.dueDate, p_reveal_answers: s.revealAnswers, p_ai_drafted: s.aiDrafted, p_ai_checked: s.aiChecked,
+    });
+    if (error) throw new Error(`The quiz settings could not be saved: ${error.message}`);
+  },
+
+  /** Checked, published quizzes of the same subject and year in the school, to reuse for this class. */
+  async listReusableQuizzes(classId: string, subjectId: string): Promise<Array<{ quizId: string; title: string; className: string; madeBy: string | null; questionCount: number; publishedAt: string }>> {
+    if (isMockEnv()) return [];
+    const { data, error } = await supabase.rpc('list_reusable_quizzes', { p_class_id: classId, p_subject_id: subjectId });
+    if (error) throw new Error(`Quizzes to reuse could not be loaded: ${error.message}`);
+    return ((data ?? []) as any[]).map((r) => ({ quizId: r.quiz_id, title: r.title, className: r.class_name, madeBy: r.made_by ?? null, questionCount: Number(r.question_count ?? 0), publishedAt: r.published_at }));
+  },
+
+  /** The questions of a reusable quiz, as drafts for a new quiz for this class. */
+  async getReusableQuizQuestions(quizId: string, classId: string, subjectId: string): Promise<{ title: string; instructions: string | null; questions: QuizQuestionDraft[] }> {
+    const { data, error } = await supabase.rpc('get_reusable_quiz_questions', { p_quiz_id: quizId, p_class_id: classId, p_subject_id: subjectId });
+    if (error) throw new Error(`This quiz could not be copied: ${error.message}`);
+    const d = data as any;
+    return {
+      title: d?.title ?? '',
+      instructions: d?.instructions ?? null,
+      questions: ((d?.items ?? []) as any[]).map((it) => ({
+        questionType: it.question_type, prompt: it.prompt, options: it.options, answerKey: it.answer_key ?? {}, marks: Number(it.marks ?? 1),
+      })),
+    };
+  },
+
+  /** A pupil's own finished attempt: their answers, the right answers and the explanations, when allowed. */
+  async getMyQuizReview(attemptId: string): Promise<QuizReview> {
+    const { data, error } = await supabase.rpc('get_my_quiz_review', { p_attempt_id: attemptId });
+    if (error) throw new Error(`The answers could not be loaded: ${error.message}`);
+    const d = data as any;
+    if (!d?.available) return { available: false, reason: d?.reason ?? 'not_finished', from: d?.from ?? null };
+    return {
+      available: true,
+      items: ((d.items ?? []) as any[]).map((it) => ({
+        questionId: it.question_id, questionType: it.question_type, prompt: it.prompt, options: it.options,
+        correctOptionId: typeof it.correct_option_id === 'string' ? it.correct_option_id : null,
+        correct: typeof it.correct === 'boolean' ? it.correct : null,
+        explanation: it.explanation ?? null, myAnswer: it.my_answer ?? null, isCorrect: Boolean(it.is_correct),
+      })),
+    };
   },
 
   async publishQuiz(quizId: string): Promise<void> {

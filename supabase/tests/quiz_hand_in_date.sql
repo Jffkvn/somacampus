@@ -1,4 +1,4 @@
--- Quiz hand-in date (20261018000002). Rolled back; no real rows change.
+-- Quiz hand-in date (20261018000002; set through set_learning_quiz_homework_settings since 20261018000003). Rolled back; no real rows change.
 -- The class's teacher and the principal can set it; another teacher cannot.
 \set ON_ERROR_STOP on
 BEGIN;
@@ -32,7 +32,7 @@ END $f$;
 
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims', json_build_object('sub', (SELECT teacher_uid FROM qd), 'role', 'authenticated')::text, true);
-SELECT public.set_learning_quiz_due_date((SELECT quiz_id FROM qd), DATE '2026-10-23');
+SELECT public.set_learning_quiz_homework_settings((SELECT quiz_id FROM qd), DATE '2026-10-23', NULL, NULL, NULL);
 DO $t$ BEGIN
   IF (SELECT due_date FROM public.learning_quizzes WHERE id = (SELECT quiz_id FROM qd)) IS DISTINCT FROM DATE '2026-10-23' THEN
     RAISE EXCEPTION 'FAIL: the class teacher could not set the hand-in date';
@@ -42,13 +42,13 @@ END $t$;
 
 SELECT set_config('request.jwt.claims', json_build_object('sub', (SELECT other_uid FROM qd), 'role', 'authenticated')::text, true);
 DO $t$ BEGIN
-  PERFORM public.set_learning_quiz_due_date((SELECT quiz_id FROM qd), DATE '2026-10-30');
+  PERFORM public.set_learning_quiz_homework_settings((SELECT quiz_id FROM qd), DATE '2026-10-30', NULL, NULL, NULL);
   RAISE EXCEPTION 'FAIL: another teacher changed the hand-in date';
 EXCEPTION WHEN insufficient_privilege THEN RAISE NOTICE 'PASS: another teacher cannot change it';
 END $t$;
 
 SELECT set_config('request.jwt.claims', json_build_object('sub', (SELECT principal_uid FROM qd), 'role', 'authenticated')::text, true);
-SELECT public.set_learning_quiz_due_date((SELECT quiz_id FROM qd), NULL);
+SELECT public.set_learning_quiz_homework_settings((SELECT quiz_id FROM qd), NULL, NULL, NULL, NULL);
 DO $t$ BEGIN
   IF (SELECT due_date FROM public.learning_quizzes WHERE id = (SELECT quiz_id FROM qd)) IS NOT NULL THEN
     RAISE EXCEPTION 'FAIL: the principal could not clear the hand-in date';

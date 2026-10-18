@@ -118,7 +118,7 @@ export async function authorizeAndValidate(
   const schoolId = ids.schoolId;
 
   const roles = await store.getUserRoles(userId);
-  const teachingDraft = ['generate_worksheet', 'generate_assignment', 'generate_assignment_draft', 'read_term_plan', 'check_term_plan', 'read_lesson_notes', 'transcribe_lesson_note'].includes(action);
+  const teachingDraft = ['generate_worksheet', 'generate_quiz', 'generate_assignment', 'generate_assignment_draft', 'read_term_plan', 'check_term_plan', 'read_lesson_notes', 'transcribe_lesson_note'].includes(action);
   const staffRoles = ['teacher', 'admin', 'principal', 'director'];
   const match = roles.find((r) => r.school_id === schoolId && (!teachingDraft || staffRoles.includes(r.role_id)));
   if (!match) {
@@ -253,6 +253,28 @@ export async function authorizeAndValidate(
     // Longer plans are sent in parts; firstPage numbers the pages in this part.
     if (payload.firstPage !== undefined && (!Number.isInteger(payload.firstPage) || payload.firstPage < 1 || payload.firstPage > 8)) {
       throw new HttpError(400, 'INVALID_PLAN_PAGES', 'The page number is not valid.');
+    }
+    return { schoolId, roleId: match.role_id, teacherId: callerEmployeeId };
+  }
+
+  // Online quiz homework: a class and subject the caller teaches (or leadership), a topic,
+  // difficulty and 1–20 questions. The class's year (3 and up) is checked with the class itself.
+  if (action === 'generate_quiz') {
+    if (!callerEmployeeId && !roles.some((r) => r.school_id === schoolId && ['admin', 'principal'].includes(r.role_id))) {
+      throw new HttpError(403, 'STAFF_IDENTITY_REQUIRED', 'Your staff record is needed to prepare a quiz.');
+    }
+    if (!ids.classId || !ids.subjectId) throw new HttpError(400, 'QUIZ_CLASS_REQUIRED', 'Choose the class and subject first.');
+    if (!asString(payload.topic) || payload.topic.length > 200
+      || !['simple', 'standard', 'challenge'].includes(payload.difficulty)
+      || !Number.isInteger(payload.questionCount) || payload.questionCount < 1 || payload.questionCount > 20
+      || !['none', 'some'].includes(payload.trueFalse ?? 'none')) {
+      throw new HttpError(400, 'INVALID_QUIZ', 'Choose a topic, difficulty and 1–20 questions.');
+    }
+    if ((payload.note !== undefined && (typeof payload.note !== 'string' || payload.note.length > 300))
+      || (payload.objectiveId !== undefined && payload.objectiveId !== null && !asString(payload.objectiveId))
+      || (payload.avoid !== undefined && (!Array.isArray(payload.avoid) || payload.avoid.length > 25
+        || payload.avoid.some((a: unknown) => typeof a !== 'string' || a.length > 400)))) {
+      throw new HttpError(400, 'INVALID_QUIZ_OPTIONS', 'Check the learning goal and the optional note.');
     }
     return { schoolId, roleId: match.role_id, teacherId: callerEmployeeId };
   }

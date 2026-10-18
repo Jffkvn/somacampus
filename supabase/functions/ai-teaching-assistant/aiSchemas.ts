@@ -190,3 +190,26 @@ export const LessonNotesReadingEdgeSchema = z.object({
   text: z.string().max(6000),
   questions: z.array(z.string().trim().min(1).max(200)).max(10).optional(),
 }).strict();
+
+// Online quiz homework: multiple choice (four choices, one right) and true/false, each with a
+// short explanation the pupil sees after finishing. The teacher checks every question.
+const QuizChoiceText = z.string().trim().min(1).max(120);
+export const QuizQuestionEdgeSchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('mcq'),
+    prompt: z.string().trim().min(3).max(300),
+    choices: z.array(QuizChoiceText).length(4),
+    correct: z.number().int().min(0).max(3),
+    explanation: z.string().trim().min(3).max(300),
+  }).strict(),
+  z.object({
+    type: z.literal('truefalse'),
+    prompt: z.string().trim().min(3).max(300),
+    answer: z.boolean(),
+    explanation: z.string().trim().min(3).max(300),
+  }).strict(),
+]);
+export const QuizDraftEdgeSchema = z.object({
+  title: z.string().trim().min(2).max(120),
+  questions: z.array(QuizQuestionEdgeSchema).min(1).max(20),
+}).strict();

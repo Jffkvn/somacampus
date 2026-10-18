@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { FileText, FileDown, Printer, Sparkles, Save, RotateCcw, Upload } from 'lucide-react';
 import { useAuth } from '@/lib/authContext';
 import { useSchoolIdentity } from '@/lib/useSchoolIdentity';
@@ -30,6 +30,11 @@ export const WorksheetsPage: React.FC = () => {
   const { schoolId, fullName, role, user } = useAuth();
   const school = useSchoolIdentity();
   const [params] = useSearchParams();
+  const navigate = useNavigate();
+  // Opened from New homework → On paper: the class and subject come with it, and the saved
+  // worksheet can go straight back to the homework.
+  const forHomework = params.get('for') === 'homework';
+  const [savedResourceId, setSavedResourceId] = useState<string | null>(null);
   const [classLabel, setClassLabel] = useState('');
   const [teacherId, setTeacherId] = useState<string | null>(null);
   const [choices, setChoices] = useState<TeachingChoice[]>([]);
@@ -226,6 +231,7 @@ export const WorksheetsPage: React.FC = () => {
       const resource = await worksheetService.save(schoolId, fullName || 'Teacher', { level, subject: subject.trim() || 'General learning', topic: topic.trim() }, draft, reviewed);
       if (operationRef.current !== operation) return;
       setResources((rows) => [resource, ...rows]); setSavedKey(draftKey); setMessage('Saved to your school resource library.');
+      setSavedResourceId(resource.id);
     } catch (e) { if (operationRef.current === operation) setError(e instanceof Error ? e.message : 'Could not save the worksheet.'); }
     finally { if (operationRef.current === operation) setBusy(false); }
   };
@@ -319,6 +325,14 @@ export const WorksheetsPage: React.FC = () => {
 
     {error && <p role="alert" className="p-3 rounded-lg bg-critical-tint text-critical-text border border-critical-border">{error}</p>}
     {message && <p role="status" className="p-3 rounded-lg bg-surface-tint text-primary">{message}</p>}
+    {forHomework && savedResourceId && alreadySaved && (() => {
+      const c = choices.find((x) => `${x.classId}:${x.subjectId}` === choiceKey);
+      return c ? (
+        <Button type="button" onClick={() => navigate(`/teaching/assignments/new?classId=${encodeURIComponent(c.classId)}&subjectId=${encodeURIComponent(c.subjectId)}&resourceId=${encodeURIComponent(savedResourceId)}`)}>
+          Use this worksheet as homework
+        </Button>
+      ) : null;
+    })()}
     {draft && <Card><CardContent className="py-5 space-y-4">
       <h2 className="font-semibold text-lg flex gap-2 items-center"><FileText className="w-5 h-5 text-primary" />Check your worksheet</h2>
       <p className="text-sm text-text-muted">This is the sheet as it will print. Click any question to change it, or use the buttons under it. Any change needs a fresh check.</p>

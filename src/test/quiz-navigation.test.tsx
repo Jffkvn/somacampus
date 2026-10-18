@@ -13,7 +13,8 @@ vi.mock('../modules/learning/quizService', () => ({ quizService: {
   getQuizWithQuestions: mocks.getPack,
   startOrResumeAttempt: mocks.start,
   saveQuizDraft: mocks.save,
-  setDueDate: async () => {},
+  setHomeworkSettings: async () => {},
+  listReusableQuizzes: async () => [],
 } }));
 vi.mock('../lib/authContext', () => ({ useAuth: () => ({ schoolId: 'school', role: 'admin' }) }));
 vi.mock('../modules/auth/identity', () => ({ resolveMyEmployeeId: vi.fn() }));
@@ -93,7 +94,7 @@ it('completed pupil review shows the score without starting another attempt', as
   const app = mount(<StudentQuizPanel schoolId="school" studentId="pupil" quizId="quiz" />, '/quiz');
   await app.findByText('1 / 1', {}, { timeout: 500 });
   expect(mocks.start).not.toHaveBeenCalled();
-  expect(app.queryByText(/Retake Quiz/)).toBeNull();
+  expect(app.queryByText(/Try again/)).toBeNull();
 });
 
 it('a confirmed teacher save navigates without a discard warning', async () => {

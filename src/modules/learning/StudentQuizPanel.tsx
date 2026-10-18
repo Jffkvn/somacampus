@@ -9,6 +9,7 @@ import { Button } from '../../components/ui/Button';
 import { StatusPill } from '../../components/ui/StatusPill';
 import { AlertCircle, CheckCircle2, ListChecks } from 'lucide-react';
 import { quizService, type LearningQuiz, type QuizAttempt } from './quizService';
+import { QuizAnswersReview } from './QuizAnswersReview';
 import {
   scoreQuiz,
   isPassing,
@@ -296,16 +297,16 @@ export const StudentQuizPanel: React.FC<StudentQuizPanelProps> = ({
             </span>
           </CardTitle>
           <CardDescription>
-            {pack.quiz.instructions || 'Answer every question. Scores come from the answer key only.'}
+            {pack.quiz.instructions || 'Answer every question.'}
             {pack.quiz.passMark != null ? ` · Pass ${pack.quiz.passMark}` : ''}
-            {` · Attempt ${attempt?.attemptNo ?? 1}/${pack.quiz.maxAttempts}`}
+            {pack.quiz.maxAttempts > 1 ? ` · Try ${attempt?.attemptNo ?? 1} of ${pack.quiz.maxAttempts}` : ''}{pack.quiz.dueDate ? ` · Hand in by ${new Date(`${pack.quiz.dueDate}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : ''}
           </CardDescription>
         </div>
         {result ? (
           result.isPendingRelease ? (
-            <StatusPill status="info" label="submitted" />
+            <StatusPill status="info" label="Handed in" />
           ) : (
-            <StatusPill status={result.passed ? 'success' : 'critical'} label={result.passed ? 'passed' : 'not yet'} />
+            <StatusPill status={result.passed ? 'success' : 'critical'} label={pack.quiz.passMark == null ? 'Finished' : result.passed ? 'Passed' : 'Not passed yet'} />
           )
         ) : clockLeft != null ? (
           <StatusPill
@@ -313,7 +314,7 @@ export const StudentQuizPanel: React.FC<StudentQuizPanelProps> = ({
             label={`⏱ ${formatClock(clockLeft)}`}
           />
         ) : (
-          <StatusPill status="pending" label="in progress" />
+          <StatusPill status="pending" label="Not finished" />
         )}
       </CardHeader>
       <CardContent className="space-y-4">
@@ -337,9 +338,9 @@ export const StudentQuizPanel: React.FC<StudentQuizPanelProps> = ({
             />
             {result.isPendingRelease ? (
               <div className="space-y-1">
-                <p className="text-lg font-bold text-slate-900">Attempt Submitted</p>
+                <p className="text-lg font-bold text-slate-900">Handed in</p>
                 <p className="text-sm text-slate-600">
-                  Your answers have been securely recorded. Results will be released on{' '}
+                  Your answers are saved. You will see your mark on{' '}
                   <span className="font-semibold text-slate-800">
                     {new Date(result.releaseDate!).toLocaleString()}
                   </span>
@@ -351,11 +352,10 @@ export const StudentQuizPanel: React.FC<StudentQuizPanelProps> = ({
                 <p className="text-2xl font-bold text-slate-900">
                   {result.score} / {result.maxScore}
                 </p>
-                <p className="text-sm text-slate-500">
-                  Marked by answer key (deterministic). Progress ≠ completion until you review feedback.
-                </p>
+                <p className="text-sm text-slate-500">Your mark</p>
               </div>
             )}
+            {!result.isPendingRelease && attempt?.id && <QuizAnswersReview attemptId={attempt.id} />}
 
             {canRetake ? (
               <div className="pt-2">
@@ -366,12 +366,12 @@ export const StudentQuizPanel: React.FC<StudentQuizPanelProps> = ({
                   onClick={() => void handleRetake()}
                   className="mx-auto"
                 >
-                  {isSaving ? 'Starting attempt…' : `Retake Quiz (Attempt ${(attempt?.attemptNo ?? 1) + 1} of ${pack.quiz.maxAttempts})`}
+                  {isSaving ? 'Starting…' : `Try again (${(attempt?.attemptNo ?? 1) + 1} of ${pack.quiz.maxAttempts})`}
                 </Button>
               </div>
             ) : attempt && attempt.attemptNo >= pack.quiz.maxAttempts ? (
               <p className="text-xs text-slate-500 font-medium pt-2">
-                All allowed attempts ({pack.quiz.maxAttempts}) have been completed.
+                {pack.quiz.maxAttempts > 1 ? `You have used all ${pack.quiz.maxAttempts} tries.` : ''}
               </p>
             ) : null}
           </div>
@@ -384,7 +384,7 @@ export const StudentQuizPanel: React.FC<StudentQuizPanelProps> = ({
                 <div key={q.id} className="py-3 border-b border-slate-100 last:border-b-0">
                   <p className="text-sm font-semibold text-slate-800 mb-2">
                     {idx + 1}. {q.prompt}
-                    <span className="ml-2 text-xs font-normal text-slate-400">{item.marks} mark(s)</span>
+                    <span className="ml-2 text-xs font-normal text-slate-400">{item.marks} {Number(item.marks) === 1 ? 'mark' : 'marks'}</span>
                   </p>
 
                   {q.questionType === 'mcq' &&
@@ -486,7 +486,7 @@ export const StudentQuizPanel: React.FC<StudentQuizPanelProps> = ({
             <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
               <p className="text-xs text-slate-400">
                 {preview
-                  ? `Preview score is informational — final score is recorded on submit.`
+                  ? 'You can save and finish later.'
                   : ''}
               </p>
               <div className="flex gap-2">
@@ -499,7 +499,7 @@ export const StudentQuizPanel: React.FC<StudentQuizPanelProps> = ({
                   disabled={isSaving || attempt?.state !== 'draft'}
                   onClick={() => void submit()}
                 >
-                  Submit quiz
+                  Hand in
                 </Button>
               </div>
             </div>
