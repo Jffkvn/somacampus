@@ -114,7 +114,7 @@ Say: *"Teachers record a lesson in under a minute, and you see it on your page s
 - Everything carries the school's own name, logo and colours. SomaCampus is the service behind it.
 - The school's information is private and secure.
 - Start with staff, fees and timetables, then add families when ready.
-- For cost, phones and WhatsApp, see `docs/plans/future-pupils-parents-and-notifications.md`.
+- For cost, phones and WhatsApp, see `docs/future-plans/pupils-parents-and-notifications.md`.
 
 ---
 
