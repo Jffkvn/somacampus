@@ -56,9 +56,8 @@ export const NAVIGATION_CONFIG: NavGroup[] = [
       { label: 'My Classes', href: '/teacher/classes', roles: ['teacher', 'admin'] },
       { label: 'Today’s teaching', href: '/teaching/lessons', roles: ['admin', 'principal'] },
       { label: 'My Online Lessons', href: '/teaching/online', roles: ['teacher', 'admin', 'principal'], online: true },
-      { label: 'Homework', href: '/teaching/assignments', roles: ['teacher', 'admin'] },
+      { label: 'Homework', href: '/teaching/assignments', roles: ['teacher', 'admin', 'principal'] },
       { label: 'Worksheets', href: '/teaching/worksheets', roles: ['teacher', 'admin', 'principal'] },
-      { label: 'Quizzes', href: '/teaching/quizzes', roles: ['teacher', 'admin', 'principal'] },
       { label: 'Resource Library', href: '/teaching/resources', roles: ['teacher', 'admin', 'principal'] },
       { label: 'Supply Requests', href: '/inventory/request', roles: ['teacher', 'admin', 'principal'] },
     ],
@@ -105,6 +104,7 @@ export const NAVIGATION_CONFIG: NavGroup[] = [
       { label: 'All Students', href: '/students' },
       { label: 'Admit Student', href: '/students/new', roles: ['admin', 'principal'] },
       { label: 'Attendance Roster', href: '/students/attendance' },
+      { label: 'Pupil & Parent Sign-ins', href: '/students/sign-ins' },
     ],
   },
   {
@@ -148,7 +148,8 @@ export const NAVIGATION_CONFIG: NavGroup[] = [
     icon: GraduationCap,
     roles: ['student'],
     subItems: [
-      { label: 'My Online Learning', href: '/student/home', roles: ['student'] },
+      { label: 'My homework', href: '/student/today', roles: ['student'] },
+      { label: 'My Online Learning', href: '/student/home', roles: ['student'], online: true },
     ],
   },
   {

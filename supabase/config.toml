@@ -422,3 +422,7 @@ verify_jwt = true
 [functions.staff-accounts]
 enabled = true
 verify_jwt = true
+
+[functions.family-accounts]
+enabled = true
+verify_jwt = true

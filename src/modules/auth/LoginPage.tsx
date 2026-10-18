@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../lib/authContext';
 import { SomaCampusLogo } from '../../components/brand/SomaCampusLogo';
 import { Button } from '../../components/ui/Button';
-import { Lock, Mail, AlertCircle, ArrowRight, ShieldCheck } from 'lucide-react';
+import { Lock, User, AlertCircle, ArrowRight, ShieldCheck } from 'lucide-react';
+import { toSignInEmail } from '../../lib/signInUsername';
 
 interface QuickPersona {
   role: string;
@@ -61,7 +62,7 @@ const QUICK_PERSONAS: QuickPersona[] = [
 /** Supabase's sign-in errors, in words for school staff. */
 export function signInErrorText(message: string): string {
   if (/banned/i.test(message)) return 'Your sign-in has been turned off. Ask your school office.';
-  if (/invalid login credentials/i.test(message)) return 'The email or password is not right. Check them and try again.';
+  if (/invalid login credentials/i.test(message)) return 'The username or password is not right. Check them against the sign-in slip and try again.';
   if (/fetch|network/i.test(message)) return 'SomaCampus could not be reached. Check the internet connection and try again.';
   return message;
 }
@@ -80,7 +81,8 @@ export const LoginPage: React.FC = () => {
     setErrorMsg(null);
     setIsLoading(true);
 
-    const res = await signIn(email, password);
+    // Email, a parent's phone number, or a pupil's admission number.
+    const res = await signIn(toSignInEmail(email), password);
     setIsLoading(false);
 
     if (res.error) {
@@ -123,7 +125,7 @@ export const LoginPage: React.FC = () => {
           <div className="mb-6">
             <h2 className="text-xl font-bold text-ink">Sign in to your account</h2>
             <p className="text-xs text-text-muted mt-1">
-              Authenticate against your school directory
+              Use the details on your sign-in slip
             </p>
           </div>
 
@@ -137,16 +139,19 @@ export const LoginPage: React.FC = () => {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-xs font-semibold text-ink mb-1.5">
-                School Email Address
+                Email, phone number or admission number
               </label>
               <div className="relative">
-                <Mail className="w-4 h-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <User className="w-4 h-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
-                  type="email"
+                  type="text"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@somacampus.ug"
+                  placeholder="As written on your sign-in slip"
                   className="w-full pl-10 pr-4 py-2.5 text-xs rounded-xl border border-line-field bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary font-medium text-ink"
                 />
               </div>
@@ -154,7 +159,7 @@ export const LoginPage: React.FC = () => {
 
             <div>
               <label className="block text-xs font-semibold text-ink mb-1.5">
-                Security Password
+                Password
               </label>
               <div className="relative">
                 <Lock className="w-4 h-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -182,7 +187,7 @@ export const LoginPage: React.FC = () => {
               </Button>
             </div>
             <p className="text-[11px] text-text-muted text-center">
-              Forgot your password? Ask your school office to reset it.
+              Forgot your password? Pupils: ask your class teacher, or your parent can reset it. Staff and parents: ask the school office.
             </p>
           </form>
 

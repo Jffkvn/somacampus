@@ -222,13 +222,13 @@ describe('A3 AssignmentCreatePage identity resolution', () => {
   });
 
   const fillAndPublish = async () => {
-    fireEvent.change(screen.getByPlaceholderText(/Fractions Intro Practice/i), {
+    fireEvent.change(screen.getByPlaceholderText(/Fractions practice/i), {
       target: { value: 'Fractions Practice' },
     });
-    fireEvent.change(screen.getByPlaceholderText(/Detail the pages/i), {
+    fireEvent.change(screen.getByPlaceholderText(/Exercise 4B/i), {
       target: { value: 'Complete all questions.' },
     });
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Publish Assignment/i })); });
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Publish homework/i })); });
   };
 
   it('uses the resolved employee id in the create payload (never the demo UUID)', async () => {
@@ -239,7 +239,7 @@ describe('A3 AssignmentCreatePage identity resolution', () => {
     );
     await waitFor(() => expect(mocks.mockResolve).toHaveBeenCalledWith(SCHOOL_ID));
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: /Publish Assignment/i })).toBeEnabled()
+      expect(screen.getByRole('button', { name: /Publish homework/i })).toBeEnabled()
     );
     await fillAndPublish();
     await waitFor(() => expect(mocks.createAssignment).toHaveBeenCalled());
@@ -291,11 +291,11 @@ describe('A3 AssignmentCreatePage identity resolution', () => {
     expect(generated.stageNumber).toBe(5);
     expect(mocks.getTeachingCurriculum).toHaveBeenCalledWith(SCHOOL_ID, CLASS_ID, SUBJECT_ID);
     // Changing questions resets approval. Finish edits first, then confirm review.
-    fireEvent.change(screen.getByPlaceholderText(/Fractions Intro Practice/i), { target: { value: 'Reviewed AI Fractions Practice' } });
-    fireEvent.change(screen.getByPlaceholderText(/Detail the pages/i), { target: { value: 'Reviewed AI questions.' } });
-    expect(screen.getByRole('button', { name: /Publish Assignment/i })).toBeDisabled();
-    fireEvent.click(screen.getByLabelText(/I have reviewed, adapted, and approved/i));
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Publish Assignment/i })); });
+    fireEvent.change(screen.getByPlaceholderText(/Fractions practice/i), { target: { value: 'Reviewed AI Fractions Practice' } });
+    fireEvent.change(screen.getByPlaceholderText(/Exercise 4B/i), { target: { value: 'Reviewed AI questions.' } });
+    expect(screen.getByRole('button', { name: /Publish homework/i })).toBeDisabled();
+    fireEvent.click(screen.getByLabelText(/I have checked this homework/i));
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Publish homework/i })); });
     await waitFor(() => expect(mocks.createAssignment).toHaveBeenCalled());
     const payload = mocks.createAssignment.mock.calls[0][0];
     expect(payload.aiDraftApprovedBy).toBe(TEACHER_ID);
@@ -306,14 +306,14 @@ describe('A3 AssignmentCreatePage identity resolution', () => {
 
   it('resolves a fresh institutional identity after switching users in the same school', async () => {
     const view = render(<MemoryRouter initialEntries={[entry]}><AssignmentCreatePage /></MemoryRouter>);
-    await waitFor(() => expect(screen.getByRole('button', { name: /Publish Assignment/i })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: /Publish homework/i })).toBeEnabled());
     const nextTeacher = 'ffffffff-ffff-ffff-ffff-ffffffffffff';
     authState.userId = 'user-2';
     mocks.mockResolve.mockResolvedValue(nextTeacher);
     mocks.allocationRows = mocks.allocationRows.map((row) => ({ ...row, teacher_id: nextTeacher }));
     view.rerender(<MemoryRouter initialEntries={[entry]}><AssignmentCreatePage /></MemoryRouter>);
     await waitFor(() => expect(mocks.mockResolve).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(screen.getByRole('button', { name: /Publish Assignment/i })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: /Publish homework/i })).toBeEnabled());
     await fillAndPublish();
     await waitFor(() => expect(mocks.createAssignment).toHaveBeenCalled());
     expect(mocks.createAssignment.mock.calls[0][0].teacherId).toBe(nextTeacher);
@@ -327,9 +327,9 @@ describe('A3 AssignmentCreatePage identity resolution', () => {
       </MemoryRouter>
     );
     await waitFor(() =>
-      expect(screen.getByText(/sign in \/ resolve identity|resolve.*identity|sign in to resolve/i)).toBeInTheDocument()
+      expect(screen.getByText(/staff record could not be found/i)).toBeInTheDocument()
     );
-    expect(screen.getByRole('button', { name: /Publish Assignment/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Publish homework/i })).toBeDisabled();
     await fillAndPublish().catch(() => undefined);
     expect(mocks.createAssignment).not.toHaveBeenCalled();
   });
@@ -359,7 +359,7 @@ describe('A3 AssignmentCreatePage identity resolution', () => {
         screen.getAllByText(/Teaching context|select.*class.*subject|Choose class|Choose subject/i).length
       ).toBeGreaterThan(0)
     );
-    expect(screen.getByRole('button', { name: /Publish Assignment/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Publish homework/i })).toBeDisabled();
     expect(mocks.createAssignment).not.toHaveBeenCalled();
     expect(document.body.textContent).not.toContain(DEMO_CLASS_ID);
   });

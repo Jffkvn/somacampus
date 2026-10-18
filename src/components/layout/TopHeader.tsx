@@ -6,6 +6,7 @@ import { cn } from '../../lib/utils';
 import {
   notificationService,
   resolveMyPersonId,
+  notificationLine,
   type NotificationItem,
 } from '../../modules/notifications/notificationService';
 
@@ -204,22 +205,24 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                     You're all caught up — no notifications.
                   </p>
                 ) : (
-                  feed.slice(0, 8).map((n) => (
-                    <div
-                      key={n.id}
-                      className={cn(
-                        'px-4 py-2.5 border-b border-slate-50 last:border-0',
-                        n.unread ? 'bg-surface-tint/60' : 'bg-white'
-                      )}
-                    >
-                      <p className={cn('text-xs', n.unread ? 'font-semibold text-ink' : 'text-text-muted')}>
-                        {n.title}
-                      </p>
-                      <p className="text-[10px] text-text-muted mt-0.5">
-                        {n.createdAt ? new Date(n.createdAt).toLocaleDateString() : ''}
-                      </p>
-                    </div>
-                  ))
+                  feed.slice(0, 8).map((n) => {
+                    const line = notificationLine(n, currentRole);
+                    const body = (
+                      <>
+                        <p className={cn('text-xs', n.unread ? 'font-semibold text-ink' : 'text-text-muted')}>
+                          {line.title}
+                        </p>
+                        {line.detail && <p className="text-xs text-ink/80 mt-0.5">{line.detail}</p>}
+                        <p className="text-[10px] text-text-muted mt-0.5">
+                          {n.createdAt ? new Date(n.createdAt).toLocaleDateString() : ''}
+                        </p>
+                      </>
+                    );
+                    const cls = cn('block px-4 py-2.5 border-b border-slate-50 last:border-0', n.unread ? 'bg-surface-tint/60' : 'bg-white');
+                    return line.link
+                      ? <Link key={n.id} to={line.link} onClick={() => setShowBell(false)} className={cn(cls, 'hover:bg-surface-tint')}>{body}</Link>
+                      : <div key={n.id} className={cls}>{body}</div>;
+                  })
                 )}
               </div>
               <Link

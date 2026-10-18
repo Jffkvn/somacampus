@@ -68,3 +68,36 @@ Owner decision: the admin or principal creates staff logins in SomaCampus; no em
 - Migration `20261018000001_staff_sign_in` (applied live, proof `supabase/tests/staff_sign_in.sql`, 12 PASS): `staff_sign_in_events`, server-only `attach_staff_sign_in`, and a trigger so `people.auth_user_id` cannot be set or changed from the app (an admin could previously have linked their own login to another staff record).
 - Verified end to end on the local copy against the live test database: create → slip → first sign-in gate → own password → Today; reset (old passwords stop working); teacher refused; turned-off login refused with a plain message. Test record left in the test school: staff "QA Sign-in Test" (qa.signin@somacampus.test), sign-in turned off.
 - Public sign-ups are off in Supabase Auth (owner, 18 October).
+
+## Homework and online quizzes in one place (18 October 2026, branch `feat/homework-online-quizzes`, not pushed)
+
+Owner decision: quizzes are online homework for pupils from Year 3, set from Homework; plain modern English, no "diagnostic", "deterministic", "physical class / online offering" or "evidence track".
+
+- Homework page: tabs "On paper" and "Online quizzes" (the quiz list, with Try it, Results, Publish, Archive). "Quizzes" removed from the menu; `/teaching/quizzes` opens the Online quizzes tab. Homework now in the principal's menu too.
+- New homework: "How will pupils do it?" On paper / Online quiz. Online quiz is greyed out below Year 3 (`onlineHomework.ts`, KG never) and goes to the quiz editor with class, subject, title and hand-in date filled in. "Does it count towards marks?" replaces the evidence-track wording.
+- Quiz editor: only the teacher's own classes and subjects (unchanged rule; the test school's Sarah only has Year 2 Test assigned, which is why her lists looked thin); "Online course" choice only when the school teaches online; hand-in date; pass mark, time limit, tries and order under "More options"; refuses a class below Year 3. Fixed a groups (streams) query that asked for a column that does not exist.
+- Migration `20261018000002_quiz_hand_in_date` (applied live, proof `supabase/tests/quiz_hand_in_date.sql`, 3 PASS): `learning_quizzes.due_date` and `set_learning_quiz_due_date` (the class's teacher or leadership). Pupils see "Hand in by" on their quiz list.
+- Pupils from Year 3 still need sign-ins to take quizzes: to build at onboarding (same login-slip approach as staff).
+
+## AI-made quizzes and homework (18 October 2026, same branch, not pushed)
+
+Owner decisions: the AI writes the quiz from the teacher's scope (like worksheets); multiple choice with four close choices (wrong ones are real pupil mistakes) and optional true/false; marked instantly; pupils see the right answer and a short "why" straight after finishing, or after the hand-in date if the teacher chooses; checked quizzes reusable by teachers of the same subject and year.
+
+- Quiz editor: "Make the questions with AI" (topic, optional Cambridge goal, difficulty, 5/10/15/20, multiple choice or with some true/false, anything else); "Swap" one question; "Why" field per question; "Ready-made by teachers in your school" (same subject and year, checked and published) copies into a new draft; "I have checked every question…" required to publish; "Show pupils the answers: straight after they finish / after the hand-in date"; AI quizzes shuffle the choices.
+- AI function `generate_quiz` (deployed): teacher of the class and subject or leadership; Year 3 and up only; the server drops questions with repeated choices and moves the right answer to a random place. Tested live: 5 fractions questions in 21 s, all correct, distractors such as 3/7 for 2/3 + 1/4; swap in 8 s.
+- Pupils: mark straight away, then each question with their answer, the right answer and why (`QuizAnswersReview`); plain words on the quiz page ("Hand in").
+- Paper homework: New homework → On paper → "Make a worksheet with AI" opens the worksheet maker for that class; after saving, "Use this worksheet as homework" links it back.
+- Migration `20261018000003_ai_quizzes` (applied live; proof `supabase/tests/ai_quizzes.sql`, 9 PASS, and `quiz_hand_in_date.sql` 3 PASS): `reveal_answers`, `ai_drafted`, `ai_checked_by/at`, a constraint refusing to publish an unchecked AI quiz, `set_learning_quiz_homework_settings` (replaces `set_learning_quiz_due_date`), `get_my_quiz_review`, `list_reusable_quizzes`, `get_reusable_quiz_questions`, `class_year_number`.
+- Fixed during testing: publishing a new quiz saved its questions twice (now saves once, then publishes).
+- Test data left: published "Adding Fractions" (Stage 5 Mathematics, AI-made, checked) with one attempt by the test pupil (3/5); an archived 10-question copy from the double-save bug.
+
+## Pupil and parent sign-ins, pupil home, quiz notifications (18 October 2026, branch `feat/pupil-parent-sign-ins`, not pushed)
+
+- Students → "Pupil & Parent Sign-ins": the class teacher (their class) or the office creates sign-ins for pupils from Year 3 (username = admission number, password like "lion-472", kept) and parents (username = phone number or email, password like "mango-river-47", may change). One printable sheet of cut-out slips per family, or "Send on WhatsApp" (opens the teacher's WhatsApp, sent by hand). New password for a pupil or parent in one tap. Edge function `family-accounts`; logins for phone and admission number use internal `.invalid` addresses (no mail is ever sent).
+- Sign-in page: one box for email, phone number or admission number.
+- Parents: on their page, each child's online quizzes with "Start it with Amari" (the child does it on the parent's phone; recorded as the child's), marks and answers, and "New password for Amari". Note to choose their own password while using the school's.
+- Pupils land on "Hello, Brian!": what is due first in big buttons, then finished quizzes with marks and "See answers". Menu: "My homework" only (online learning only if the school teaches online).
+- Quiz screen: one question at a time with Back / Next, progress, numbered circles, big answer buttons; warning before handing in with unanswered questions. Fractions shown stacked (top number over bottom number) everywhere pupils see them and in teachers' try-it and preview.
+- Bell: "New quiz", "Quiz due tomorrow" (sent daily at 16:00 Kampala by pg_cron), "Quiz marked" (to parents, with the mark). Parents see the child's first name; tapping opens the quiz.
+- Migrations `20261019000001_pupil_parent_sign_ins`, `20261019000002_parent_quiz_read_speed` (applied live; proof `supabase/tests/pupil_parent_sign_ins.sql`, 11 PASS; earlier quiz proofs still pass). Pupil quiz page now finds the pupil by their sign-in (it used email, which new pupils do not have).
+- Test data in the test school: Stage 5 pupils and Amina Kato's mother have sign-ins; quiz "Times tables check" (Stage 5 Maths) with attempts by Amina and Amari; Brian did "Adding Fractions".

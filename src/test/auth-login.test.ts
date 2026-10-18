@@ -14,7 +14,7 @@ describe('SomaCampus Live Authentication & Role Landing Verification', () => {
     { role: 'admin', email: 'admin@somacampus.ug', expectedLanding: '/admin/overview' },
     { role: 'bursar', email: 'bursar@somacampus.ug', expectedLanding: '/fees' },
     { role: 'parent', email: 'parent@somacampus.ug', expectedLanding: '/parent/home' },
-    { role: 'student', email: 'student@somacampus.ug', expectedLanding: '/student/home' },
+    { role: 'student', email: 'student@somacampus.ug', expectedLanding: '/student/today' },
   ] as const;
 
   for (const acc of accounts) {

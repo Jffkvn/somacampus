@@ -12,6 +12,9 @@ import { ModulePlaceholder } from './components/ui/ModulePlaceholder';
 import { LoginPage } from './modules/auth/LoginPage';
 import { LessonCockpitPage } from './modules/teaching/LessonCockpitPage';
 import { StudentDirectoryPage } from './modules/students/StudentDirectoryPage';
+import { FamilySignInsPage } from './modules/students/FamilySignInsPage';
+import { PupilHomePage } from './modules/learning/PupilHomePage';
+import { ParentChildQuizPage } from './modules/parent/ParentChildQuizPage';
 import { StudentDetailPage } from './modules/students/StudentDetailPage';
 import { AdmitStudentPage } from './modules/admissions/AdmitStudentPage';
 import { AdmissionsQueuePage } from './modules/admissions/AdmissionsQueuePage';
@@ -45,7 +48,6 @@ import { ExamMarkEntryPage } from './modules/learning/ExamMarkEntryPage';
 import { ExamSittingCreatePage } from './modules/learning/ExamSittingCreatePage';
 import { IssuedReportPage } from './modules/learning/IssuedReportPage';
 import { ExamPaperBuilderPage } from './modules/learning/ExamPaperBuilderPage';
-import { TeacherQuizzesPage } from './modules/learning/TeacherQuizzesPage';
 import { QuizEditorPage } from './modules/learning/QuizEditorPage';
 import { ResultsSlipDocument } from './modules/learning/ResultsSlipDocument';
 import { SchoolCalendarPage } from './modules/calendar/SchoolCalendarPage';
@@ -74,7 +76,7 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#002b36]">
-        <LoadingState label="Verifying institutional session..." className="text-white bg-transparent border-0" />
+        <LoadingState label="Signing you in..." className="text-white bg-transparent border-0" />
       </div>
     );
   }
@@ -416,14 +418,7 @@ const appRouter = createBrowserRouter(createRoutesFromElements(
               <RequireAccess path="/teaching/worksheets"><WorksheetsPage /></RequireAccess>
             }
           />
-          <Route
-            path="teaching/quizzes"
-            element={
-              <RequireAccess path="/teaching/quizzes">
-                <TeacherQuizzesPage />
-              </RequireAccess>
-            }
-          />
+          <Route path="teaching/quizzes" element={<Navigate to="/teaching/assignments?tab=online" replace />} />
           <Route
             path="teaching/quizzes/new"
             element={
@@ -447,6 +442,7 @@ const appRouter = createBrowserRouter(createRoutesFromElements(
           {/* Static segment outranks :studentId in RRv7 ranking; declared
               first for clarity. Leadership-gated (admin/principal). */}
           <Route path="students/new" element={<RequireAccess path="/students/new"><AdmitStudentPage /></RequireAccess>} />
+          <Route path="students/sign-ins" element={<RequireAccess path="/students"><FamilySignInsPage /></RequireAccess>} />
           <Route path="students/:studentId" element={<StudentDetailPage />} />
           {/* Reception admissions queue — top-level (reception workflow,
               not system admin). Leadership-gated like an admin route. */}
@@ -547,6 +543,24 @@ const appRouter = createBrowserRouter(createRoutesFromElements(
             element={
               <RequireAccess path="/student/home">
                 <StudentOnlineHomePage />
+              </RequireAccess>
+            }
+          />
+          {/* "Start it with Amari": a child's quiz on the parent's phone. */}
+          <Route
+            path="parent/quiz/:studentId/:quizId"
+            element={
+              <RequireAccess path="/parent/home">
+                <ParentChildQuizPage />
+              </RequireAccess>
+            }
+          />
+          {/* The pupil's home: what is due first. */}
+          <Route
+            path="student/today"
+            element={
+              <RequireAccess path="/student/home">
+                <PupilHomePage />
               </RequireAccess>
             }
           />

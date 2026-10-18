@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useParams, useSearchParams, Link } from 'react-router-dom';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { useAuth } from '../../lib/authContext';
-import { resolveStudentId } from './learningCockpitService';
+import { resolveMyStudentId } from './learningCockpitService';
 import { StudentQuizPanel } from './StudentQuizPanel';
 import { LoadingState } from '../../components/ui/LoadingState';
 
@@ -16,17 +16,17 @@ export const StudentQuizPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!user?.email) {
-      setError('Sign in as a learner to take this quiz.');
+    if (!user?.id) {
+      setError('Sign in to do this quiz.');
       return;
     }
-    resolveStudentId(user.email)
+    resolveMyStudentId(user.id)
       .then(setStudentId)
       .catch((e) => {
         console.error(e);
-        setError('We could not identify your learner account.');
+        setError('Your pupil record was not found. Ask your class teacher.');
       });
-  }, [user?.email]);
+  }, [user?.id]);
 
   if (!schoolId || !quizId) {
     return <LoadingState label="Loading quiz..." />;
@@ -34,9 +34,9 @@ export const StudentQuizPage: React.FC = () => {
   if (error || !studentId) {
     return (
       <div className="space-y-4">
-        <PageHeader eyebrow="Assessments" title="Quiz" />
+        <PageHeader eyebrow="Homework" title="Online quiz" />
         <p className="text-sm text-rose-700">{error ?? 'Unavailable'}</p>
-        <Link to="/student/home" className="text-sm font-semibold text-primary hover:underline">
+        <Link to="/student/today" className="text-sm font-semibold text-primary hover:underline">
           Back to home
         </Link>
       </div>
@@ -46,9 +46,9 @@ export const StudentQuizPage: React.FC = () => {
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
       <PageHeader
-        eyebrow="Assessments"
-        title="Quiz"
-        description="Deterministic answer-key scoring. No AI marks."
+        eyebrow="Homework"
+        title="Online quiz"
+        description="Answer every question, then press Hand in. You see your mark straight away."
       />
       <StudentQuizPanel
         schoolId={schoolId}
@@ -57,7 +57,7 @@ export const StudentQuizPage: React.FC = () => {
         attemptId={attemptId}
       />
       <Link
-        to="/student/home"
+        to="/student/today"
         className="text-sm font-semibold text-primary hover:underline"
       >
         Back to home

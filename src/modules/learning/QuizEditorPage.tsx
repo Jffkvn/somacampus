@@ -1,5 +1,7 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useSchoolIdentity } from '../../lib/useSchoolIdentity';
+import { canSetOnlineQuiz, ONLINE_QUIZ_FROM_YEAR } from '../teaching/onlineHomework';
 import { useUnsavedChangesGuard } from '../../lib/useUnsavedChangesGuard';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../../components/ui/Card';
@@ -20,6 +22,9 @@ import {
   type MatchingPair,
 } from './quizDomain';
 import { quizService } from './quizService';
+import { MathText } from '../../components/ui/MathText';
+import { quizAiService, QUIZ_QUESTION_COUNTS } from './quizAiService';
+import { teachingCurriculumService } from '../curriculum/teachingCurriculumService';
 import {
   ArrowLeft,
   Plus,
@@ -30,11 +35,15 @@ import {
   AlertCircle,
   Eye,
   Save,
+  Sparkles,
+  RefreshCw,
+  Copy,
 } from 'lucide-react';
 
 interface ClassOption {
   id: string;
   name: string;
+  stage_level?: string | null;
 }
 
 interface SubjectOption {
@@ -57,6 +66,7 @@ interface AllocPair {
   subjectId: string;
   className: string;
   subjectName: string;
+  stageLevel?: string | null;
 }
 
 function isoToLocalDateTimeInput(iso: string | null | undefined): string {
@@ -78,16 +88,38 @@ export const QuizEditorPage: React.FC = () => {
   const { quizId } = useParams<{ quizId: string }>();
   const { schoolId, role } = useAuth();
   const isLeadership = role === 'admin' || role === 'principal';
+  const [searchParams] = useSearchParams();
+  const { features } = useSchoolIdentity();
 
   const isEditing = Boolean(quizId);
 
   // Form State
-  const [title, setTitle] = useState('');
+  // A new quiz started from Homework arrives with its class, subject, hand-in date and title.
+  const [title, setTitle] = useState(quizId ? '' : searchParams.get('title') ?? '');
+  const [dueDate, setDueDate] = useState(quizId ? '' : searchParams.get('due') ?? '');
+  const [showMoreOptions, setShowMoreOptions] = useState(false);
+  // When pupils see the right answers and explanations (owner default: straight after they finish).
+  const [revealAnswers, setRevealAnswers] = useState<'after_finish' | 'after_due'>('after_finish');
+  // Drafted with AI (or copied from another class): a teacher must tick that they checked it.
+  const [aiDrafted, setAiDrafted] = useState(false);
+  const [aiChecked, setAiChecked] = useState(false);
+  // "Make it with AI": the scope the teacher chooses, like worksheets.
+  const [aiTopic, setAiTopic] = useState('');
+  const [aiObjectiveId, setAiObjectiveId] = useState('');
+  const [aiDifficulty, setAiDifficulty] = useState<'simple' | 'standard' | 'challenge'>('standard');
+  const [aiCount, setAiCount] = useState<number>(10);
+  const [aiTrueFalse, setAiTrueFalse] = useState<'none' | 'some'>('none');
+  const [aiNote, setAiNote] = useState('');
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [swapping, setSwapping] = useState<number | null>(null);
+  const [goals, setGoals] = useState<Array<{ id: string; code: string; title: string }>>([]);
+  const [reusable, setReusable] = useState<Array<{ quizId: string; title: string; className: string; madeBy: string | null; questionCount: number }>>([]);
   const [instructions, setInstructions] = useState('');
   const [contextType, setContextType] = useState<'class' | 'online'>('class');
-  const [classId, setClassId] = useState('');
-  const [subjectId, setSubjectId] = useState('');
-  const [streamId, setStreamId] = useState('');
+  const [classId, setClassId] = useState(quizId ? '' : searchParams.get('classId') ?? '');
+  const [subjectId, setSubjectId] = useState(quizId ? '' : searchParams.get('subjectId') ?? '');
+  const [streamId, setStreamId] = useState(quizId ? '' : searchParams.get('streamId') ?? '');
   const [onlineOfferingId, setOnlineOfferingId] = useState('');
   const [passMark, setPassMark] = useState<number | ''>('');
   const [timeLimitMinutes, setTimeLimitMinutes] = useState<number | ''>('');
@@ -138,7 +170,7 @@ export const QuizEditorPage: React.FC = () => {
         // Scope classes & subjects based on role
         if (isLeadership) {
           const [clsRes, subRes] = await Promise.all([
-            supabase.from('classes').select('id, name').eq('school_id', schoolId).order('name'),
+            supabase.from('classes').select('id, name, stage_level').eq('school_id', schoolId).order('name'),
             supabase.from('subjects').select('id, name').eq('school_id', schoolId).order('name'),
           ]);
           setClasses((clsRes.data ?? []) as ClassOption[]);
@@ -148,13 +180,13 @@ export const QuizEditorPage: React.FC = () => {
           try {
             const empId = await resolveMyEmployeeId(schoolId);
             if (!empId) {
-              setError('Could not resolve your staff employee record in this school. Please contact an administrator.');
+              setError('Your staff record could not be found for this school. Ask the school office.');
               return;
             }
             const today = new Date().toISOString().slice(0, 10);
             const { data: allocRows, error: allocErr } = await supabase
               .from('teaching_allocations')
-              .select('class_id, subject_id, classes(id, name), subjects(id, name)')
+              .select('class_id, subject_id, classes(id, name, stage_level), subjects(id, name)')
               .eq('school_id', schoolId)
               .eq('teacher_id', empId)
               .in('status', ['approved', 'active'])
@@ -173,18 +205,19 @@ export const QuizEditorPage: React.FC = () => {
                   subjectId: String(row.subject_id),
                   className: String(c?.name ?? row.class_id),
                   subjectName: String(s?.name ?? row.subject_id),
+                  stageLevel: c?.stage_level ?? null,
                 });
               }
             }
 
             if (pairs.length === 0) {
-              setError('No active teaching allocations found for your account. You must be allocated to a class and subject to author quizzes.');
+              setError('You have no classes assigned yet. Ask the school office to assign your classes and subjects.');
               return;
             }
 
             setAllocations(pairs);
             const uniqueClasses = Array.from(
-              new Map(pairs.map((p) => [p.classId, { id: p.classId, name: p.className }])).values(),
+              new Map(pairs.map((p) => [p.classId, { id: p.classId, name: p.className, stage_level: p.stageLevel }])).values(),
             ).sort((a, b) => a.name.localeCompare(b.name));
 
             setClasses(uniqueClasses);
@@ -199,7 +232,7 @@ export const QuizEditorPage: React.FC = () => {
         if (quizId) {
           const loaded = await quizService.getStaffQuizDetails(quizId);
           if (!loaded) {
-            setError('Quiz not found or unauthorized.');
+            setError('This quiz was not found, or it is not one of yours.');
             return;
           }
           const q = loaded.quiz;
@@ -221,6 +254,10 @@ export const QuizEditorPage: React.FC = () => {
           setShuffleQuestions(Boolean(q.shuffleQuestions));
           setShuffleOptions(Boolean(q.shuffleOptions));
           setReleaseResultsAt(isoToLocalDateTimeInput(q.releaseResultsAt));
+          setDueDate(q.dueDate ?? '');
+          setRevealAnswers(q.revealAnswers);
+          setAiDrafted(q.aiDrafted);
+          setAiChecked(Boolean(q.aiCheckedAt));
           setIsPublished(Boolean(q.isPublished));
 
           // Check if ANY attempt exists (draft or scored) to freeze questions
@@ -268,14 +305,13 @@ export const QuizEditorPage: React.FC = () => {
       .from('streams')
       .select('id, name')
       .eq('class_id', classId)
-      .eq('school_id', schoolId)
       .order('name')
       .then(({ data, error }) => {
         if (!active) return;
         if (error) {
           console.error('Failed to load streams:', error);
           setStreams([]);
-          setError(`Failed to load streams for the selected class: ${error.message}`);
+          setError(`The groups for this class could not be loaded: ${error.message}`);
         } else {
           setStreams((data ?? []) as StreamOption[]);
         }
@@ -305,7 +341,7 @@ export const QuizEditorPage: React.FC = () => {
 
   const removeQuestion = (index: number) => {
     if (questions.length <= 1) {
-      alert('A quiz must have at least one question.');
+      alert('A quiz needs at least one question.');
       return;
     }
     setQuestions((prev) => prev.filter((_, i) => i !== index));
@@ -331,12 +367,107 @@ export const QuizEditorPage: React.FC = () => {
       copy[index] = { ...copy[index], ...patch };
       return copy;
     });
+    setAiChecked(false);
     setIsDirty(true);
   };
 
-  const handleCancel = () => {
-    navigate('/teaching/quizzes');
+  // Learning goals and ready-made quizzes for the chosen class and subject.
+  useEffect(() => {
+    let active = true;
+    setGoals([]);
+    setReusable([]);
+    if (!schoolId || !classId || !subjectId || contextType !== 'class') return;
+    teachingCurriculumService.getTeachingCurriculum(schoolId, classId, subjectId)
+      .then((c) => { if (active) setGoals(c.objectives.map((o) => ({ id: o.id, code: o.code, title: o.title }))); })
+      .catch(() => { /* The goal is optional; the topic is enough. */ });
+    if (!isEditing) {
+      quizService.listReusableQuizzes(classId, subjectId)
+        .then((r) => { if (active) setReusable(r); })
+        .catch(() => { /* Reuse is a shortcut; making a new quiz still works. */ });
+    }
+    return () => { active = false; };
+  }, [schoolId, classId, subjectId, contextType, isEditing]);
+
+  const hasWrittenQuestions = questions.some((q) => q.prompt.trim());
+
+  const makeWithAi = async () => {
+    if (!schoolId) return;
+    if (!classId || !subjectId) { setAiError('Choose the class and subject first.'); return; }
+    if (classTooYoung) { setAiError(`Online quizzes are for Year ${ONLINE_QUIZ_FROM_YEAR} and up.`); return; }
+    if (!aiTopic.trim()) { setAiError('Write the topic first, for example "adding fractions".'); return; }
+    if (hasWrittenQuestions && !window.confirm('Replace the questions you have with new ones?')) return;
+    setAiBusy(true);
+    setAiError(null);
+    try {
+      const made = await quizAiService.generate({
+        schoolId, classId, subjectId, topic: aiTopic, objectiveId: aiObjectiveId || null,
+        difficulty: aiDifficulty, questionCount: aiCount, trueFalse: aiTrueFalse, note: aiNote,
+      });
+      setQuestions(made.questions);
+      if (!title.trim()) setTitle(made.title);
+      setAiDrafted(true);
+      setShuffleOptions(true);
+      setAiChecked(false);
+      setIsDirty(true);
+      if (made.questions.length !== aiCount) {
+        setAiError(`You asked for ${aiCount} questions; ${made.questions.length} came back usable. Add or swap questions below.`);
+      }
+    } catch (e: any) {
+      setAiError(e?.message ?? 'The questions could not be made. Please try again.');
+    } finally {
+      setAiBusy(false);
+    }
   };
+
+  const swapQuestion = async (index: number) => {
+    if (!schoolId || !classId || !subjectId) return;
+    setSwapping(index);
+    setAiError(null);
+    try {
+      const made = await quizAiService.generate({
+        schoolId, classId, subjectId, topic: aiTopic.trim() || title || 'this topic', objectiveId: aiObjectiveId || null,
+        difficulty: aiDifficulty, questionCount: 1, trueFalse: questions[index].questionType === 'true_false' ? 'some' : 'none',
+        note: aiNote, avoid: questions.map((q) => q.prompt).filter(Boolean).slice(0, 25),
+      });
+      setQuestions((prev) => prev.map((q, i) => (i === index ? { ...made.questions[0], marks: q.marks } : q)));
+      setAiDrafted(true);
+      setAiChecked(false);
+      setIsDirty(true);
+    } catch (e: any) {
+      setAiError(e?.message ?? 'A new question could not be made. Please try again.');
+    } finally {
+      setSwapping(null);
+    }
+  };
+
+  const copyReadyMade = async (sourceId: string) => {
+    if (hasWrittenQuestions && !window.confirm('Replace the questions you have with this quiz?')) return;
+    setAiBusy(true);
+    setAiError(null);
+    try {
+      const copy = await quizService.getReusableQuizQuestions(sourceId, classId, subjectId);
+      setQuestions(copy.questions);
+      setTitle(copy.title);
+      setShuffleOptions(true);
+      if (copy.instructions) setInstructions(copy.instructions);
+      // Another teacher checked it for their class; this teacher checks it for theirs.
+      setAiDrafted(true);
+      setAiChecked(false);
+      setIsDirty(true);
+    } catch (e: any) {
+      setAiError(e?.message ?? 'This quiz could not be copied.');
+    } finally {
+      setAiBusy(false);
+    }
+  };
+
+  const handleCancel = () => {
+    navigate('/teaching/assignments?tab=online');
+  };
+
+  const selectedClass = classes.find((c) => c.id === classId);
+  const classTooYoung = contextType === 'class' && Boolean(selectedClass) && !canSetOnlineQuiz({ name: selectedClass?.name, stageLevel: selectedClass?.stage_level });
+  const showOnlineCourses = features.teachesOnline || contextType === 'online';
 
   const handleSave = async (publishImmediate = false) => {
     if (!schoolId) return;
@@ -365,13 +496,26 @@ export const QuizEditorPage: React.FC = () => {
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
+    if (classTooYoung) {
+      setError(`Online quizzes are for Year ${ONLINE_QUIZ_FROM_YEAR} and up. Set homework on paper for ${selectedClass?.name}.`);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    if (publishImmediate && aiDrafted && !aiChecked) {
+      setError('Tick "I have checked every question" at the bottom before publishing.');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    const settings = { dueDate: dueDate || null, revealAnswers, aiDrafted, aiChecked: aiDrafted ? aiChecked : null };
 
     try {
       setIsSaving(true);
       const isoRelease = releaseResultsAt ? localDateTimeInputToIso(releaseResultsAt) : null;
 
       if (publishImmediate) {
-        const savedId = await quizService.saveAndPublishQuiz({
+        // Save and record the teacher's check first: the database refuses to publish an
+        // AI-drafted quiz that has not been checked.
+        const draftId = await quizService.saveQuizDraft({
           id: quizId,
           schoolId,
           title,
@@ -387,13 +531,15 @@ export const QuizEditorPage: React.FC = () => {
           shuffleOptions,
           allowRetakes,
           releaseResultsAt: isoRelease,
-          isPublished: true,
+          isPublished,
           questions,
         });
+        await quizService.setHomeworkSettings(draftId, settings);
+        // Publish the quiz exactly as saved (saving again would add the new questions twice).
+        if (!isPublished) await quizService.publishQuiz(draftId);
+        const savedId = draftId;
         setIsPublished(true);
-        setSuccessMsg(
-          'Quiz validated and published successfully! Eligible enrolled learners can now view and attempt it.',
-        );
+        setSuccessMsg('Published. Pupils in this class can now do the quiz.');
         markNavigationClean();
         setIsDirty(false);
         if (!quizId) {
@@ -419,7 +565,8 @@ export const QuizEditorPage: React.FC = () => {
           isPublished,
           questions,
         });
-        setSuccessMsg(isPublished ? 'Quiz updates saved.' : 'Quiz draft saved successfully.');
+        await quizService.setHomeworkSettings(savedId, settings);
+        setSuccessMsg(isPublished ? 'Changes saved.' : 'Draft saved. Pupils cannot see it until you publish.');
         markNavigationClean();
         setIsDirty(false);
         if (!quizId) {
@@ -436,7 +583,7 @@ export const QuizEditorPage: React.FC = () => {
   };
 
   if (isLoading) {
-    return <LoadingState label="Loading quiz editor…" />;
+    return <LoadingState label="Loading…" />;
   }
 
   const totalMarks = questions.reduce((sum, q) => sum + (Number(q.marks) || 0), 0);
@@ -450,7 +597,7 @@ export const QuizEditorPage: React.FC = () => {
           onClick={handleCancel}
           className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-slate-900 transition-colors cursor-pointer"
         >
-          <ArrowLeft className="w-4 h-4" /> Back to Quizzes
+          <ArrowLeft className="w-4 h-4" /> Back to homework
         </button>
 
         <div className="flex items-center gap-2">
@@ -472,7 +619,7 @@ export const QuizEditorPage: React.FC = () => {
               disabled={isSaving}
               onClick={() => handleSave(false)}
             >
-              {isSaving ? 'Saving…' : 'Save Draft'}
+              {isSaving ? 'Saving…' : 'Save draft'}
             </Button>
           )}
           <Button
@@ -482,15 +629,15 @@ export const QuizEditorPage: React.FC = () => {
             disabled={isSaving}
             onClick={() => handleSave(true)}
           >
-            {isPublished ? 'Save & Update' : 'Publish Quiz'}
+            {isPublished ? 'Save changes' : 'Publish'}
           </Button>
         </div>
       </div>
 
       <PageHeader
-        eyebrow="Diagnostic Assessment"
-        title={isEditing ? `Edit Quiz` : 'Create New Quiz'}
-        description="Author curriculum-aligned quizzes with automatic deterministic scoring."
+        eyebrow="Homework"
+        title={isEditing ? 'Online quiz' : 'New online quiz'}
+        description="Pupils answer on a phone or computer, and the quiz is marked automatically."
       />
 
       {error && (
@@ -515,9 +662,9 @@ export const QuizEditorPage: React.FC = () => {
         <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-2">
           <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
           <div>
-            <span className="font-semibold">Learner submissions already exist for this quiz.</span>{' '}
-            To protect gradebook immutability, existing question stems and correct answers cannot be
-            altered. If you need to make changes, please duplicate or create a new quiz.
+            <span className="font-semibold">Pupils have already started this quiz.</span>{' '}
+            The questions and answers can no longer change, so every pupil is marked the same way.
+            To change them, make a new quiz.
           </div>
         </div>
       )}
@@ -525,20 +672,18 @@ export const QuizEditorPage: React.FC = () => {
       {/* Basic Setup Card */}
       <Card>
         <CardHeader>
-          <CardTitle>Quiz Details & Academic Context</CardTitle>
-          <CardDescription>
-            Target this quiz to a physical school class and subject, or an online learning offering.
-          </CardDescription>
+          <CardTitle>About the quiz</CardTitle>
+          <CardDescription>Who it is for and when to hand it in.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div>
             <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-              Quiz Title <span className="text-rose-500">*</span>
+              Title <span className="text-rose-500">*</span>
             </label>
             <input
               type="text"
               className="w-full text-sm border border-slate-200 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
-              placeholder="e.g. Fractions & Decimals Review Quiz"
+              placeholder="e.g. Fractions quiz"
               value={title}
               onChange={(e) => {
                 setTitle(e.target.value);
@@ -549,12 +694,12 @@ export const QuizEditorPage: React.FC = () => {
 
           <div>
             <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-              Instructions for Learners
+              Instructions for pupils
             </label>
             <textarea
               className="w-full text-sm border border-slate-200 rounded-xl p-3 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
               rows={2}
-              placeholder="e.g. Read each question carefully. You may use scrap paper for working out."
+              placeholder="e.g. Read each question carefully. You may use paper for working out."
               value={instructions}
               onChange={(e) => {
                 setInstructions(e.target.value);
@@ -565,12 +710,12 @@ export const QuizEditorPage: React.FC = () => {
 
           <div className="pt-2 border-t border-slate-100">
             <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-              Academic Context
+              Class and subject
             </label>
             <p className="text-xs text-slate-500 mb-2">
-              Select your Class and Subject, or Online Offering, to save or publish this quiz.
+              Only the classes and subjects you teach are shown. Online quizzes are for Year {ONLINE_QUIZ_FROM_YEAR} and up.
             </p>
-            <div className="flex gap-2 mb-3">
+            {showOnlineCourses && <div className="flex gap-2 mb-3">
               <button
                 type="button"
                 className={`px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors ${
@@ -580,7 +725,7 @@ export const QuizEditorPage: React.FC = () => {
                 }`}
                 onClick={() => setContextType('class')}
               >
-                Physical Class
+                School class
               </button>
               <button
                 type="button"
@@ -591,9 +736,9 @@ export const QuizEditorPage: React.FC = () => {
                 }`}
                 onClick={() => setContextType('online')}
               >
-                Online Offering
+                Online course
               </button>
-            </div>
+            </div>}
 
             {contextType === 'class' ? (
               <div className="grid gap-3 sm:grid-cols-3">
@@ -611,7 +756,7 @@ export const QuizEditorPage: React.FC = () => {
                       setIsDirty(true);
                     }}
                   >
-                    <option value="">— Select Class —</option>
+                    <option value="">Choose a class</option>
                     {classes.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.name}
@@ -633,7 +778,7 @@ export const QuizEditorPage: React.FC = () => {
                     }}
                   >
                     <option value="">
-                      {!classId ? '— Select Class First —' : '— Select Subject —'}
+                      {!classId ? 'Choose a class first' : 'Choose a subject'}
                     </option>
                     {availableSubjects.map((s) => (
                       <option key={s.id} value={s.id}>
@@ -644,7 +789,7 @@ export const QuizEditorPage: React.FC = () => {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">
-                    Stream (Optional)
+                    Group (optional)
                   </label>
                   <select
                     className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 bg-white"
@@ -655,7 +800,7 @@ export const QuizEditorPage: React.FC = () => {
                       setIsDirty(true);
                     }}
                   >
-                    <option value="">All Streams / Whole Class</option>
+                    <option value="">Whole class</option>
                     {streams.map((st) => (
                       <option key={st.id} value={st.id}>
                         {st.name}
@@ -667,7 +812,7 @@ export const QuizEditorPage: React.FC = () => {
             ) : (
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  Online Offering <span className="text-rose-500">*</span>
+                  Online course <span className="text-rose-500">*</span>
                 </label>
                 <select
                   className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 bg-white"
@@ -677,7 +822,7 @@ export const QuizEditorPage: React.FC = () => {
                     setIsDirty(true);
                   }}
                 >
-                  <option value="">— Select Online Offering —</option>
+                  <option value="">Choose an online course</option>
                   {offerings.map((o) => (
                     <option key={o.id} value={o.id}>
                       {o.title}
@@ -686,23 +831,144 @@ export const QuizEditorPage: React.FC = () => {
                 </select>
               </div>
             )}
+            {classTooYoung && (
+              <p className="mt-2 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2">
+                Online quizzes are for Year {ONLINE_QUIZ_FROM_YEAR} and up. For {selectedClass?.name}, set homework on paper instead.
+              </p>
+            )}
+          </div>
+
+          <div className="pt-2 border-t border-slate-100 grid gap-3 sm:grid-cols-2">
+          <div>
+            <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Hand in by</label>
+            <input
+              type="date"
+              className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2"
+              value={dueDate}
+              onChange={(e) => {
+                setDueDate(e.target.value);
+                setIsDirty(true);
+              }}
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Show pupils the answers</label>
+            <select
+              className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 bg-white"
+              value={revealAnswers}
+              onChange={(e) => {
+                setRevealAnswers(e.target.value as 'after_finish' | 'after_due');
+                setIsDirty(true);
+              }}
+            >
+              <option value="after_finish">Straight after they finish</option>
+              <option value="after_due">After the hand-in date</option>
+            </select>
+          </div>
           </div>
         </CardContent>
       </Card>
 
-      {/* Rules & Settings Card */}
+      {/* Make it with AI, or reuse a checked quiz from the school */}
+      {!hasScoredAttempts && contextType === 'class' && (
+        <Card className="border-primary/30">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2"><Sparkles className="w-4 h-4 text-primary" /> Make the questions with AI</CardTitle>
+            <CardDescription>Say what to cover. You check every question before pupils see it.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {reusable.length > 0 && (
+              <div className="p-3 rounded-xl bg-surface-tint/50 border border-primary/20 space-y-2">
+                <p className="text-xs font-bold text-slate-800">Ready-made by teachers in your school (same subject and year)</p>
+                <ul className="space-y-1.5">
+                  {reusable.slice(0, 5).map((r) => (
+                    <li key={r.quizId} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                      <span className="min-w-0">
+                        <span className="font-semibold text-slate-900">{r.title}</span>
+                        <span className="text-xs text-slate-500"> · {r.className} · {r.questionCount} {r.questionCount === 1 ? 'question' : 'questions'}{r.madeBy ? ` · ${r.madeBy}` : ''}</span>
+                      </span>
+                      <Button type="button" size="sm" variant="outline" leftIcon={<Copy className="w-3.5 h-3.5" />} disabled={aiBusy} onClick={() => void copyReadyMade(r.quizId)}>
+                        Use this quiz
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block text-xs font-semibold text-slate-600">
+                Topic <span className="text-rose-500">*</span>
+                <input type="text" maxLength={200} className="mt-1 w-full text-sm border border-slate-200 rounded-xl px-3 py-2" placeholder="e.g. adding fractions"
+                  value={aiTopic} onChange={(e) => setAiTopic(e.target.value)} />
+              </label>
+              <label className="block text-xs font-semibold text-slate-600">
+                Learning goal (optional)
+                <select className="mt-1 w-full text-sm border border-slate-200 rounded-xl px-3 py-2 bg-white" value={aiObjectiveId} onChange={(e) => setAiObjectiveId(e.target.value)}>
+                  <option value="">Any (just the topic)</option>
+                  {goals.map((g) => <option key={g.id} value={g.id}>{g.code} · {g.title}</option>)}
+                </select>
+              </label>
+              <label className="block text-xs font-semibold text-slate-600">
+                Difficulty
+                <select className="mt-1 w-full text-sm border border-slate-200 rounded-xl px-3 py-2 bg-white" value={aiDifficulty} onChange={(e) => setAiDifficulty(e.target.value as typeof aiDifficulty)}>
+                  <option value="simple">Easier</option>
+                  <option value="standard">Standard</option>
+                  <option value="challenge">Harder</option>
+                </select>
+              </label>
+              <label className="block text-xs font-semibold text-slate-600">
+                How many questions
+                <select className="mt-1 w-full text-sm border border-slate-200 rounded-xl px-3 py-2 bg-white" value={aiCount} onChange={(e) => setAiCount(Number(e.target.value))}>
+                  {QUIZ_QUESTION_COUNTS.map((n) => <option key={n} value={n}>{n}</option>)}
+                </select>
+              </label>
+              <label className="block text-xs font-semibold text-slate-600">
+                Kind of questions
+                <select className="mt-1 w-full text-sm border border-slate-200 rounded-xl px-3 py-2 bg-white" value={aiTrueFalse} onChange={(e) => setAiTrueFalse(e.target.value as 'none' | 'some')}>
+                  <option value="none">Multiple choice</option>
+                  <option value="some">Multiple choice and some true or false</option>
+                </select>
+              </label>
+              <label className="block text-xs font-semibold text-slate-600">
+                Anything else (optional)
+                <input type="text" maxLength={300} className="mt-1 w-full text-sm border border-slate-200 rounded-xl px-3 py-2" placeholder="e.g. use Ugandan shillings for money"
+                  value={aiNote} onChange={(e) => setAiNote(e.target.value)} />
+              </label>
+            </div>
+            {aiError && <p className="text-xs text-rose-700 flex items-start gap-1.5"><AlertCircle className="w-4 h-4 shrink-0" />{aiError}</p>}
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <p className="text-[11px] text-slate-500">Takes about half a minute. Four choices each; the wrong ones are mistakes pupils really make.</p>
+              <Button type="button" variant="primary" leftIcon={<Sparkles className="w-4 h-4" />} disabled={aiBusy || !classId || !subjectId} onClick={() => void makeWithAi()}>
+                {aiBusy ? 'Making the questions…' : hasWrittenQuestions ? 'Make new questions' : 'Make the questions'}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* More options: sensible defaults, so most teachers never open this */}
       <Card>
         <CardHeader>
-          <CardTitle>Rules & Scoring Settings</CardTitle>
-          <CardDescription>
-            Configure optional time limits, retakes, pass thresholds, and result release timing.
-          </CardDescription>
+          <button
+            type="button"
+            onClick={() => setShowMoreOptions((v) => !v)}
+            aria-expanded={showMoreOptions}
+            className="flex items-center justify-between w-full text-left"
+          >
+            <span>
+              <CardTitle>More options</CardTitle>
+              <CardDescription>
+                Pass mark, time limit, tries and question order. Most quizzes do not need these.
+              </CardDescription>
+            </span>
+            {showMoreOptions ? <ChevronUp className="w-4 h-4 text-slate-500" /> : <ChevronDown className="w-4 h-4 text-slate-500" />}
+          </button>
         </CardHeader>
-        <CardContent className="space-y-4">
+        {showMoreOptions && <CardContent className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-4">
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1">
-                Pass Mark (out of {totalMarks})
+                Pass mark (out of {totalMarks})
               </label>
               <input
                 type="number"
@@ -719,13 +985,13 @@ export const QuizEditorPage: React.FC = () => {
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1">
-                Time Limit (mins)
+                Time limit (minutes)
               </label>
               <input
                 type="number"
                 min="1"
                 className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2"
-                placeholder="Untimed"
+                placeholder="No limit"
                 value={timeLimitMinutes}
                 onChange={(e) => {
                   setTimeLimitMinutes(e.target.value ? Number(e.target.value) : '');
@@ -735,7 +1001,7 @@ export const QuizEditorPage: React.FC = () => {
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1">
-                Max Attempts
+                Tries allowed
               </label>
               <input
                 type="number"
@@ -751,7 +1017,7 @@ export const QuizEditorPage: React.FC = () => {
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1">
-                Release Results At
+                Show results from
               </label>
               <input
                 type="datetime-local"
@@ -773,7 +1039,7 @@ export const QuizEditorPage: React.FC = () => {
                 onChange={(e) => setAllowRetakes(e.target.checked)}
                 className="rounded border-slate-300 text-primary focus:ring-primary"
               />
-              Allow Retakes
+              Let pupils try again
             </label>
             <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-700 font-medium">
               <input
@@ -782,7 +1048,7 @@ export const QuizEditorPage: React.FC = () => {
                 onChange={(e) => setShuffleQuestions(e.target.checked)}
                 className="rounded border-slate-300 text-primary focus:ring-primary"
               />
-              Shuffle Questions Order
+              Mix up the question order
             </label>
             <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-700 font-medium">
               <input
@@ -791,10 +1057,10 @@ export const QuizEditorPage: React.FC = () => {
                 onChange={(e) => setShuffleOptions(e.target.checked)}
                 className="rounded border-slate-300 text-primary focus:ring-primary"
               />
-              Shuffle Choices (MCQ)
+              Mix up the answer choices
             </label>
           </div>
-        </CardContent>
+        </CardContent>}
       </Card>
 
       {/* Questions Section */}
@@ -805,7 +1071,7 @@ export const QuizEditorPage: React.FC = () => {
               Questions ({questions.length})
             </h3>
             <p className="text-xs text-slate-500">
-              Total Points: <span className="font-bold text-slate-800">{totalMarks} marks</span>
+              Total: <span className="font-bold text-slate-800">{totalMarks} {totalMarks === 1 ? 'mark' : 'marks'}</span>
             </p>
           </div>
         </div>
@@ -840,6 +1106,12 @@ export const QuizEditorPage: React.FC = () => {
                     className="w-16 px-2 py-1 text-xs border border-slate-200 rounded-lg text-center bg-white"
                   />
                 </div>
+                {aiDrafted && !hasScoredAttempts && (q.questionType === 'mcq' || q.questionType === 'true_false') && (
+                  <Button type="button" size="sm" variant="ghost" leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${swapping === idx ? 'animate-spin' : ''}`} />}
+                    disabled={swapping !== null || aiBusy} onClick={() => void swapQuestion(idx)} title="Replace with a new question on the same topic">
+                    {swapping === idx ? 'Swapping…' : 'Swap'}
+                  </Button>
+                )}
                 <div className="flex items-center gap-0.5 border-l border-slate-200 pl-2">
                   <button
                     type="button"
@@ -875,7 +1147,7 @@ export const QuizEditorPage: React.FC = () => {
             <CardContent className="pt-4 space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  Question Prompt <span className="text-rose-500">*</span>
+                  Question <span className="text-rose-500">*</span>
                 </label>
                 <textarea
                   className="w-full text-sm border border-slate-200 rounded-xl p-3 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
@@ -891,7 +1163,7 @@ export const QuizEditorPage: React.FC = () => {
               {q.questionType === 'mcq' && (
                 <div className="space-y-2">
                   <label className="block text-xs font-semibold text-slate-600">
-                    Choices (select radio button for correct answer)
+                    Answer choices (tick the right one)
                   </label>
                   {((q.options as MCQOption[]) || []).map((opt, optIdx) => (
                     <div key={opt.id} className="flex items-center gap-2">
@@ -951,7 +1223,7 @@ export const QuizEditorPage: React.FC = () => {
                         updateQuestion(idx, { options: newOpts });
                       }}
                     >
-                      Add Option
+                      Add a choice
                     </Button>
                   )}
                 </div>
@@ -961,7 +1233,7 @@ export const QuizEditorPage: React.FC = () => {
               {q.questionType === 'true_false' && (
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-2">
-                    Correct Statement Answer:
+                    The right answer:
                   </label>
                   <div className="flex gap-4">
                     <label className="inline-flex items-center gap-2 text-sm font-semibold cursor-pointer">
@@ -994,11 +1266,26 @@ export const QuizEditorPage: React.FC = () => {
                 </div>
               )}
 
+              {(q.questionType === 'mcq' || q.questionType === 'true_false') && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Why (pupils see this after they finish)</label>
+                  <textarea
+                    className="w-full text-sm border border-slate-200 rounded-xl p-2.5 focus:outline-none focus:ring-2 focus:ring-primary/40"
+                    rows={2}
+                    maxLength={300}
+                    disabled={hasScoredAttempts}
+                    placeholder="e.g. Change 1/2 to 2/4 first, then add: 2/4 + 1/4 = 3/4."
+                    value={typeof q.answerKey.explanation === 'string' ? q.answerKey.explanation : ''}
+                    onChange={(e) => updateQuestion(idx, { answerKey: { ...q.answerKey, explanation: e.target.value } })}
+                  />
+                </div>
+              )}
+
               {/* Matching */}
               {q.questionType === 'matching' && (
                 <div className="space-y-2">
                   <label className="block text-xs font-semibold text-slate-600">
-                    Matching Pairs (Left matches Right):
+                    Pairs to match (left goes with right):
                   </label>
                   {((q.answerKey.correct_pairs as MatchingPair[]) || []).map((pair, pIdx) => (
                     <div key={pIdx} className="flex items-center gap-2">
@@ -1076,7 +1363,7 @@ export const QuizEditorPage: React.FC = () => {
               {q.questionType === 'short_answer' && (
                 <div className="space-y-2">
                   <label className="block text-xs font-semibold text-slate-600">
-                    Accepted Correct Answers (one per input):
+                    Accepted answers (one per box):
                   </label>
                   {((q.answerKey.accepted as string[]) || []).map((ans, aIdx) => (
                     <div key={aIdx} className="flex items-center gap-2">
@@ -1154,7 +1441,7 @@ export const QuizEditorPage: React.FC = () => {
         {!hasScoredAttempts && (
           <div className="flex flex-wrap items-center gap-2 p-3 bg-slate-50 border border-dashed border-slate-300 rounded-2xl justify-center">
             <span className="text-xs font-bold text-slate-500 mr-2 uppercase tracking-wide">
-              Add Question:
+              Add a question:
             </span>
             <Button
               type="button"
@@ -1196,6 +1483,13 @@ export const QuizEditorPage: React.FC = () => {
         )}
       </div>
 
+      {aiDrafted && !hasScoredAttempts && (
+        <label className="flex items-start gap-2 p-3 rounded-xl border border-amber-200 bg-amber-50 text-sm text-amber-950 cursor-pointer">
+          <input type="checkbox" className="mt-0.5 w-4 h-4" checked={aiChecked} onChange={(e) => { setAiChecked(e.target.checked); setIsDirty(true); }} />
+          <span>I have checked every question, the right answers and the explanations. They are right for my class.</span>
+        </label>
+      )}
+
       {/* Bottom action bar */}
       <div className="flex items-center justify-between pt-4 border-t border-slate-200">
         <button
@@ -1213,7 +1507,7 @@ export const QuizEditorPage: React.FC = () => {
               disabled={isSaving}
               onClick={() => handleSave(false)}
             >
-              Save Draft
+              Save draft
             </Button>
           )}
           <Button
@@ -1222,7 +1516,7 @@ export const QuizEditorPage: React.FC = () => {
             disabled={isSaving}
             onClick={() => handleSave(true)}
           >
-            {isPublished ? 'Save & Update' : 'Publish Quiz'}
+            {isPublished ? 'Save changes' : 'Publish'}
           </Button>
         </div>
       </div>
@@ -1261,7 +1555,7 @@ export const QuizEditorPage: React.FC = () => {
                   variant="ghost"
                   onClick={() => setShowPreviewModal(false)}
                 >
-                  Close Preview
+                  Close
                 </Button>
               </div>
 
@@ -1283,7 +1577,7 @@ export const QuizEditorPage: React.FC = () => {
                     variant="outline"
                     onClick={() => setShowPreviewKeys((v) => !v)}
                   >
-                    {showPreviewKeys ? 'Hide Answer Keys' : 'Reveal Answer Keys'}
+                    {showPreviewKeys ? 'Hide answers' : 'Show answers'}
                   </Button>
                   <Button
                     type="button"
@@ -1317,7 +1611,7 @@ export const QuizEditorPage: React.FC = () => {
                     >
                       <div className="flex items-start justify-between gap-2">
                         <p className="text-sm font-semibold text-slate-800">
-                          {idx + 1}. {q.prompt || 'Untitled prompt'}
+                          {idx + 1}. {q.prompt ? <MathText text={q.prompt} /> : 'Untitled prompt'}
                           <span className="ml-2 text-xs font-normal text-slate-400">
                             ({q.marks} {q.marks === 1 ? 'mark' : 'marks'})
                           </span>
@@ -1354,7 +1648,7 @@ export const QuizEditorPage: React.FC = () => {
                                   }))
                                 }
                               />
-                              <span>{opt.text || 'Empty option'}</span>
+                              <span>{opt.text ? <MathText text={opt.text} /> : 'Empty option'}</span>
                               {showPreviewKeys && opt.id === q.answerKey.correct_option_id && (
                                 <span className="text-[10px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-bold">
                                   Key

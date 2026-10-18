@@ -13,6 +13,8 @@ vi.mock('../modules/learning/quizService', () => ({ quizService: {
   getQuizWithQuestions: mocks.getPack,
   startOrResumeAttempt: mocks.start,
   saveQuizDraft: mocks.save,
+  setHomeworkSettings: async () => {},
+  listReusableQuizzes: async () => [],
 } }));
 vi.mock('../lib/authContext', () => ({ useAuth: () => ({ schoolId: 'school', role: 'admin' }) }));
 vi.mock('../modules/auth/identity', () => ({ resolveMyEmployeeId: vi.fn() }));
@@ -59,7 +61,7 @@ for (const page of ['pupil', 'editor'] as const) {
       const app = mount(page === 'pupil'
         ? <StudentQuizPanel schoolId="school" studentId="pupil" quizId="quiz" />
         : <QuizEditorPage />, route);
-      const input = await app.findByPlaceholderText(page === 'pupil' ? 'Your answer' : 'e.g. Fractions & Decimals Review Quiz', {}, { timeout: 500 });
+      const input = await app.findByPlaceholderText(page === 'pupil' ? 'Your answer' : 'e.g. Fractions quiz', {}, { timeout: 500 });
       if (page === 'editor') fireEvent.change(input, { target: { value: 'Unsaved teacher quiz' } });
       return { ...app, route, input };
     }
@@ -92,17 +94,17 @@ it('completed pupil review shows the score without starting another attempt', as
   const app = mount(<StudentQuizPanel schoolId="school" studentId="pupil" quizId="quiz" />, '/quiz');
   await app.findByText('1 / 1', {}, { timeout: 500 });
   expect(mocks.start).not.toHaveBeenCalled();
-  expect(app.queryByText(/Retake Quiz/)).toBeNull();
+  expect(app.queryByText(/Try again/)).toBeNull();
 });
 
 it('a confirmed teacher save navigates without a discard warning', async () => {
   const app = mount(<QuizEditorPage />, '/teaching/quizzes/new');
-  const input = await app.findByPlaceholderText('e.g. Fractions & Decimals Review Quiz', {}, { timeout: 500 });
+  const input = await app.findByPlaceholderText('e.g. Fractions quiz', {}, { timeout: 500 });
   fireEvent.change(input, { target: { value: 'Saved teacher draft' } });
   fireEvent.change(app.getByRole('option', { name: 'Stage 5' }).parentElement!, { target: { value: 'class' } });
   fireEvent.change(app.getByRole('option', { name: 'Science' }).parentElement!, { target: { value: 'subject' } });
   const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-  fireEvent.click(app.getAllByRole('button', { name: 'Save Draft' })[0]);
+  fireEvent.click(app.getAllByRole('button', { name: 'Save draft' })[0]);
   await app.findByText('Saved quiz destination', {}, { timeout: 500 });
   expect(confirm).not.toHaveBeenCalled();
 });

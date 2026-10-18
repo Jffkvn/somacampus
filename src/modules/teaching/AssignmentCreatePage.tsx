@@ -14,6 +14,7 @@ import {
   type AcademicResource,
 } from './resourceLibraryService';
 import type { EvidenceTrack, SubmissionType } from '../../types/domain';
+import { canSetOnlineQuiz, ONLINE_QUIZ_FROM_YEAR } from './onlineHomework';
 import { Button } from '../../components/ui/Button';
 import { Card, CardHeader, CardTitle, CardContent } from '../../components/ui/Card';
 import {
@@ -47,7 +48,7 @@ export const AssignmentCreatePage: React.FC = () => {
   );
   const prefillTopic = searchParams.get('topic') || '';
   const hasTeachingContext = Boolean(prefillClassId && prefillSubjectId);
-  type AllocPair = { classId: string; subjectId: string; className: string; subjectName: string };
+  type AllocPair = { classId: string; subjectId: string; className: string; subjectName: string; stageLevel?: string | null };
   const [allocPairs, setAllocPairs] = useState<AllocPair[]>([]);
   const [usingSchoolWide, setUsingSchoolWide] = useState(false);
   const [classLoadError, setClassLoadError] = useState<string | null>(null);
@@ -118,7 +119,7 @@ export const AssignmentCreatePage: React.FC = () => {
         const today = new Date().toISOString().slice(0, 10);
         let query = supabase
           .from('teaching_allocations')
-          .select('class_id, subject_id, status, teacher_id, effective_from, effective_to, classes(id, name), subjects(id, name)')
+          .select('class_id, subject_id, status, teacher_id, effective_from, effective_to, classes(id, name, stage_level), subjects(id, name)')
           .eq('school_id', schoolId)
           .in('status', ['approved', 'active'])
           .or(`effective_from.is.null,effective_from.lte.${today}`)
@@ -138,6 +139,7 @@ export const AssignmentCreatePage: React.FC = () => {
               subjectId: String(row.subject_id),
               className: String(c?.name ?? row.class_id),
               subjectName: String(s?.name ?? row.subject_id),
+              stageLevel: c?.stage_level ?? null,
             });
           }
         }
@@ -145,7 +147,7 @@ export const AssignmentCreatePage: React.FC = () => {
         if (pairs.length === 0) {
           if (isLeadership) {
             const [cls, sub] = await Promise.all([
-              supabase.from('classes').select('id, name').eq('school_id', schoolId).order('name'),
+              supabase.from('classes').select('id, name, stage_level').eq('school_id', schoolId).order('name'),
               supabase.from('subjects').select('id, name').eq('school_id', schoolId).order('name'),
             ]);
             if (cls.error) throw new Error(cls.error.message);
@@ -159,6 +161,7 @@ export const AssignmentCreatePage: React.FC = () => {
                   subjectId: String(s.id),
                   className: String(c.name),
                   subjectName: String(s.name),
+                  stageLevel: c.stage_level ?? null,
                 })),
               ),
             );
@@ -229,6 +232,41 @@ export const AssignmentCreatePage: React.FC = () => {
   const [maxScore, setMaxScore] = useState<number | ''>(50);
   const [assignedDate, setAssignedDate] = useState(today);
   const [dueDate, setDueDate] = useState(nextWeek);
+  // How pupils do it: on paper (printed sheet or exercise book) or an online quiz (Year 3 and up).
+  const [doneHow, setDoneHow] = useState<'paper' | 'online'>(searchParams.get('how') === 'online' ? 'online' : 'paper');
+  // A worksheet made for this homework (New homework → On paper → Make a worksheet with AI).
+  const [worksheet, setWorksheet] = useState<{ id: string; title: string } | null>(null);
+  useEffect(() => {
+    const resourceId = searchParams.get('resourceId');
+    if (!schoolId || !resourceId) return;
+    let active = true;
+    resourceLibraryService.getResourceById(schoolId, resourceId).then((r) => {
+      if (!active || !r) return;
+      setWorksheet({ id: r.id, title: r.title });
+      setTitle((t) => t || r.title);
+      setSubmissionType('worksheet');
+      setInstructions((i) => i || `Do the worksheet "${r.title}". Your teacher gives you the printed sheet.`);
+    }).catch(() => { /* The homework can still be written by hand. */ });
+    return () => { active = false; };
+  }, [schoolId, searchParams]);
+  const worksheetLink = () => {
+    const q = new URLSearchParams({ for: 'homework' });
+    if (prefillClassId) q.set('classId', prefillClassId);
+    if (prefillSubjectId) q.set('subjectId', prefillSubjectId);
+    if (title.trim()) q.set('topic', title.trim());
+    return `/teaching/worksheets?${q.toString()}`;
+  };
+  const selectedPair = allocPairs.find((p) => p.classId === prefillClassId);
+  const onlineAllowed = !selectedPair || canSetOnlineQuiz({ name: selectedPair.className, stageLevel: selectedPair.stageLevel });
+  const goToOnlineQuiz = () => {
+    const q = new URLSearchParams();
+    if (prefillClassId) q.set('classId', prefillClassId);
+    if (prefillSubjectId) q.set('subjectId', prefillSubjectId);
+    if (prefillStreamId) q.set('streamId', prefillStreamId);
+    if (dueDate) q.set('due', dueDate);
+    if (title.trim()) q.set('title', title.trim());
+    navigate(`/teaching/quizzes/new?${q.toString()}`);
+  };
 
   // AI Grounding Assist State (Track A Core Loop)
   const [isAiModalOpen, setIsAiModalOpen] = useState(false);
@@ -350,7 +388,7 @@ export const AssignmentCreatePage: React.FC = () => {
       setGroundedDraft(draft);
       setTitle(draft.title);
       setInstructions(draft.instructions);
-      setSubmissionType(draft.submissionType);
+      setSubmissionType(draft.submissionType === 'quiz' ? 'homework' : draft.submissionType);
       setEvidenceTrack(draft.evidenceTrack);
       setMaxScore(draft.maxScore);
       setIsAiApproved(false);
@@ -365,31 +403,31 @@ export const AssignmentCreatePage: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) {
-      setErrorMessage('Please enter an assignment title');
+      setErrorMessage('Give the homework a title.');
       return;
     }
     if (!instructions.trim()) {
-      setErrorMessage('Please enter instructions for the students');
+      setErrorMessage('Write what pupils should do.');
       return;
     }
     if (evidenceTrack === 'formal_graded' && (!maxScore || Number(maxScore) <= 0)) {
-      setErrorMessage('Formal graded assignments must have a maximum score greater than 0');
+      setErrorMessage('Homework that counts towards marks needs a total mark above 0.');
       return;
     }
     if (groundedDraft && !isAiApproved) {
-      setErrorMessage('You must review and check the approval confirmation before publishing an AI-drafted assignment.');
+      setErrorMessage('Check the AI draft and tick the box to confirm before publishing.');
       return;
     }
     if (!schoolId) {
-      setErrorMessage('Sign in to publish assignments for your school.');
+      setErrorMessage('Sign in to set homework for your school.');
       return;
     }
     if (!myTeacherId) {
-      setErrorMessage('Sign in / resolve identity to publish assignments. Your teacher identity could not be resolved for this school.');
+      setErrorMessage('Your staff record could not be found for this school. Ask the school office.');
       return;
     }
     if (!hasTeachingContext || !allocPairs.some((p) => p.classId === prefillClassId && p.subjectId === prefillSubjectId) || classLoadError) {
-      setErrorMessage('Select a class and subject to continue — class and subject context is required, no demo class is assumed.');
+      setErrorMessage('Choose the class and subject first.');
       return;
     }
 
@@ -418,12 +456,12 @@ export const AssignmentCreatePage: React.FC = () => {
         aiDraftApprovedAt: isAiApproved ? new Date().toISOString() : undefined,
         curriculumObjectiveCode: groundedDraft?.grounding?.curriculumObjective?.code || (curriculumContext?.objectives.find((o) => o.id === searchParams.get('objectiveId'))?.code) || undefined,
         curriculumObjectiveTitle: groundedDraft?.grounding?.curriculumObjective?.title,
-        resourceIdUsed: groundedDraft?.resourceIdUsed,
+        resourceIdUsed: worksheet?.id ?? groundedDraft?.resourceIdUsed,
       });
 
       navigate(`/teaching/assignments/${created.id}`);
     } catch (err: any) {
-      setErrorMessage(err.message ?? 'Failed to create assignment');
+      setErrorMessage(err.message ?? 'The homework could not be saved. Please try again.');
       setIsSubmitting(false);
     }
   };
@@ -434,10 +472,7 @@ export const AssignmentCreatePage: React.FC = () => {
       <div className="space-y-6 max-w-3xl mx-auto px-4 py-6">
         <Card>
           <CardContent>
-            <p className="text-sm font-bold text-slate-800">Sign in to create assignments for your school</p>
-            <p className="text-xs text-slate-500 mt-1">
-              Assignments are scoped to your school. Please sign in to continue.
-            </p>
+            <p className="text-sm font-bold text-slate-800">Sign in to set homework</p>
           </CardContent>
         </Card>
       </div>
@@ -449,28 +484,27 @@ export const AssignmentCreatePage: React.FC = () => {
       {/* Breadcrumb */}
       <div className="flex items-center gap-2 text-xs text-slate-500">
         <Link to="/teaching/assignments" className="hover:text-slate-800">
-          Assignments
+          Homework
         </Link>
         <span>&bull;</span>
-        <span className="text-slate-800 font-medium">New Assignment</span>
+        <span className="text-slate-800 font-medium">New homework</span>
       </div>
 
       {/* Fail-closed identity gate: writes disabled until the teacher id resolves. */}
       {isResolvingIdentity && (
         <div className="p-3 bg-slate-50 border border-slate-200 text-slate-600 text-xs rounded-lg">
-          Resolving your teacher identity for this school...
+          Loading your classes...
         </div>
       )}
       {!isResolvingIdentity && !myTeacherId && (
         <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded-lg">
-          <span className="font-bold">Sign in / resolve identity to publish assignments.</span>{' '}
-          Your teacher identity could not be resolved for this school, so publishing and AI
-          drafts are disabled. No demo teacher is assumed.
+          <span className="font-bold">Your staff record could not be found for this school.</span>{' '}
+          Ask the school office to check your sign-in.
         </div>
       )}
       <div className="p-3 bg-slate-50 border border-slate-200 text-slate-700 text-xs rounded-lg space-y-2">
         <span className="font-bold block">
-          Teaching context {hasTeachingContext ? '(selected — you can correct it)' : '(required)'}
+          Class and subject
         </span>
         <div className="grid gap-2 sm:grid-cols-2">
           <select
@@ -505,13 +539,13 @@ export const AssignmentCreatePage: React.FC = () => {
         </div>
         {classLoadError && (
           <p className="text-rose-700">
-            Could not load your teaching allocations: {classLoadError}
+            Could not load your classes: {classLoadError}
           </p>
         )}
         <p className="text-[11px] text-slate-500">
           {usingSchoolWide
-            ? 'Leadership fallback: all school class×subject pairs (no personal allocations loaded).'
-            : 'Options are your live teaching allocation pairs (class with subject). Timetable/lesson links prefill these.'}
+            ? 'Showing every class and subject in the school.'
+            : 'Only the classes and subjects you teach are shown.'}
         </p>
       </div>
 
@@ -520,13 +554,13 @@ export const AssignmentCreatePage: React.FC = () => {
           <div className="flex items-start justify-between">
             <div>
               <CardTitle className="text-xl font-bold text-slate-900">
-                Create Assignment / Homework
+                New homework
               </CardTitle>
               <p className="text-xs text-slate-500 mt-1">
-                Establish expected student work linked directly to your class curriculum context.
+                On paper, or as an online quiz for Year {ONLINE_QUIZ_FROM_YEAR} and up.
               </p>
             </div>
-            <Button
+            {doneHow === 'paper' && <Button
               type="button"
               variant="secondary"
               size="sm"
@@ -535,7 +569,7 @@ export const AssignmentCreatePage: React.FC = () => {
             >
               <Sparkles className="w-4 h-4 text-primary" />
               Help draft homework
-            </Button>
+            </Button>}
           </div>
         </CardHeader>
 
@@ -545,7 +579,7 @@ export const AssignmentCreatePage: React.FC = () => {
             <div className="mb-6 p-4 bg-amber-50/80 border border-amber-200 rounded-xl space-y-3">
               <div className="flex items-center gap-2 text-amber-900 font-semibold text-xs">
                 <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-                <span>AI Generated Draft — Human Review Required</span>
+                <span>Drafted with AI. Check it before publishing.</span>
               </div>
               <p className="text-xs text-amber-800">
                 Review the questions and instructions for your class before publishing.
@@ -585,7 +619,7 @@ export const AssignmentCreatePage: React.FC = () => {
                   onChange={(e) => setIsAiApproved(e.target.checked)}
                   className="w-4 h-4 rounded text-primary focus:ring-primary border-amber-300"
                 />
-                <span>I have reviewed, adapted, and approved this AI-generated assignment content for my students.</span>
+                <span>I have checked this homework and it is right for my class.</span>
               </label>
             </div>
           )}
@@ -597,25 +631,73 @@ export const AssignmentCreatePage: React.FC = () => {
               </div>
             )}
 
+            {/* How pupils do it */}
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">How will pupils do it?</label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button type="button" onClick={() => setDoneHow('paper')} aria-pressed={doneHow === 'paper'}
+                  className={`p-3 rounded-lg border text-left transition-all ${doneHow === 'paper' ? 'border-primary bg-surface-tint/50 ring-1 ring-primary' : 'border-slate-200 hover:border-slate-300'}`}>
+                  <p className="text-sm font-bold text-ink">On paper</p>
+                  <p className="text-[11px] text-slate-500 mt-0.5">A printed worksheet or their exercise book.</p>
+                </button>
+                <button type="button" onClick={() => onlineAllowed && setDoneHow('online')} aria-pressed={doneHow === 'online'} disabled={!onlineAllowed}
+                  className={`p-3 rounded-lg border text-left transition-all ${doneHow === 'online' ? 'border-primary bg-surface-tint/50 ring-1 ring-primary' : 'border-slate-200 hover:border-slate-300'} disabled:opacity-50 disabled:cursor-not-allowed`}>
+                  <p className="text-sm font-bold text-ink">Online quiz</p>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    {onlineAllowed ? 'Pupils answer on a phone or computer. Marked automatically.' : `For Year ${ONLINE_QUIZ_FROM_YEAR} and up.`}
+                  </p>
+                </button>
+              </div>
+            </div>
+
             {/* Title */}
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Assignment Title
+                Title
               </label>
               <input
                 type="text"
                 value={title}
                 onChange={(e) => { setTitle(e.target.value); setIsAiApproved(false); }}
-                placeholder="e.g. Fractions Intro Practice Worksheet"
+                placeholder="e.g. Fractions practice"
                 required
                 className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
               />
             </div>
 
-            {/* Evidence Track Selection (Critical Product Rule) */}
+            {doneHow === 'online' ? (
+              <div className="space-y-4">
+                <div className="max-w-xs">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Hand in by</label>
+                  <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50" />
+                </div>
+                <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
+                  <Link to="/teaching/assignments">
+                    <Button type="button" variant="ghost" size="md">Cancel</Button>
+                  </Link>
+                  <Button type="button" variant="primary" size="md" onClick={goToOnlineQuiz} disabled={!hasValidTeachingContext}>
+                    Next: write the questions
+                  </Button>
+                </div>
+              </div>
+            ) : (<>
+            {/* A printable worksheet made with AI, attached to this homework */}
+            <div className="p-3 rounded-lg border border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+              {worksheet ? (
+                <p className="text-xs text-slate-700">Worksheet: <span className="font-semibold">{worksheet.title}</span>. Print it from Worksheets.</p>
+              ) : (
+                <p className="text-xs text-slate-600">Want a printable sheet? Make one with AI, then come back here.</p>
+              )}
+              <Link to={worksheetLink()}>
+                <Button type="button" variant="outline" size="sm">{worksheet ? 'Make another worksheet' : 'Make a worksheet with AI'}</Button>
+              </Link>
+            </div>
+
+            {/* Counts towards marks, or practice */}
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Academic Evidence Track
+                Does it count towards marks?
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <button
@@ -627,9 +709,9 @@ export const AssignmentCreatePage: React.FC = () => {
                       : 'border-slate-200 hover:border-slate-300'
                   }`}
                 >
-                  <p className="text-xs font-bold text-primary">Diagnostic Learning Evidence</p>
+                  <p className="text-xs font-bold text-primary">No, it is practice</p>
                   <p className="text-[11px] text-slate-500 mt-0.5">
-                    Homework, worksheets, practice, and formative tasks. Informs profile without distorting formal grades.
+                    Most homework. Shows you how pupils are doing without changing their term marks.
                   </p>
                 </button>
 
@@ -642,9 +724,9 @@ export const AssignmentCreatePage: React.FC = () => {
                       : 'border-slate-200 hover:border-slate-300'
                   }`}
                 >
-                  <p className="text-xs font-bold text-indigo-900">Formal Graded Assessment</p>
+                  <p className="text-xs font-bold text-indigo-900">Yes, it counts</p>
                   <p className="text-[11px] text-slate-500 mt-0.5">
-                    Formally scored unit tests or coursework. Contributes authoritative marks to academic standing.
+                    A marked test or project that goes into term marks.
                   </p>
                 </button>
               </div>
@@ -654,7 +736,7 @@ export const AssignmentCreatePage: React.FC = () => {
             {evidenceTrack === 'formal_graded' && (
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Maximum Score Points
+                  Total marks
                 </label>
                 <input
                   type="number"
@@ -672,7 +754,7 @@ export const AssignmentCreatePage: React.FC = () => {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Activity Type
+                  Type
                 </label>
                 <select
                   value={submissionType}
@@ -682,7 +764,6 @@ export const AssignmentCreatePage: React.FC = () => {
                   <option value="homework">Homework</option>
                   <option value="classwork">Classwork</option>
                   <option value="worksheet">Worksheet</option>
-                  <option value="quiz">Diagnostic Quiz</option>
                   <option value="project">Project</option>
                   <option value="practical">Practical</option>
                 </select>
@@ -690,7 +771,7 @@ export const AssignmentCreatePage: React.FC = () => {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Assigned Date
+                  Set on
                 </label>
                 <input
                   type="date"
@@ -702,7 +783,7 @@ export const AssignmentCreatePage: React.FC = () => {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Due Date
+                  Hand in by
                 </label>
                 <input
                   type="date"
@@ -717,7 +798,7 @@ export const AssignmentCreatePage: React.FC = () => {
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label className="block text-xs font-semibold text-slate-700">
-                  Instructions / Questions & Scaffolding
+                  What pupils should do
                 </label>
                 {groundedDraft && (
                   <span className="text-[11px] text-primary font-medium">
@@ -729,7 +810,7 @@ export const AssignmentCreatePage: React.FC = () => {
                 rows={8}
                 value={instructions}
                 onChange={(e) => { setInstructions(e.target.value); setIsAiApproved(false); }}
-                placeholder="Detail the pages, exercises, or tasks expected from each student..."
+                placeholder="For example: Exercise 4B, questions 1 to 10, page 32."
                 required
                 className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50 resize-y"
               />
@@ -753,9 +834,10 @@ export const AssignmentCreatePage: React.FC = () => {
                     : ''
                 }`}
               >
-                {isSubmitting ? 'Publishing...' : 'Publish Assignment'}
+                {isSubmitting ? 'Publishing...' : 'Publish homework'}
               </Button>
             </div>
+            </>)}
           </form>
         </CardContent>
       </Card>

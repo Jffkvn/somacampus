@@ -220,7 +220,7 @@ export const CurriculumExplorerPage: React.FC = () => {
                 </span>
                 {myClass && <span className="flex gap-3 text-sm shrink-0 print:hidden">
                   <Link className="font-semibold text-primary" to={`/teaching/worksheets?classId=${encodeURIComponent(myClass.classId)}&subjectId=${encodeURIComponent(subjectId)}&topic=${encodeURIComponent(o.title)}`}>Worksheet</Link>
-                  <Link className="font-semibold text-primary" to={`/teaching/assignments/create?classId=${encodeURIComponent(myClass.classId)}&subjectId=${encodeURIComponent(subjectId)}&objectiveId=${encodeURIComponent(o.id)}&topic=${encodeURIComponent(o.title)}`}>Homework</Link>
+                  <Link className="font-semibold text-primary" to={`/teaching/assignments/new?classId=${encodeURIComponent(myClass.classId)}&subjectId=${encodeURIComponent(subjectId)}&objectiveId=${encodeURIComponent(o.id)}&topic=${encodeURIComponent(o.title)}`}>Homework</Link>
                 </span>}
               </li>)}
             </ul>

@@ -15,7 +15,8 @@ const weekField = `block mt-1 w-28 ${box}`;
  * photos of their handwritten plan. Nothing is saved until the teacher has
  * checked every row and pressed Save.
  */
-export const PlanUnitsEditor: React.FC<{ schoolId: string; schemeId: string; onSaved: () => void }> = ({ schoolId, schemeId, onSaved }) => {
+export const PlanUnitsEditor: React.FC<{ schoolId: string; schemeId: string; onSaved: () => void; photoCount?: number }> = ({ schoolId, schemeId, onSaved, photoCount }) => {
+  const noPhotos = photoCount === 0;
   const [rows, setRows] = useState<UnitRow[] | null>(null);
   const [couldNotRead, setCouldNotRead] = useState<string | null>(null);
   const [fromPhotos, setFromPhotos] = useState(false);
@@ -57,7 +58,7 @@ export const PlanUnitsEditor: React.FC<{ schoolId: string; schemeId: string; onS
     <Card>
       <CardHeader>
         <div>
-          <CardTitle>Units of the plan</CardTitle>
+          <CardTitle>2. Units of the plan</CardTitle>
           <p className="text-sm text-text-muted mt-1">
             {rows ? 'Check every unit against your paper plan and correct anything that is wrong. Nothing is saved until you press Save.'
               : 'Let SomaCampus read the photos of your plan, or type the units yourself.'}
@@ -67,9 +68,10 @@ export const PlanUnitsEditor: React.FC<{ schoolId: string; schemeId: string; onS
       <CardContent className="pt-0 space-y-4">
         {!rows && (
           <div className="flex flex-wrap gap-2">
-            <Button onClick={() => void read()} isLoading={reading} leftIcon={<Sparkles className="w-4 h-4" />}>Read my plan</Button>
+            <Button onClick={() => void read()} isLoading={reading} disabled={noPhotos} leftIcon={<Sparkles className="w-4 h-4" />}>Read my plan</Button>
             <Button variant="outline" onClick={typeOwn} disabled={reading} leftIcon={<Plus className="w-4 h-4" />}>Type the units</Button>
             {reading && <p className="w-full text-sm text-text-muted">Reading your handwriting. This can take up to a minute, or two for a long plan.</p>}
+            {noPhotos && !reading && <p className="w-full text-sm text-text-muted">Add a photo of each page in step 1 first, or type the units.</p>}
           </div>
         )}
         {fromPhotos && rows && (

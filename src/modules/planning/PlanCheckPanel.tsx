@@ -55,7 +55,7 @@ export const PlanCheckPanel: React.FC<{
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
         <div>
-          <CardTitle>Check my plan</CardTitle>
+          <CardTitle>3. Check my plan</CardTitle>
           <p className="text-sm text-text-muted mt-1">Compare the units with the official Cambridge learning goals for this subject and year.</p>
         </div>
         <Button onClick={() => void run()} isLoading={checking} disabled={!units.length} leftIcon={<ListChecks className="w-4 h-4" />}>

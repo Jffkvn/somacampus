@@ -100,7 +100,34 @@ const EVENT_TITLES: Record<string, string> = {
   acknowledgement_required: 'Acknowledgement required',
   activity_clearance_updated: 'Activity clearance updated',
   intervention_update: 'Intervention update',
+  quiz_set: 'New quiz',
+  quiz_due: 'Quiz due tomorrow',
+  quiz_marked: 'Quiz marked',
 };
+
+const shortDay = (d: unknown) => (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)
+  ? new Date(`${d}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : null);
+
+/**
+ * What the bell shows for a notification, worded for who is reading it. A parent sees the
+ * child's first name ("Amari: New quiz"); a quiz notification opens the quiz.
+ */
+export function notificationLine(n: NotificationItem, viewer: string): { title: string; detail: string | null; link: string | null } {
+  const p = n.payload as Record<string, unknown>;
+  if (!['quiz_set', 'quiz_due', 'quiz_marked'].includes(n.eventType)) return { title: n.title, detail: null, link: null };
+  const parent = viewer === 'parent';
+  const child = typeof p.childName === 'string' && p.childName ? p.childName : null;
+  const title = parent && child ? `${child}: ${n.title.charAt(0).toLowerCase()}${n.title.slice(1)}` : n.title;
+  const quiz = typeof p.quizTitle === 'string' ? `"${p.quizTitle}"` : 'Quiz';
+  const due = shortDay(p.dueDate);
+  const detail = n.eventType === 'quiz_marked'
+    ? (p.score != null && p.maxScore != null ? `${quiz}: ${p.score} out of ${p.maxScore}` : `${quiz}: handed in`)
+    : due ? `${quiz}, hand in by ${due}` : quiz;
+  const link = typeof p.quizId === 'string'
+    ? (parent && typeof p.studentId === 'string' ? `/parent/quiz/${p.studentId}/${p.quizId}` : `/student/quiz/${p.quizId}`)
+    : null;
+  return { title, detail, link };
+}
 
 export function toNotificationView(row: any): NotificationItem {
   const event = Array.isArray(row.notification_events)

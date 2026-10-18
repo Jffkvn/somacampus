@@ -87,7 +87,7 @@ describe('Phase A — Quiz Domain & Validation', () => {
         subjectId: 'sub-1',
         questions: [validQ],
       }),
-    ).toBe('Quiz title is required.');
+    ).toBe('Give the quiz a title.');
 
     // Missing class or subject when neither online offering nor sequence provided
     expect(
@@ -95,7 +95,7 @@ describe('Phase A — Quiz Domain & Validation', () => {
         title: 'Math Quiz',
         questions: [validQ],
       }),
-    ).toBe('Select an academic class or online offering context.');
+    ).toBe('Choose a class and subject.');
 
     // Class provided but subject missing
     expect(
@@ -104,7 +104,7 @@ describe('Phase A — Quiz Domain & Validation', () => {
         classId: 'class-1',
         questions: [validQ],
       }),
-    ).toBe('Select a subject for the physical class context.');
+    ).toBe('Choose a subject for this class.');
 
     // Online offering satisfies parent context
     expect(
@@ -489,7 +489,7 @@ describe('Phase A — Service RPC Integration', () => {
         subjectId: 'subject-1',
         questions: [],
       }),
-    ).rejects.toThrow('Quiz title is required.');
+    ).rejects.toThrow('Give the quiz a title.');
 
     expect(mockRpc).not.toHaveBeenCalled();
   });

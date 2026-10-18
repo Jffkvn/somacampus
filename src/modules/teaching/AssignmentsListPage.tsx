@@ -1,16 +1,26 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import { TeacherQuizzesPage } from '../learning/TeacherQuizzesPage';
 import { useAuth } from '../../lib/authContext';
 import { assignmentService } from './assignmentService';
 import type { Assignment, EvidenceTrack } from '../../types/domain';
+
+const TYPE_LABEL: Record<string, string> = {
+  homework: 'Homework', classwork: 'Classwork', worksheet: 'Worksheet', quiz: 'Quiz', project: 'Project', practical: 'Practical',
+};
+const STATUS_LABEL: Record<string, string> = { published: 'Published', draft: 'Draft', closed: 'Closed', archived: 'Archived' };
 import { Button } from '../../components/ui/Button';
 import { Card, CardHeader, CardTitle, CardContent } from '../../components/ui/Card';
 import { StatusPill } from '../../components/ui/StatusPill';
 import { LoadingState } from '../../components/ui/LoadingState';
 import { EmptyState } from '../../components/ui/EmptyState';
 
+/** Homework: on paper, or online quizzes for Year 3 and up. One place for both. */
 export const AssignmentsListPage: React.FC = () => {
   const { schoolId } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab: 'paper' | 'online' = searchParams.get('tab') === 'online' ? 'online' : 'paper';
+  const setTab = (t: 'paper' | 'online') => setSearchParams(t === 'online' ? { tab: 'online' } : {}, { replace: true });
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -35,7 +45,7 @@ export const AssignmentsListPage: React.FC = () => {
       })
       .catch((err) => {
         if (isMounted) {
-          setError(err.message ?? 'Failed to load assignments');
+          setError(err.message ?? 'Homework could not be loaded.');
           setIsLoading(false);
         }
       });
@@ -58,10 +68,7 @@ export const AssignmentsListPage: React.FC = () => {
       <div className="space-y-6 max-w-6xl mx-auto px-4 py-6">
         <Card>
           <CardContent>
-            <p className="text-sm font-bold text-slate-800">Sign in to view your school&apos;s assignments</p>
-            <p className="text-xs text-slate-500 mt-1">
-              Assignments are scoped to your school. Please sign in to continue.
-            </p>
+            <p className="text-sm font-bold text-slate-800">Sign in to see homework</p>
           </CardContent>
         </Card>
       </div>
@@ -73,23 +80,38 @@ export const AssignmentsListPage: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-primary">
-            Teaching Loop &bull; Academic Evidence
-          </p>
-          <h1 className="text-2xl font-bold text-slate-900">Homework &amp; Assignments</h1>
+          <h1 className="text-2xl font-bold text-slate-900">Homework</h1>
           <p className="text-sm text-slate-500 mt-0.5">
-            Manage classwork, homework, and formal assessments linked to teaching context.
+            On paper, or as an online quiz for Year 3 and up.
           </p>
         </div>
-        <Link to="/teaching/assignments/new">
+        <Link to={tab === 'online' ? '/teaching/assignments/new?how=online' : '/teaching/assignments/new'}>
           <Button variant="primary">
-            + Create Assignment
+            + New homework
           </Button>
         </Link>
       </div>
 
-      {/* Filter Tabs */}
-      <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
+      {/* On paper / Online quizzes */}
+      <div className="flex items-center gap-2 border-b border-slate-200" role="tablist">
+        {(['paper', 'online'] as const).map((t) => (
+          <button
+            key={t}
+            role="tab"
+            aria-selected={tab === t}
+            onClick={() => setTab(t)}
+            className={`px-4 py-2 text-sm font-semibold border-b-2 -mb-px transition-colors ${
+              tab === t ? 'border-primary text-primary' : 'border-transparent text-slate-500 hover:text-slate-900'
+            }`}
+          >
+            {t === 'paper' ? 'On paper' : 'Online quizzes'}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'online' ? <TeacherQuizzesPage embedded /> : (<>
+      {/* Practice / counts towards marks */}
+      <div className="flex items-center gap-2 pb-2">
         <button
           onClick={() => setTrackFilter('all')}
           className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
@@ -98,7 +120,7 @@ export const AssignmentsListPage: React.FC = () => {
               : 'text-slate-600 hover:bg-slate-100'
           }`}
         >
-          All Activities ({assignments.length})
+          All ({assignments.length})
         </button>
         <button
           onClick={() => setTrackFilter('diagnostic_evidence')}
@@ -108,8 +130,7 @@ export const AssignmentsListPage: React.FC = () => {
               : 'text-slate-600 hover:bg-slate-100'
           }`}
         >
-          Diagnostic Evidence (
-          {assignments.filter((a) => a.evidenceTrack === 'diagnostic_evidence').length})
+          Practice ({assignments.filter((a) => a.evidenceTrack === 'diagnostic_evidence').length})
         </button>
         <button
           onClick={() => setTrackFilter('formal_graded')}
@@ -119,8 +140,7 @@ export const AssignmentsListPage: React.FC = () => {
               : 'text-slate-600 hover:bg-slate-100'
           }`}
         >
-          Formal Assessments (
-          {assignments.filter((a) => a.evidenceTrack === 'formal_graded').length})
+          Counts towards marks ({assignments.filter((a) => a.evidenceTrack === 'formal_graded').length})
         </button>
       </div>
 
@@ -133,15 +153,11 @@ export const AssignmentsListPage: React.FC = () => {
 
       {/* Loading state */}
       {isLoading ? (
-        <LoadingState label="Loading assignments..." />
+        <LoadingState label="Loading homework..." />
       ) : filtered.length === 0 ? (
         <EmptyState
-          title="No assignments found"
-          description={
-            trackFilter === 'all'
-              ? 'No assignments or homework have been created yet.'
-              : `No assignments matching the "${trackFilter.replace('_', ' ')}" track.`
-          }
+          title="No homework here yet"
+          description={trackFilter === 'all' ? 'Set homework with New homework.' : 'Nothing matches this filter.'}
         />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">
@@ -159,10 +175,10 @@ export const AssignmentsListPage: React.FC = () => {
                             : 'bg-surface-tint text-primary border border-primary/20'
                         }`}
                       >
-                        {isFormal ? 'Formal Graded' : 'Diagnostic Evidence'}
+                        {isFormal ? 'Counts towards marks' : 'Practice'}
                       </span>
                       <span className="text-[10px] text-slate-400 uppercase font-medium">
-                        {a.submissionType}
+                        {TYPE_LABEL[a.submissionType] ?? a.submissionType}
                       </span>
                     </div>
                     <CardTitle className="text-base font-semibold text-slate-900">
@@ -175,7 +191,7 @@ export const AssignmentsListPage: React.FC = () => {
                   </div>
                   <StatusPill
                     status={a.status === 'published' ? 'success' : 'neutral'}
-                    label={a.status}
+                    label={STATUS_LABEL[a.status] ?? a.status}
                     size="sm"
                   />
                 </CardHeader>
@@ -184,18 +200,18 @@ export const AssignmentsListPage: React.FC = () => {
 
                   <div className="flex items-center justify-between text-xs text-slate-500 pt-2 border-t border-slate-100">
                     <div>
-                      <span>Due: {a.dueDate}</span>
+                      <span>Hand in by {a.dueDate}</span>
                       {isFormal && a.maxScore && (
                         <span className="ml-2 font-semibold text-slate-700">
-                          Max: {a.maxScore} pts
+                          Out of {a.maxScore}
                         </span>
                       )}
                     </div>
                     <div className="font-medium text-slate-700">
-                      {a.submittedCount ?? 0}/{a.expectedCount ?? 0} Submitted
+                      {a.submittedCount ?? 0} of {a.expectedCount ?? 0} handed in
                       {(a.missingCount ?? 0) > 0 && (
                         <span className="text-red-600 ml-1">
-                          &bull; {a.missingCount} Missing
+                          &bull; {a.missingCount} missing
                         </span>
                       )}
                     </div>
@@ -204,7 +220,7 @@ export const AssignmentsListPage: React.FC = () => {
                   <div className="pt-2">
                     <Link to={`/teaching/assignments/${a.id}`}>
                       <Button variant="outline" size="sm" className="w-full text-xs">
-                        Review Submissions &rarr;
+                        See pupils&apos; work &rarr;
                       </Button>
                     </Link>
                   </div>
@@ -214,6 +230,7 @@ export const AssignmentsListPage: React.FC = () => {
           })}
         </div>
       )}
+      </>)}
     </div>
   );
 };

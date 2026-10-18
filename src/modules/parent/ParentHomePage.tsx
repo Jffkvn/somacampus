@@ -9,6 +9,7 @@
  * finance view is read-only (no Pay Now). No phone numbers anywhere.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { parentService, type ParentOnlineOverview } from './parentService';
 import type { ParentChildSummary, ParentChildOverview } from '../../types/domain';
 import { useAuth } from '../../lib/authContext';
@@ -20,6 +21,7 @@ import { LoadingState } from '../../components/ui/LoadingState';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { Users, BookOpen, CalendarCheck, Wallet, Trophy, Wifi } from 'lucide-react';
 import { explainFeedback } from '../communication/aiDraftService';
+import { ChildQuizzesCard } from './ChildQuizzesCard';
 import { ParentAiSummary } from '../online/OnlineAiPanels';
 
 function submissionPill(status: string): { status: StatusVariant; label: string } {
@@ -285,6 +287,13 @@ export const ParentHomePage: React.FC = () => {
         description={`Learning progress, attendance, online learning, fees and activities for your ${children.length > 1 ? 'children' : 'child'}.`}
       />
 
+      {user?.app_metadata?.given_password === true && (
+        <p className="rounded-xl border border-line bg-surface-tint/50 p-3 text-sm text-ink">
+          You are using the password the school gave you. You can choose your own in{' '}
+          <Link to="/account/password" className="font-semibold text-primary hover:underline">Change my password</Link>.
+        </p>
+      )}
+
       {children.length > 1 && (
         <div className="flex flex-wrap gap-2" role="tablist" aria-label="Select child">
           {children.map((c) => (
@@ -336,6 +345,8 @@ export const ParentHomePage: React.FC = () => {
               </div>
             </CardContent>
           </Card>
+
+          {schoolId && <ChildQuizzesCard schoolId={schoolId} studentId={overview.child.studentId} childName={overview.child.name} />}
 
           <Card>
             <CardHeader>

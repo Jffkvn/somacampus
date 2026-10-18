@@ -59,6 +59,19 @@ export async function resolveStudentId(studentIdOrEmail: string): Promise<string
   return String(students[0].id);
 }
 
+/**
+ * The signed-in pupil's student id, found through their sign-in. Works for every pupil,
+ * including those who sign in with an admission number and have no email.
+ */
+export async function resolveMyStudentId(authUserId: string): Promise<string> {
+  const { data, error } = await supabase.from('students')
+    .select('id, person:people!inner(auth_user_id)').eq('person.auth_user_id', authUserId).limit(2);
+  if (error) throw new Error(`learningCockpit.resolveMyStudentId: ${error.message}`);
+  const rows = (data ?? []) as Array<{ id: string }>;
+  if (rows.length !== 1) throw new Error(rows.length ? 'More than one pupil record uses this sign-in.' : 'No pupil record uses this sign-in.');
+  return String(rows[0].id);
+}
+
 function emptyStudentCockpit(): StudentLearningCockpit {
   return buildStudentCockpit([], todayOnly());
 }

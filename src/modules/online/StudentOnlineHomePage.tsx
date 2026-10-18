@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { onlineStudentService } from './onlineStudentService';
 import type { OnlineHome } from './onlineStudentService';
-import { learningCockpitService, resolveStudentId } from '../learning/learningCockpitService';
+import { learningCockpitService, resolveStudentId, resolveMyStudentId } from '../learning/learningCockpitService';
 import type { StudentLearningCockpit } from '../learning/learningCockpitDomain';
 import { StudentLearningCockpitPanels } from '../learning/StudentLearningCockpit';
 import { LearningCoachPanel } from '../learning/LearningCoachPanel';
@@ -99,7 +99,7 @@ export const StudentOnlineHomePage: React.FC = () => {
             console.error('Student learning cockpit failed (session home still loads):', err);
             return null;
           }),
-          resolveStudentId(studentKey).catch(() => null),
+          (user?.id ? resolveMyStudentId(user.id) : resolveStudentId(studentKey)).catch(() => resolveStudentId(studentKey)).catch(() => null),
         ]);
         setHome(onlineHome);
         setCockpit(learning);
@@ -339,7 +339,7 @@ export const StudentOnlineHomePage: React.FC = () => {
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-slate-800 truncate">{item.quiz.title}</p>
                       <p className="text-xs text-slate-400">
-                        {item.contextLabel} • {item.questionCount} {item.questionCount === 1 ? 'question' : 'questions'} • {item.totalMarks} {item.totalMarks === 1 ? 'mark' : 'marks'}
+                        {item.contextLabel} • {item.questionCount} {item.questionCount === 1 ? 'question' : 'questions'} • {item.totalMarks} {item.totalMarks === 1 ? 'mark' : 'marks'}{item.quiz.dueDate ? ` • Hand in by ${new Date(`${item.quiz.dueDate}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : ''}
                         {item.quiz.timeLimitSeconds ? ` • ${Math.round(item.quiz.timeLimitSeconds / 60)} mins` : ''}
                       </p>
                     </div>
