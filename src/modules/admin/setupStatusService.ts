@@ -76,7 +76,7 @@ export const setupStatusService = {
     } else {
       // Sign-in roles are private to each user, so the check is whether a sign-in account exists.
       checks.push(teacherCheck('teacher-signin', 'Teachers who cannot sign in yet', (t) => Boolean(one(t.people)?.auth_user_id),
-        'Create their sign-in account with the teacher role.'));
+        'Open their staff record and click Create sign-in.'));
       checks.push(teacherCheck('teacher-level', 'Teachers without a teaching level', (t) => Boolean(t.teaching_level), 'Set Kindergarten or Primary on their staff record.'));
       checks.push(teacherCheck('teacher-subjects', 'Teachers without official subjects', (t) => officialSet.has(t.id), 'Record the subjects each teacher is appointed to teach.'));
       checks.push(teacherCheck('teacher-classes', 'Teachers with no classes assigned', (t) => allocated.has(t.id), 'Assign each teacher their classes and subjects (after their official subjects).'));

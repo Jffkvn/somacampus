@@ -57,3 +57,14 @@ Migration `20261015000001` applied live and proven by `supabase/tests/term_plan_
 - Owner decision after QA: the principal or admin may record a lesson for an absent teacher. Every lesson stores who recorded it and in what role (`lessons.recorded_by`, `recorded_by_role`, migration `20261015000010`); the lesson card tells leadership they are recording for the teacher, and records/live lessons show "Recorded by the principal/admin". Other teachers still cannot record. Cover lessons by another teacher are for later: docs/plans/future-cover-lessons.md. `supabase db push` works again after the owner's CLI login.
 
 Still open: brainstorm cover lessons (docs/plans/future-cover-lessons.md); merge to GitHub `main`; owner decision on "Check my plan" (Cambridge-grounded suggestions; English 0058, Mathematics 0096 and Science 0097 loaded); a real "Read my plan" run on a teacher's handwritten plan photo.
+
+## Staff sign-in without email (18 October 2026, branch `feat/staff-sign-in`, not pushed)
+
+Owner decision: the admin or principal creates staff logins in SomaCampus; no email is sent (Supabase's free email allowance is a few per hour).
+
+- Staff record → "SomaCampus sign-in" card (admin/principal only): Create sign-in (email as username, role Teacher / Principal-Director / Administrator / Finance-Bursar), one-time temporary password with a printable login slip, Reset password, Turn sign-in off/on, history of who did what.
+- First sign-in with a temporary password shows only "Choose your own password". Changing a password ends the person's other sessions; the page signs them straight back in. "Change my password" is in everyone's top-right menu. Login page: "Forgot your password? Ask your school office", plain-language errors.
+- Server: edge function `staff-accounts` (rules in `logic.ts`, unit-tested in `src/test/staff-sign-in.test.ts`). Only the school's admin or principal; nobody resets or turns off their own login. Turned off = Supabase ban, records kept.
+- Migration `20261018000001_staff_sign_in` (applied live, proof `supabase/tests/staff_sign_in.sql`, 12 PASS): `staff_sign_in_events`, server-only `attach_staff_sign_in`, and a trigger so `people.auth_user_id` cannot be set or changed from the app (an admin could previously have linked their own login to another staff record).
+- Verified end to end on the local copy against the live test database: create → slip → first sign-in gate → own password → Today; reset (old passwords stop working); teacher refused; turned-off login refused with a plain message. Test record left in the test school: staff "QA Sign-in Test" (qa.signin@somacampus.test), sign-in turned off.
+- Public sign-ups are off in Supabase Auth (owner, 18 October).
