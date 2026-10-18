@@ -58,6 +58,14 @@ const QUICK_PERSONAS: QuickPersona[] = [
   },
 ];
 
+/** Supabase's sign-in errors, in words for school staff. */
+export function signInErrorText(message: string): string {
+  if (/banned/i.test(message)) return 'Your sign-in has been turned off. Ask your school office.';
+  if (/invalid login credentials/i.test(message)) return 'The email or password is not right. Check them and try again.';
+  if (/fetch|network/i.test(message)) return 'SomaCampus could not be reached. Check the internet connection and try again.';
+  return message;
+}
+
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
   const { signIn } = useAuth();
@@ -76,7 +84,7 @@ export const LoginPage: React.FC = () => {
     setIsLoading(false);
 
     if (res.error) {
-      setErrorMsg(res.error.message);
+      setErrorMsg(signInErrorText(res.error.message));
     } else if (res.landingRoute) {
       navigate(res.landingRoute);
     }
@@ -96,7 +104,7 @@ export const LoginPage: React.FC = () => {
     setIsLoading(false);
 
     if (res.error) {
-      setErrorMsg(res.error.message);
+      setErrorMsg(signInErrorText(res.error.message));
     } else if (res.landingRoute) {
       navigate(res.landingRoute);
     }
@@ -173,6 +181,9 @@ export const LoginPage: React.FC = () => {
                 Sign In to SomaCampus
               </Button>
             </div>
+            <p className="text-[11px] text-text-muted text-center">
+              Forgot your password? Ask your school office to reset it.
+            </p>
           </form>
 
           {/* Quick Persona Selector — DEV/demo only (cross-audit P1: never ship live passwords) */}

@@ -257,13 +257,14 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                 <p className="text-[11px] text-text-muted truncate">{userEmail}</p>
               </div>
               <div className="pt-1">
-                <button
+                <Link
+                  to="/account/password"
                   onClick={() => setShowUserMenu(false)}
                   className="w-full text-left px-3 py-1.5 rounded-lg text-xs text-ink/80 hover:bg-surface-tint/40 flex items-center gap-2"
                 >
                   <User className="w-3.5 h-3.5 text-text-muted" />
-                  <span>My Profile & Preferences</span>
-                </button>
+                  <span>Change my password</span>
+                </Link>
                 {onSignOut && (
                   <button
                     onClick={() => {

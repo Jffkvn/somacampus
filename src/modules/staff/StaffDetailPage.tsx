@@ -12,6 +12,7 @@ import { StaffSubjectAppointModal } from './StaffSubjectAppointModal';
 import { StaffDocumentUploadModal } from './StaffDocumentUploadModal';
 import { StaffPayrollEditModal } from './StaffPayrollEditModal';
 import { StaffLeaveEntitlementModal } from './StaffLeaveEntitlementModal';
+import { StaffSignInCard } from './StaffSignInCard';
 import {
   ArrowLeft,
   Printer,
@@ -381,6 +382,17 @@ export const StaffDetailPage: React.FC = () => {
               </div>
             </CardContent>
           </Card>
+          {canManage && (
+            <div className="print:hidden">
+              <StaffSignInCard
+                employeeId={dossier.id}
+                staffName={dossier.personal.fullName}
+                defaultEmail={dossier.personal.email}
+                isTeacher={dossier.employment.isTeacher}
+                isActive={dossier.employment.status !== 'terminated'}
+              />
+            </div>
+          )}
         </div>
       )}
 

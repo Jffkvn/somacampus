@@ -66,6 +66,8 @@ import { supabase } from './lib/supabase';
 import { LoadingState } from './components/ui/LoadingState';
 import { canAccessPath } from './lib/teacherPrivacy';
 import { getRoleLandingRoute } from './config/permissions';
+import { ChangePasswordPage } from './modules/auth/ChangePasswordPage';
+import { mustChangePassword } from './modules/staff/staffAccountService';
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, isLoading } = useAuth();
@@ -78,6 +80,10 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
   }
   if (!user) {
     return <Navigate to="/login" replace />;
+  }
+  // First sign-in with a temporary password from the school office: choose your own first.
+  if (mustChangePassword(user)) {
+    return <ChangePasswordPage required />;
   }
   return <>{children}</>;
 };
@@ -361,6 +367,7 @@ const appRouter = createBrowserRouter(createRoutesFromElements(
 
             {/* Core Phase 1 Established Domains */}
             <Route path="teacher/today" element={<TeacherTodayPage />} />
+            <Route path="account/password" element={<ChangePasswordPage />} />
             <Route path="teacher/week" element={<RequireAccess path="/teacher/week"><TeacherWeekPage /></RequireAccess>} />
             <Route path="dashboard/school" element={<RequireAccess path="/dashboard/school"><SchoolDashboardPage /></RequireAccess>} />
             <Route path="fees" element={<RequireAccess path="/fees"><FeesPage /></RequireAccess>} />
