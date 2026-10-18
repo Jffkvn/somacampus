@@ -363,7 +363,7 @@ Every question:
 - Can be answered without a picture. Short, simple British English a Year ${year} child can read. Local Ugandan names, foods, places and shillings where they fit naturally.
 - Correct and unambiguous; check every calculation and fact twice.
 - Does not give its own answer away. Vary the numbers, facts and the position of the right answer.
-- "explanation": one or two short sentences for the child, shown after they finish, saying why the right answer is right (for example "Change 1/2 to 2/4 first, then add: 2/4 + 1/4 = 3/4."). Do not just repeat the answer.
+- "explanation": shown to the child after they finish, saying why the right answer is right. Write it for a ${year + 5}-year-old: very simple everyday words, at most two short sentences of about ${year <= 4 ? 10 : 14} words each, one idea per sentence. Show the steps with the numbers. Use the easiest method a child of this age is taught (for fractions, the smallest bottom number that works). Say "top number" and "bottom number" instead of words like numerator, denominator or equivalent, unless the question itself uses them. Example: "Make the bottom numbers the same. 1/2 is the same as 2/4. Now add: 2/4 + 1/4 = 3/4." Do not just repeat the answer.
 Do not include pupil names, personal information or scores. Plain text only: no markdown, HTML, emoji or links.
 Return strictly JSON: {"title":"short quiz title","questions":[{"type":"mcq","prompt":"string","choices":["string","string","string","string"],"correct":0,"explanation":"string"},{"type":"truefalse","prompt":"string","answer":true,"explanation":"string"}]}.`;
       const parsed = QuizDraftEdgeSchema.safeParse(await callProviderJson(provider, prompt, null, 6000, globalThis.fetch, 90000));
