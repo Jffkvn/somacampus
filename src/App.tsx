@@ -12,6 +12,9 @@ import { ModulePlaceholder } from './components/ui/ModulePlaceholder';
 import { LoginPage } from './modules/auth/LoginPage';
 import { LessonCockpitPage } from './modules/teaching/LessonCockpitPage';
 import { StudentDirectoryPage } from './modules/students/StudentDirectoryPage';
+import { FamilySignInsPage } from './modules/students/FamilySignInsPage';
+import { PupilHomePage } from './modules/learning/PupilHomePage';
+import { ParentChildQuizPage } from './modules/parent/ParentChildQuizPage';
 import { StudentDetailPage } from './modules/students/StudentDetailPage';
 import { AdmitStudentPage } from './modules/admissions/AdmitStudentPage';
 import { AdmissionsQueuePage } from './modules/admissions/AdmissionsQueuePage';
@@ -439,6 +442,7 @@ const appRouter = createBrowserRouter(createRoutesFromElements(
           {/* Static segment outranks :studentId in RRv7 ranking; declared
               first for clarity. Leadership-gated (admin/principal). */}
           <Route path="students/new" element={<RequireAccess path="/students/new"><AdmitStudentPage /></RequireAccess>} />
+          <Route path="students/sign-ins" element={<RequireAccess path="/students"><FamilySignInsPage /></RequireAccess>} />
           <Route path="students/:studentId" element={<StudentDetailPage />} />
           {/* Reception admissions queue — top-level (reception workflow,
               not system admin). Leadership-gated like an admin route. */}
@@ -539,6 +543,24 @@ const appRouter = createBrowserRouter(createRoutesFromElements(
             element={
               <RequireAccess path="/student/home">
                 <StudentOnlineHomePage />
+              </RequireAccess>
+            }
+          />
+          {/* "Start it with Amari": a child's quiz on the parent's phone. */}
+          <Route
+            path="parent/quiz/:studentId/:quizId"
+            element={
+              <RequireAccess path="/parent/home">
+                <ParentChildQuizPage />
+              </RequireAccess>
+            }
+          />
+          {/* The pupil's home: what is due first. */}
+          <Route
+            path="student/today"
+            element={
+              <RequireAccess path="/student/home">
+                <PupilHomePage />
               </RequireAccess>
             }
           />

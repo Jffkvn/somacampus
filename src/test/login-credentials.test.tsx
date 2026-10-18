@@ -8,7 +8,7 @@ import { LoginPage } from '../modules/auth/LoginPage';
 
 function openLogin() {
   const view = render(<MemoryRouter><LoginPage /></MemoryRouter>);
-  const email = view.container.querySelector('input[type="email"]') as HTMLInputElement;
+  const email = view.container.querySelector('input[autocomplete="username"]') as HTMLInputElement;
   const password = view.container.querySelector('input[type="password"]') as HTMLInputElement;
   return { ...view, email, password };
 }
@@ -51,5 +51,27 @@ describe('login credential handling', () => {
     fireEvent.change(password, { target: { value: 'test-user-supplied-password' } });
     fireEvent.click(screen.getByRole('button', { name: 'Sign In to SomaCampus' }));
     await waitFor(() => expect(signIn).toHaveBeenCalledWith('teacher@example.test', 'test-user-supplied-password'));
+  });
+});
+
+describe('signing in with a phone number or admission number', () => {
+  it('turns what people type into their sign-in', async () => {
+    const { toSignInEmail } = await import('../lib/signInUsername');
+    expect(toSignInEmail('Teacher@SomaCampus.ug ')).toBe('teacher@somacampus.ug');
+    expect(toSignInEmail('0754 435 679')).toBe('256754435679@parents.somacampus.invalid');
+    expect(toSignInEmail('+256 754 435679')).toBe('256754435679@parents.somacampus.invalid');
+    expect(toSignInEmail('754435679')).toBe('256754435679@parents.somacampus.invalid');
+    expect(toSignInEmail('GCC-2024-009')).toBe('gcc-2024-009@pupils.somacampus.invalid');
+    expect(toSignInEmail('gcc 2024 009')).toBe('gcc-2024-009@pupils.somacampus.invalid');
+    expect(toSignInEmail('1234')).toBe('1234@pupils.somacampus.invalid');
+  });
+
+  it('signs a parent in with their phone number', async () => {
+    vi.stubEnv('DEV', false);
+    const { email, password, container } = openLogin();
+    fireEvent.change(email, { target: { value: '0754435679' } });
+    fireEvent.change(password, { target: { value: 'mango-river-47' } });
+    fireEvent.submit(container.querySelector('form')!);
+    await waitFor(() => expect(signIn).toHaveBeenCalledWith('256754435679@parents.somacampus.invalid', 'mango-river-47'));
   });
 });

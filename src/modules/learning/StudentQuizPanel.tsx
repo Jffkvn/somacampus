@@ -3,6 +3,7 @@
  * Draft autosave → submit → score from submit_learning_quiz_attempt.
  */
 import React, { useEffect, useMemo, useState } from 'react';
+import { MathText } from '../../components/ui/MathText';
 import { useUnsavedChangesGuard } from '../../lib/useUnsavedChangesGuard';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
@@ -11,7 +12,6 @@ import { AlertCircle, CheckCircle2, ListChecks } from 'lucide-react';
 import { quizService, type LearningQuiz, type QuizAttempt } from './quizService';
 import { QuizAnswersReview } from './QuizAnswersReview';
 import {
-  scoreQuiz,
   isPassing,
   remainingSeconds,
   formatClock,
@@ -33,6 +33,8 @@ export interface StudentQuizPanelProps {
   /** Optional attempt ID for historical attempt review. If omitted, loads latest attempt. */
   attemptId?: string;
   onDirtyChange?: (dirty: boolean) => void;
+  /** A parent doing the quiz on their phone as their child; the attempt is the child's. */
+  forChild?: boolean;
 }
 
 const inputClass =
@@ -44,6 +46,7 @@ export const StudentQuizPanel: React.FC<StudentQuizPanelProps> = ({
   quizId,
   attemptId,
   onDirtyChange,
+  forChild = false,
 }) => {
   const [pack, setPack] = useState<QuizPack | null>(null);
   const [attempt, setAttempt] = useState<QuizAttempt | null>(null);
@@ -82,10 +85,10 @@ export const StudentQuizPanel: React.FC<StudentQuizPanelProps> = ({
         setError(null);
 
         // 1. Establish attempt: fetch requested attempt ID or latest attempt without passing studentId as attemptId
-        let existing = await quizService.getLearnerQuizAttempt(quizId, attemptId);
+        let existing = await quizService.getLearnerQuizAttempt(quizId, attemptId, forChild ? studentId : undefined);
         if (!existing) {
           // No attempt exists yet for this learner; start attempt #1
-          existing = await quizService.startOrResumeAttempt({ schoolId, quizId, studentId });
+          existing = await quizService.startOrResumeAttempt({ schoolId, quizId, studentId, forChild });
         }
         setAttempt(existing);
 
@@ -159,7 +162,7 @@ export const StudentQuizPanel: React.FC<StudentQuizPanelProps> = ({
           // ignore
         }
       }
-      const newAttempt = await quizService.startOrResumeAttempt({ schoolId, quizId, studentId });
+      const newAttempt = await quizService.startOrResumeAttempt({ schoolId, quizId, studentId, forChild });
       setAttempt(newAttempt);
       setAnswers({});
       setIsDirty(false);
@@ -172,15 +175,6 @@ export const StudentQuizPanel: React.FC<StudentQuizPanelProps> = ({
       setIsSaving(false);
     }
   };
-
-  const preview = useMemo(() => {
-    if (!pack || result) return null;
-    return scoreQuiz(
-      pack.items.map((i) => i.question),
-      pack.items.map((i) => ({ questionId: i.question.id, marks: i.marks })),
-      answers,
-    );
-  }, [pack, answers, result]);
 
   const displayItems = useMemo(() => {
     if (!pack) return [];
@@ -195,6 +189,15 @@ export const StudentQuizPanel: React.FC<StudentQuizPanelProps> = ({
       return { ...item, question: { ...item.question, options: opts } };
     });
   }, [pack, attempt?.id]);
+
+  // One question at a time, with Back and Next: easier for a child on a phone.
+  const [current, setCurrent] = useState(0);
+  useEffect(() => { setCurrent(0); }, [attempt?.id]);
+  const isAnswered = (questionId: string) => {
+    const a = answers[questionId];
+    if (!a) return false;
+    return Boolean(a.optionId || a.option_id || typeof a.value === 'boolean' || (a.text ?? '').trim() || (a.pairs ?? []).length);
+  };
 
   const setAnswer = (questionId: string, patch: QuizAnswers[string]) => {
     setIsDirty(true);
@@ -233,10 +236,15 @@ export const StudentQuizPanel: React.FC<StudentQuizPanelProps> = ({
 
   const submit = async () => {
     if (!attempt || !pack) return;
+    const missing = displayItems.map((item, i) => (isAnswered(item.question.id) ? null : i + 1)).filter((n): n is number => n !== null);
+    if (missing.length && !window.confirm(`You have not answered question${missing.length === 1 ? '' : 's'} ${missing.join(', ')}. Hand in anyway?`)) {
+      setCurrent(missing[0] - 1);
+      return;
+    }
     setIsSaving(true);
     setError(null);
     try {
-      const scored = await quizService.submitAttempt(attempt.id, answers);
+      const scored = await quizService.submitAttempt(attempt.id, answers, forChild ? studentId : undefined);
       setAttempt(scored);
       setIsDirty(false);
       try {
@@ -340,11 +348,14 @@ export const StudentQuizPanel: React.FC<StudentQuizPanelProps> = ({
               <div className="space-y-1">
                 <p className="text-lg font-bold text-slate-900">Handed in</p>
                 <p className="text-sm text-slate-600">
-                  Your answers are saved. You will see your mark on{' '}
-                  <span className="font-semibold text-slate-800">
-                    {new Date(result.releaseDate!).toLocaleString()}
-                  </span>
-                  .
+                  Your answers are saved.
+                  {result.releaseDate && (
+                    <> You will see your mark on{' '}
+                      <span className="font-semibold text-slate-800">
+                        {new Date(result.releaseDate).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}
+                      </span>.
+                    </>
+                  )}
                 </p>
               </div>
             ) : (
@@ -377,35 +388,59 @@ export const StudentQuizPanel: React.FC<StudentQuizPanelProps> = ({
           </div>
         ) : (
           <>
+            {displayItems.length > 0 && (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-sm font-semibold text-slate-600">
+                  <span>Question {Math.min(current, displayItems.length - 1) + 1} of {displayItems.length}</span>
+                  <span>{displayItems.filter((i) => isAnswered(i.question.id)).length} answered</span>
+                </div>
+                <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+                  <div className="h-full bg-primary transition-all" style={{ width: `${((Math.min(current, displayItems.length - 1) + 1) / displayItems.length) * 100}%` }} />
+                </div>
+                <div className="flex flex-wrap gap-1.5" aria-label="Go to a question">
+                  {displayItems.map((item, i) => (
+                    <button key={item.question.id} type="button" onClick={() => setCurrent(i)}
+                      aria-label={`Question ${i + 1}${isAnswered(item.question.id) ? ', answered' : ''}`}
+                      aria-current={i === current ? 'step' : undefined}
+                      className={`w-9 h-9 rounded-full text-sm font-bold border-2 ${i === current ? 'border-primary text-primary bg-white' : isAnswered(item.question.id) ? 'border-primary bg-primary text-white' : 'border-slate-200 text-slate-500 bg-white'}`}>
+                      {i + 1}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             {displayItems.map((item, idx) => {
+              if (idx !== Math.min(current, displayItems.length - 1)) return null;
               const q = item.question;
               const a = answers[q.id] ?? {};
               return (
-                <div key={q.id} className="py-3 border-b border-slate-100 last:border-b-0">
-                  <p className="text-sm font-semibold text-slate-800 mb-2">
-                    {idx + 1}. {q.prompt}
-                    <span className="ml-2 text-xs font-normal text-slate-400">{item.marks} {Number(item.marks) === 1 ? 'mark' : 'marks'}</span>
+                <div key={q.id} className="py-4 space-y-3">
+                  <p className="text-lg font-bold text-slate-900 leading-snug">
+                    <MathText text={q.prompt} />
+                    <span className="ml-2 text-xs font-normal text-slate-400 whitespace-nowrap">{item.marks} {Number(item.marks) === 1 ? 'mark' : 'marks'}</span>
                   </p>
 
                   {q.questionType === 'mcq' &&
                     (Array.isArray(q.options) ? q.options : []).map((o: any) => (
-                      <label key={o.id} className="flex items-center gap-2 text-sm text-slate-700 py-1 cursor-pointer">
+                      <label key={o.id} className={`flex items-center gap-3 text-base text-slate-800 min-h-14 px-4 py-3 mb-2 rounded-2xl border-2 cursor-pointer transition-colors ${a.optionId === o.id || a.option_id === o.id ? 'border-primary bg-surface-tint' : 'border-slate-200 bg-white hover:border-slate-300'}`}>
                         <input
                           type="radio"
+                          className="w-5 h-5"
                           name={q.id}
                           checked={a.optionId === o.id || a.option_id === o.id}
                           onChange={() => setAnswer(q.id, { optionId: o.id, option_id: o.id })}
                         />
-                        {o.text}
+                        <MathText text={o.text} />
                       </label>
                     ))}
 
                   {q.questionType === 'true_false' && (
-                    <div className="flex gap-3">
+                    <div className="grid grid-cols-2 gap-3">
                       {[true, false].map((v) => (
-                        <label key={String(v)} className="flex items-center gap-2 text-sm cursor-pointer">
+                        <label key={String(v)} className={`flex items-center justify-center gap-3 text-base font-semibold min-h-14 rounded-2xl border-2 cursor-pointer ${a.value === v ? 'border-primary bg-surface-tint' : 'border-slate-200 bg-white hover:border-slate-300'}`}>
                           <input
                             type="radio"
+                            className="w-5 h-5"
                             name={q.id}
                             checked={a.value === v}
                             onChange={() => setAnswer(q.id, { value: v })}
@@ -450,7 +485,7 @@ export const StudentQuizPanel: React.FC<StudentQuizPanelProps> = ({
                               className="flex flex-col sm:flex-row sm:items-center gap-2 text-sm bg-slate-50 p-2.5 rounded-xl border border-slate-200"
                             >
                               <span className="font-semibold text-slate-800 sm:w-1/2">
-                                {leftTerm}
+                                <MathText text={leftTerm} />
                               </span>
                               <div className="flex-1">
                                 <select
@@ -483,25 +518,24 @@ export const StudentQuizPanel: React.FC<StudentQuizPanelProps> = ({
               );
             })}
 
-            <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
-              <p className="text-xs text-slate-400">
-                {preview
-                  ? 'You can save and finish later.'
-                  : ''}
-              </p>
-              <div className="flex gap-2">
-                <Button type="button" variant="outline" disabled={isSaving} onClick={() => void saveDraft()}>
-                  {isSaving ? 'Saving…' : 'Save draft'}
+            <div className="flex items-center justify-between gap-2 pt-3 border-t border-slate-100">
+              <Button type="button" variant="outline" size="lg" disabled={current === 0} onClick={() => setCurrent((c) => Math.max(0, c - 1))}>
+                Back
+              </Button>
+              {current < displayItems.length - 1 ? (
+                <Button type="button" variant="primary" size="lg" onClick={() => setCurrent((c) => Math.min(displayItems.length - 1, c + 1))}>
+                  Next
                 </Button>
-                <Button
-                  type="button"
-                  variant="primary"
-                  disabled={isSaving || attempt?.state !== 'draft'}
-                  onClick={() => void submit()}
-                >
+              ) : (
+                <Button type="button" variant="primary" size="lg" disabled={isSaving || attempt?.state !== 'draft'} onClick={() => void submit()}>
                   Hand in
                 </Button>
-              </div>
+              )}
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              <Button type="button" variant="ghost" size="sm" disabled={isSaving} onClick={() => void saveDraft()}>
+                {isSaving ? 'Saving…' : 'Save and finish later'}
+              </Button>
             </div>
           </>
         )}

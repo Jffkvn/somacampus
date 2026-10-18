@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { MathText } from '../../components/ui/MathText';
 import { CheckCircle2, XCircle } from 'lucide-react';
 import { quizService, type QuizReview } from './quizService';
 
@@ -42,12 +43,12 @@ export const QuizAnswersReview: React.FC<{ attemptId: string }> = ({ attemptId }
           <div key={it.questionId} className={`p-3 rounded-xl border ${it.isCorrect ? 'border-emerald-200 bg-emerald-50/60' : 'border-amber-200 bg-amber-50/60'}`}>
             <p className="text-sm font-semibold text-slate-900 flex items-start gap-2">
               {it.isCorrect ? <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" /> : <XCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />}
-              <span>{i + 1}. {it.prompt}</span>
+              <span>{i + 1}. <MathText text={it.prompt} /></span>
             </p>
             <div className="mt-1.5 pl-6 text-sm space-y-0.5">
-              <p className="text-slate-700">Your answer: <span className="font-semibold">{mine ?? 'No answer'}</span></p>
-              {!it.isCorrect && right && <p className="text-slate-700">Right answer: <span className="font-semibold text-emerald-800">{right}</span></p>}
-              {it.explanation && <p className="text-slate-600">{it.explanation}</p>}
+              <p className="text-slate-700">Your answer: <span className="font-semibold">{mine ? <MathText text={mine} /> : 'No answer'}</span></p>
+              {!it.isCorrect && right && <p className="text-slate-700">Right answer: <span className="font-semibold text-emerald-800"><MathText text={right} /></span></p>}
+              {it.explanation && <p className="text-slate-600"><MathText text={it.explanation} /></p>}
             </div>
           </div>
         );

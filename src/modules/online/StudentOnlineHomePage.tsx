@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { onlineStudentService } from './onlineStudentService';
 import type { OnlineHome } from './onlineStudentService';
-import { learningCockpitService, resolveStudentId } from '../learning/learningCockpitService';
+import { learningCockpitService, resolveStudentId, resolveMyStudentId } from '../learning/learningCockpitService';
 import type { StudentLearningCockpit } from '../learning/learningCockpitDomain';
 import { StudentLearningCockpitPanels } from '../learning/StudentLearningCockpit';
 import { LearningCoachPanel } from '../learning/LearningCoachPanel';
@@ -99,7 +99,7 @@ export const StudentOnlineHomePage: React.FC = () => {
             console.error('Student learning cockpit failed (session home still loads):', err);
             return null;
           }),
-          resolveStudentId(studentKey).catch(() => null),
+          (user?.id ? resolveMyStudentId(user.id) : resolveStudentId(studentKey)).catch(() => resolveStudentId(studentKey)).catch(() => null),
         ]);
         setHome(onlineHome);
         setCockpit(learning);

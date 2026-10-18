@@ -143,7 +143,7 @@ describe('sign-in screens', () => {
 
   it('explains sign-in failures in plain words', () => {
     expect(signInErrorText('User is banned')).toMatch(/turned off/);
-    expect(signInErrorText('Invalid login credentials')).toMatch(/email or password is not right/);
+    expect(signInErrorText('Invalid login credentials')).toMatch(/username or password is not right/);
   });
 
   it('prints a login slip without letting names inject markup', () => {

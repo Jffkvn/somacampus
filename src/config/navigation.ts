@@ -104,6 +104,7 @@ export const NAVIGATION_CONFIG: NavGroup[] = [
       { label: 'All Students', href: '/students' },
       { label: 'Admit Student', href: '/students/new', roles: ['admin', 'principal'] },
       { label: 'Attendance Roster', href: '/students/attendance' },
+      { label: 'Pupil & Parent Sign-ins', href: '/students/sign-ins' },
     ],
   },
   {
@@ -147,7 +148,8 @@ export const NAVIGATION_CONFIG: NavGroup[] = [
     icon: GraduationCap,
     roles: ['student'],
     subItems: [
-      { label: 'My Online Learning', href: '/student/home', roles: ['student'] },
+      { label: 'My homework', href: '/student/today', roles: ['student'] },
+      { label: 'My Online Learning', href: '/student/home', roles: ['student'], online: true },
     ],
   },
   {

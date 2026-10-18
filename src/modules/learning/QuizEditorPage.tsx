@@ -22,6 +22,7 @@ import {
   type MatchingPair,
 } from './quizDomain';
 import { quizService } from './quizService';
+import { MathText } from '../../components/ui/MathText';
 import { quizAiService, QUIZ_QUESTION_COUNTS } from './quizAiService';
 import { teachingCurriculumService } from '../curriculum/teachingCurriculumService';
 import {
@@ -1610,7 +1611,7 @@ export const QuizEditorPage: React.FC = () => {
                     >
                       <div className="flex items-start justify-between gap-2">
                         <p className="text-sm font-semibold text-slate-800">
-                          {idx + 1}. {q.prompt || 'Untitled prompt'}
+                          {idx + 1}. {q.prompt ? <MathText text={q.prompt} /> : 'Untitled prompt'}
                           <span className="ml-2 text-xs font-normal text-slate-400">
                             ({q.marks} {q.marks === 1 ? 'mark' : 'marks'})
                           </span>
@@ -1647,7 +1648,7 @@ export const QuizEditorPage: React.FC = () => {
                                   }))
                                 }
                               />
-                              <span>{opt.text || 'Empty option'}</span>
+                              <span>{opt.text ? <MathText text={opt.text} /> : 'Empty option'}</span>
                               {showPreviewKeys && opt.id === q.answerKey.correct_option_id && (
                                 <span className="text-[10px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-bold">
                                   Key

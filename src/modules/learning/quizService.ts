@@ -715,10 +715,13 @@ export const quizService = {
     schoolId?: string;
     quizId: string;
     studentId?: string;
+    /** A parent doing the quiz on their phone as their child ("Start it with Amari"). */
+    forChild?: boolean;
   }): Promise<QuizAttempt> {
     if (isMockEnv()) throw new Error('quiz.startAttempt: unavailable without live database');
     const { data: attemptId, error } = await supabase.rpc('start_learning_quiz_attempt', {
       p_quiz_id: input.quizId,
+      ...(input.forChild && input.studentId ? { p_student_id: input.studentId } : {}),
     });
     if (error || !attemptId) {
       throw new Error(`quiz.startAttempt: ${error?.message ?? 'could not start quiz attempt'}`);
@@ -734,12 +737,12 @@ export const quizService = {
   },
 
   /** Get latest or exact attempt for a learner without starting a new attempt. Uses secure server-side RPC to mask unreleased scores. */
-  async getLearnerQuizAttempt(quizId: string, attemptId?: string): Promise<QuizAttempt | null> {
+  async getLearnerQuizAttempt(quizId: string, attemptId?: string, childStudentId?: string): Promise<QuizAttempt | null> {
     if (isMockEnv()) return null;
-    const { data, error } = await supabase.rpc('get_learner_quiz_attempt', {
-      p_quiz_id: quizId,
-      p_attempt_id: attemptId ?? null,
-    });
+    // A parent loads their child's attempt; the pupil loads their own.
+    const { data, error } = childStudentId
+      ? await supabase.rpc('get_child_quiz_attempt', { p_quiz_id: quizId, p_student_id: childStudentId, p_attempt_id: attemptId ?? null })
+      : await supabase.rpc('get_learner_quiz_attempt', { p_quiz_id: quizId, p_attempt_id: attemptId ?? null });
     if (error) throw new Error(`quiz.getLearnerQuizAttempt: ${error.message}`);
     if (data) {
       return mapAttempt(data);
@@ -762,7 +765,7 @@ export const quizService = {
   },
 
   /** Submit → deterministic score → learning_results (result_source = quiz). */
-  async submitAttempt(attemptId: string, answers: QuizAnswers): Promise<QuizAttempt> {
+  async submitAttempt(attemptId: string, answers: QuizAnswers, childStudentId?: string): Promise<QuizAttempt> {
     if (isMockEnv()) throw new Error('quiz.submitAttempt: unavailable without live database');
     const { error } = await supabase.rpc('submit_learning_quiz_attempt', {
       p_attempt_id: attemptId,
@@ -777,7 +780,7 @@ export const quizService = {
       .maybeSingle();
     if (readErr || !attRow) throw new Error(`quiz.submitAttempt(read): ${readErr?.message ?? 'attempt not found'}`);
 
-    const sanitized = await quizService.getLearnerQuizAttempt(attRow.quiz_id, attemptId);
+    const sanitized = await quizService.getLearnerQuizAttempt(attRow.quiz_id, attemptId, childStudentId);
     if (sanitized) return sanitized;
 
     return mapAttempt(attRow);

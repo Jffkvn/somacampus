@@ -149,7 +149,7 @@ export function getRoleLandingRoute(role: UserRole): string {
     case 'parent':
       return '/parent/home';
     case 'student':
-      return '/student/home';
+      return '/student/today';
     default:
       return '/teacher/today';
   }

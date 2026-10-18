@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { MathText } from '../../components/ui/MathText';
 import { useNavigate } from 'react-router-dom';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../../components/ui/Card';
@@ -456,7 +457,7 @@ export const TeacherQuizzesPage: React.FC<{ embedded?: boolean }> = ({ embedded 
                     >
                       <div className="flex items-start justify-between gap-2">
                         <span className="text-xs font-bold text-slate-900">
-                           Question {idx + 1}: {q.prompt}
+                           Question {idx + 1}: <MathText text={q.prompt} />
                         </span>
                         {itemResult && (
                           <span
@@ -500,7 +501,7 @@ export const TeacherQuizzesPage: React.FC<{ embedded?: boolean }> = ({ embedded 
                                 }
                                 className="text-primary focus:ring-primary"
                               />
-                              <span>{opt.text}</span>
+                              <span><MathText text={opt.text} /></span>
                             </label>
                           ))}
                         </div>

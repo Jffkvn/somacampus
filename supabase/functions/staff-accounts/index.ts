@@ -88,7 +88,9 @@ function buildStore(): StaffAccountStore {
       return data!.user!.id;
     },
     async setPassword(userId, password, mustChange) {
-      const { error } = await admin.auth.admin.updateUserById(userId, { password, app_metadata: { must_change_password: mustChange } });
+      // Choosing their own password also clears "given by the school" (parents' first password).
+      const { error } = await admin.auth.admin.updateUserById(userId, { password,
+        app_metadata: mustChange ? { must_change_password: true } : { must_change_password: false, given_password: false } });
       if (error) {
         if (/password/i.test(error.message)) throw new HttpError(400, "WEAK_PASSWORD", error.message);
         fail("Could not set the password", error);

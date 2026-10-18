@@ -1,6 +1,6 @@
 # Future: pupil and parent sign-ins, and notifications
 
-Status: agreed with the owner on 18 October 2026. **Not being built now.** The pilot launches first. Sign-ins, the pupil home, the bell and phone pop-ups are **free** and come together when the school is onboarded. Only email, SMS and automatic WhatsApp cost money and wait for funds.
+Status: agreed with the owner on 18 October 2026. **Built locally on 18 October (branch `feat/pupil-parent-sign-ins`, not pushed):** pupil and parent sign-ins with slips, parent resets, "Start it with Amari", the pupil home, and bell notifications (quiz set, due tomorrow, marked). **Still future:** the installable app with phone pop-ups (free), then email, SMS and automatic WhatsApp (paid).
 
 ## Why
 
