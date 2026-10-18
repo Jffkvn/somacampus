@@ -134,6 +134,29 @@ export const PayrollDashboardPage: React.FC = () => {
     loadData();
   }, [selectedPeriodId, effectiveSchoolId]);
 
+  // The next month to add: the month after the latest one, or this month if none yet.
+  const nextMonth = (() => {
+    const latest = [...periods].map((p) => p.periodMonth).filter(Boolean).sort().pop();
+    const d = latest ? new Date(`${latest}-01T00:00:00`) : new Date();
+    if (latest) d.setMonth(d.getMonth() + 1);
+    const month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const label = d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+    return { month, label };
+  })();
+
+  const handleAddMonth = async () => {
+    try {
+      setIsProcessing(true);
+      const created = await payrollService.createPayrollPeriod(effectiveSchoolId, nextMonth.month, nextMonth.label);
+      setSelectedPeriodId(created.id);
+      toast.success(`${nextMonth.label} added`, 'Now work out the pay for this month.');
+    } catch (err: any) {
+      toast.error(`Could not add ${nextMonth.label}`, err?.message);
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
   const handleCreateDraftRun = async () => {
     const periodToRun = selectedPeriodId || periods[0]?.id;
     if (!periodToRun) {
@@ -246,6 +269,16 @@ export const PayrollDashboardPage: React.FC = () => {
             </select>
           </div>
 
+          {activeRun?.status === 'finalized' && (
+            <Button
+              variant="outline"
+              leftIcon={<PlusCircle className="w-4 h-4" />}
+              onClick={handleAddMonth}
+              isLoading={isProcessing}
+            >
+              Add {nextMonth.label}
+            </Button>
+          )}
           {!activeRun && (
             <Button
               variant="primary"
@@ -253,7 +286,7 @@ export const PayrollDashboardPage: React.FC = () => {
               onClick={handleCreateDraftRun}
               isLoading={isProcessing}
             >
-              Create Payroll Run
+              Work out this month's pay
             </Button>
           )}
         </div>
@@ -547,7 +580,7 @@ export const PayrollDashboardPage: React.FC = () => {
                     <span>0 Eligible Staff Profiles for this Period</span>
                   </div>
                   <p className="text-xs text-amber-700 mt-1">
-                    No active staff compensation profiles cover this period. Switch to an active period or add salary profiles in Staff Dossier.
+                    No staff have pay details for this month yet. Add each person's salary under Staff requests → Pay details.
                   </p>
                 </div>
               )
@@ -560,7 +593,7 @@ export const PayrollDashboardPage: React.FC = () => {
               isLoading={isProcessing}
               disabled={isProcessing || eligiblePreview?.count === 0}
             >
-              Generate Draft Run
+              Work out this month's pay
             </Button>
           </CardContent>
         </Card>
