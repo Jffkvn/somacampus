@@ -60,3 +60,25 @@ export function applySchoolTheme(b: SchoolBranding | null, root: HTMLElement = d
   if (!b) return;
   for (const [name, value] of Object.entries(brandingVariables(b))) root.style.setProperty(name, value);
 }
+
+const REMEMBERED_KEY = 'soma.schoolBranding';
+
+/** Keeps the last school's colours in this browser so they show at once on the next visit. */
+export function rememberBranding(b: SchoolBranding | null) {
+  try {
+    if (b) localStorage.setItem(REMEMBERED_KEY, JSON.stringify(b));
+    else localStorage.removeItem(REMEMBERED_KEY);
+  } catch {
+    /* storage blocked: colours still load from the school record */
+  }
+}
+
+/** The colours remembered from the last visit, if any. */
+export function rememberedBranding(): SchoolBranding | null {
+  try {
+    const raw = localStorage.getItem(REMEMBERED_KEY);
+    return raw ? readBranding({ branding: JSON.parse(raw) }) : null;
+  } catch {
+    return null;
+  }
+}

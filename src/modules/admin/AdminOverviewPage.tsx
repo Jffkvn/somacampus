@@ -13,7 +13,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../../lib/authContext';
 import { supabase } from '../../lib/supabase';
 import { inventoryService } from '../inventory/inventoryService';
-import { Card, CardHeader, CardContent } from '../../components/ui/Card';
+import { Card, CardContent } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { LoadingState } from '../../components/ui/LoadingState';
 import { SchoolFeaturesCard } from './SchoolFeaturesCard';
@@ -24,11 +24,10 @@ import {
   GraduationCap,
   Package,
   Clock,
-  ShieldCheck,
-  CheckCircle2,
   AlertTriangle,
   ArrowUpRight,
   Layers,
+  ShieldCheck,
   FileText,
   UserPlus,
   RefreshCw,
@@ -58,6 +57,37 @@ interface OperationalStats {
   lowStockItems: number;
   totalAssets: number;
 }
+
+interface AreaCardProps {
+  icon: React.ReactNode;
+  tone: string;
+  badge?: string;
+  badgeTone?: string;
+  title: string;
+  text: string;
+  actions: Array<{ to: string; label: string; outline?: boolean }>;
+}
+
+/** One area of the school: icon and count on top, then title, one line of help, and buttons. */
+const AreaCard: React.FC<AreaCardProps> = ({ icon, tone, badge, badgeTone = 'bg-slate-100 text-slate-700', title, text, actions }) => (
+  <Card className="h-full flex flex-col p-5 hover:border-primary-300 transition-colors">
+    <div className="flex items-center justify-between gap-3">
+      <div className={`p-2 rounded-lg shrink-0 ${tone}`}>{icon}</div>
+      {badge && <span className={`text-xs font-semibold px-2.5 py-1 rounded-full whitespace-nowrap ${badgeTone}`}>{badge}</span>}
+    </div>
+    <h3 className="font-bold text-slate-900 mt-4">{title}</h3>
+    <p className="text-sm text-slate-500 mt-1 leading-relaxed">{text}</p>
+    <div className="flex gap-2 mt-auto pt-5">
+      {actions.map((a) => (
+        <Link key={a.to} to={a.to} className="flex-1 min-w-0">
+          <Button variant={a.outline ? 'outline' : 'primary'} size="sm" className="w-full text-xs">
+            {a.label}
+          </Button>
+        </Link>
+      ))}
+    </div>
+  </Card>
+);
 
 export const AdminOverviewPage: React.FC = () => {
   const { schoolId } = useAuth();
@@ -271,7 +301,7 @@ export const AdminOverviewPage: React.FC = () => {
             <Calendar className="w-5 h-5 text-primary-200" />
           </div>
           <div>
-            <p className="text-xs uppercase tracking-wider text-primary-200 font-semibold">Active Academic Session</p>
+            <p className="text-xs uppercase tracking-wider text-primary-200 font-semibold">This term</p>
             <p className="text-lg font-bold text-white">
               {academicStatus?.yearName} — {academicStatus?.termName}
             </p>
@@ -280,7 +310,7 @@ export const AdminOverviewPage: React.FC = () => {
 
         <div className="flex items-center gap-4 text-xs text-primary-200">
           <div>
-            <span className="text-slate-400 block">Session Span</span>
+            <span className="text-slate-400 block">Term dates</span>
             <span className="font-medium text-white">
               {academicStatus?.startDate} to {academicStatus?.endDate}
             </span>
@@ -297,272 +327,110 @@ export const AdminOverviewPage: React.FC = () => {
         <Card>
           <CardContent className="p-5">
             <div className="flex items-center justify-between text-slate-500 mb-2">
-              <span className="text-xs font-semibold uppercase tracking-wider">Enrolled Pupils</span>
+              <span className="text-xs font-semibold uppercase tracking-wider">Pupils</span>
               <GraduationCap className="w-4 h-4 text-primary-600" />
             </div>
             <div className="text-2xl font-bold text-slate-900">{stats.enrolledStudents}</div>
-            <p className="text-xs text-slate-500 mt-1">Active enrolments</p>
+            <p className="text-xs text-slate-500 mt-1">Enrolled this term</p>
           </CardContent>
         </Card>
 
         <Card>
           <CardContent className="p-5">
             <div className="flex items-center justify-between text-slate-500 mb-2">
-              <span className="text-xs font-semibold uppercase tracking-wider">Active Faculty</span>
+              <span className="text-xs font-semibold uppercase tracking-wider">Staff</span>
               <Users className="w-4 h-4 text-primary-600" />
             </div>
             <div className="text-2xl font-bold text-slate-900">{stats.activeStaff}</div>
-            <p className="text-xs text-slate-500 mt-1">Teaching & support staff</p>
+            <p className="text-xs text-slate-500 mt-1">Teaching and support staff</p>
           </CardContent>
         </Card>
 
         <Card>
           <CardContent className="p-5">
             <div className="flex items-center justify-between text-slate-500 mb-2">
-              <span className="text-xs font-semibold uppercase tracking-wider">Admissions Queue</span>
+              <span className="text-xs font-semibold uppercase tracking-wider">Applications</span>
               <FileText className="w-4 h-4 text-pending-text" />
             </div>
             <div className="text-2xl font-bold text-pending-text">{stats.pendingAdmissions}</div>
-            <p className="text-xs text-slate-500 mt-1">Pending leadership review</p>
+            <p className="text-xs text-slate-500 mt-1">Waiting for the head</p>
           </CardContent>
         </Card>
 
         <Card>
           <CardContent className="p-5">
             <div className="flex items-center justify-between text-slate-500 mb-2">
-              <span className="text-xs font-semibold uppercase tracking-wider">Inventory Alerts</span>
+              <span className="text-xs font-semibold uppercase tracking-wider">Store</span>
               <Package className="w-4 h-4 text-red-600" />
             </div>
             <div className="text-2xl font-bold text-red-700">{stats.lowStockItems}</div>
-            <p className="text-xs text-slate-500 mt-1">Low / out of stock consumables</p>
+            <p className="text-xs text-slate-500 mt-1">Items running low</p>
           </CardContent>
         </Card>
       </div>
 
-      {/* Operational Modules Command Grid */}
+      {/* Main areas of the school */}
       <div>
         <h2 className="text-base font-bold text-slate-900 mb-3 flex items-center gap-2">
           <Layers className="w-4 h-4 text-primary-600" />
-          Core Operations & Workflow Surfaces
+          Running the school
         </h2>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {/* Card 1: Admissions */}
-          <Card className="hover:border-primary-300 transition-colors">
-            <CardHeader className="p-5 pb-3">
-              <div className="flex items-center justify-between">
-                <div className="p-2 bg-primary-50 rounded-lg text-primary-700">
-                  <FileText className="w-5 h-5" />
-                </div>
-                <span className="text-xs font-semibold px-2 py-0.5 bg-amber-50 text-amber-700 rounded-full border border-amber-200">
-                  {stats.pendingAdmissions} Pending
-                </span>
-              </div>
-              <h3 className="font-bold text-slate-900 mt-3">Pupil Admissions</h3>
-              <p className="text-xs text-slate-500">
-                Front-desk reception registration, birth certificate & document uploads, and leadership approval.
-              </p>
-            </CardHeader>
-            <CardContent className="p-5 pt-0 flex gap-2">
-              <Link to="/admissions/queue" className="flex-1">
-                <Button variant="outline" size="sm" className="w-full text-xs">
-                  Review Queue
-                </Button>
-              </Link>
-              <Link to="/students/new" className="flex-1">
-                <Button size="sm" className="w-full text-xs">
-                  New Intake
-                </Button>
-              </Link>
-            </CardContent>
-          </Card>
-
-          {/* Card 2: Staff Directory */}
-          <Card className="hover:border-primary-300 transition-colors">
-            <CardHeader className="p-5 pb-3">
-              <div className="flex items-center justify-between">
-                <div className="p-2 bg-emerald-50 rounded-lg text-emerald-700">
-                  <Users className="w-5 h-5" />
-                </div>
-                <span className="text-xs font-semibold px-2 py-0.5 bg-slate-100 text-slate-700 rounded-full">
-                  {stats.activeStaff} Staff
-                </span>
-              </div>
-              <h3 className="font-bold text-slate-900 mt-3">Faculty & Personnel</h3>
-              <p className="text-xs text-slate-500">
-                Staff directory, official teaching subject allocations, personnel dossiers, and non-destructive offboarding.
-              </p>
-            </CardHeader>
-            <CardContent className="p-5 pt-0 flex gap-2">
-              <Link to="/staff" className="flex-1">
-                <Button variant="outline" size="sm" className="w-full text-xs">
-                  Directory
-                </Button>
-              </Link>
-              <Link to="/staff/new" className="flex-1">
-                <Button size="sm" className="w-full text-xs">
-                  Hire Staff
-                </Button>
-              </Link>
-            </CardContent>
-          </Card>
-
-          {/* Card 3: Classes */}
-          <Card className="hover:border-primary-300 transition-colors">
-            <CardHeader className="p-5 pb-3">
-              <div className="flex items-center justify-between">
-                <div className="p-2 bg-blue-50 rounded-lg text-blue-700">
-                  <GraduationCap className="w-5 h-5" />
-                </div>
-                <span className="text-xs font-semibold px-2 py-0.5 bg-blue-50 text-blue-700 rounded-full">
-                  {stats.activeClasses} Classes
-                </span>
-              </div>
-              <h3 className="font-bold text-slate-900 mt-3">Classes & Streams</h3>
-              <p className="text-xs text-slate-500">
-                Classroom rosters, stream divisions, learner headcounts, and form teacher pastoral oversight.
-              </p>
-            </CardHeader>
-            <CardContent className="p-5 pt-0">
-              <Link to="/classes" className="w-full block">
-                <Button variant="outline" size="sm" className="w-full text-xs">
-                  Manage Classes & Streams
-                </Button>
-              </Link>
-            </CardContent>
-          </Card>
-
-          {/* Card 4: Timetable */}
-          <Card className="hover:border-primary-300 transition-colors">
-            <CardHeader className="p-5 pb-3">
-              <div className="flex items-center justify-between">
-                <div className="p-2 bg-purple-50 rounded-lg text-purple-700">
-                  <Clock className="w-5 h-5" />
-                </div>
-                <span className="text-xs font-semibold px-2 py-0.5 bg-purple-50 text-purple-700 rounded-full">
-                  Draft & Master
-                </span>
-              </div>
-              <h3 className="font-bold text-slate-900 mt-3">Master Timetable</h3>
-              <p className="text-xs text-slate-500">
-                Master schedule view, period allocations, clash prevention, and visual draft timetable editor.
-              </p>
-            </CardHeader>
-            <CardContent className="p-5 pt-0 flex gap-2">
-              <Link to="/planning/timetable/draft" className="flex-1">
-                <Button variant="outline" size="sm" className="w-full text-xs">
-                  View Draft
-                </Button>
-              </Link>
-              <Link to="/planning/timetable/builder" className="flex-1">
-                <Button size="sm" className="w-full text-xs">
-                  Builder
-                </Button>
-              </Link>
-            </CardContent>
-          </Card>
-
-          {/* Card 5: Inventory */}
-          <Card className="hover:border-primary-300 transition-colors">
-            <CardHeader className="p-5 pb-3">
-              <div className="flex items-center justify-between">
-                <div className="p-2 bg-amber-50 rounded-lg text-amber-700">
-                  <Package className="w-5 h-5" />
-                </div>
-                <span className="text-xs font-semibold px-2 py-0.5 bg-slate-100 text-slate-700 rounded-full">
-                  {stats.totalAssets} Assets
-                </span>
-              </div>
-              <h3 className="font-bold text-slate-900 mt-3">Store & Inventory</h3>
-              <p className="text-xs text-slate-500">
-                Consumable levels, goods receipts (GRN), asset custody tracking, and staff material requisitions.
-              </p>
-            </CardHeader>
-            <CardContent className="p-5 pt-0">
-              <Link to="/administration/inventory" className="w-full block">
-                <Button variant="outline" size="sm" className="w-full text-xs">
-                  Manage Store & Assets
-                </Button>
-              </Link>
-            </CardContent>
-          </Card>
-
-          {/* Card 6: Calendar */}
-          <Card className="hover:border-primary-300 transition-colors">
-            <CardHeader className="p-5 pb-3">
-              <div className="flex items-center justify-between">
-                <div className="p-2 bg-indigo-50 rounded-lg text-indigo-700">
-                  <Calendar className="w-5 h-5" />
-                </div>
-                <span className="text-xs font-semibold px-2 py-0.5 bg-indigo-50 text-indigo-700 rounded-full">
-                  Multi-Audience
-                </span>
-              </div>
-              <h3 className="font-bold text-slate-900 mt-3">School Calendar</h3>
-              <p className="text-xs text-slate-500">
-                Term dates, whole school assemblies, teacher moderation meetings, sports galas, and parent events.
-              </p>
-            </CardHeader>
-            <CardContent className="p-5 pt-0">
-              <Link to="/calendar" className="w-full block">
-                <Button variant="outline" size="sm" className="w-full text-xs">
-                  Open Calendar
-                </Button>
-              </Link>
-            </CardContent>
-          </Card>
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          <AreaCard
+            icon={<FileText className="w-5 h-5" />}
+            tone="bg-primary-50 text-primary-700"
+            badge={stats.pendingAdmissions > 0 ? `${stats.pendingAdmissions} waiting` : 'None waiting'}
+            badgeTone={stats.pendingAdmissions > 0 ? 'bg-amber-50 text-amber-800 border border-amber-200' : 'bg-slate-100 text-slate-700'}
+            title="Admissions"
+            text="New families apply at the office. The head approves, and the pupil gets an admission number."
+            actions={[{ to: '/admissions/queue', label: 'See applications', outline: true }, { to: '/students/new', label: 'Admit a pupil' }]}
+          />
+          <AreaCard
+            icon={<Users className="w-5 h-5" />}
+            tone="bg-emerald-50 text-emerald-700"
+            badge={`${stats.activeStaff} staff`}
+            title="Staff"
+            text="Staff records, the subjects each teacher teaches, and sign-ins. Staff who leave are kept on record."
+            actions={[{ to: '/staff', label: 'All staff', outline: true }, { to: '/staff/new', label: 'Add staff' }]}
+          />
+          <AreaCard
+            icon={<GraduationCap className="w-5 h-5" />}
+            tone="bg-blue-50 text-blue-700"
+            badge={`${stats.activeClasses} classes`}
+            title="Classes"
+            text="Who is in each class, class sizes, and each class teacher."
+            actions={[{ to: '/classes', label: 'Manage classes', outline: true }]}
+          />
+          <AreaCard
+            icon={<Clock className="w-5 h-5" />}
+            tone="bg-purple-50 text-purple-700"
+            title="Timetable"
+            text="Build the timetable, check that no teacher is in two places at once, then publish it."
+            actions={[{ to: '/timetable', label: 'School timetable', outline: true }, { to: '/planning/timetable/builder', label: 'Build timetable' }]}
+          />
+          <AreaCard
+            icon={<Package className="w-5 h-5" />}
+            tone="bg-amber-50 text-amber-700"
+            badge={`${stats.totalAssets} items of equipment`}
+            title="Store and equipment"
+            text="Stock in the store, deliveries received, equipment and who has it, and teachers' requests."
+            actions={[{ to: '/administration/inventory', label: 'Open the store', outline: true }]}
+          />
+          <AreaCard
+            icon={<Calendar className="w-5 h-5" />}
+            tone="bg-indigo-50 text-indigo-700"
+            title="School calendar"
+            text="Term dates, holidays, exams, meetings, sports days and parents' events."
+            actions={[{ to: '/calendar', label: 'Open the calendar', outline: true }]}
+          />
         </div>
       </div>
 
-      {/* Governance, Security & Multi-Tenancy Card */}
-      <Card className="bg-slate-50 border border-slate-200">
-        <CardHeader className="p-5 pb-3">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="w-5 h-5 text-emerald-600" />
-            <h3 className="font-bold text-slate-900">Security & Multi-Tenant Governance Safeguards</h3>
-          </div>
-        </CardHeader>
-        <CardContent className="p-5 pt-0 grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="flex items-start gap-3 bg-white p-3 rounded-lg border border-slate-200">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 mt-0.5 flex-shrink-0" />
-            <div>
-              <p className="text-xs font-bold text-slate-900">Multi-Tenant Tenant Isolation</p>
-              <p className="text-xs text-slate-500">
-                Row-Level Security (RLS) is active. Queries enforce strict school-level isolation ({effectiveSchoolId}).
-              </p>
-            </div>
-          </div>
+      <p className="flex items-center justify-center gap-2 text-sm text-slate-500">
+        <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+        Your school's information is kept private and secure.
+      </p>
 
-          <div className="flex items-start gap-3 bg-white p-3 rounded-lg border border-slate-200">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 mt-0.5 flex-shrink-0" />
-            <div>
-              <p className="text-xs font-bold text-slate-900">Admissions Authorization Firewall</p>
-              <p className="text-xs text-slate-500">
-                Admission approvals are strictly restricted to Admin and Principal. Bursars and unauthorized staff are blocked at DB level.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-3 bg-white p-3 rounded-lg border border-slate-200">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 mt-0.5 flex-shrink-0" />
-            <div>
-              <p className="text-xs font-bold text-slate-900">Financial Ledger Immutability</p>
-              <p className="text-xs text-slate-500">
-                Stock movements and financial receipts are recorded append-only with signed deltas and reasons.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-3 bg-white p-3 rounded-lg border border-slate-200">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 mt-0.5 flex-shrink-0" />
-            <div>
-              <p className="text-xs font-bold text-slate-900">Ugandan Statutory Payroll Engine</p>
-              <p className="text-xs text-slate-500">
-                Native Ugandan formulas active: NSSF (10% employer / 5% employee), progressive PAYE tax brackets, and local service tax.
-              </p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
     </div>
   );
 };

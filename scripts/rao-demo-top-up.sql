@@ -1,5 +1,6 @@
 -- RAO School demo: bring the school up to date before a demo. Safe to run again.
--- Fills, for each school day from Monday 19 October 2026 up to now (Kampala time):
+-- Fills, for each school day from Monday 19 October 2026 up to now (Kampala time), skipping
+-- public holidays and holidays on the school calendar (such as half-term):
 --   * staff clock-ins (from 07:30 on the day),
 --   * morning registers for every class (from 08:05),
 --   * recorded lessons for lessons that have finished (about 9 in 10, as in a real school).
@@ -30,9 +31,17 @@ BEGIN
     WHERE e2.school_id = v_school AND p.first_name = 'Brian' AND p.last_name = 'Mugisha';
   SELECT id INTO v_y4 FROM public.classes WHERE school_id = v_school AND name = 'Year 4';
   SELECT id INTO v_maths FROM public.subjects WHERE school_id = v_school AND code = 'MAT';
-  SELECT max(g)::date INTO v_last_day FROM generate_series('2026-10-16'::date, v_today - 1, '1 day') g WHERE extract(isodow FROM g) < 6;
+  SELECT max(g)::date INTO v_last_day FROM generate_series('2026-10-16'::date, v_today - 1, '1 day') g WHERE extract(isodow FROM g) < 6
+      AND NOT EXISTS (SELECT 1 FROM public.public_holidays ph WHERE ph.holiday_date = g::date AND ph.is_active AND (ph.school_id IS NULL OR ph.school_id = v_school))
+      AND NOT EXISTS (SELECT 1 FROM public.calendar_events ce JOIN public.school_calendars sc ON sc.id = ce.school_calendar_id
+        WHERE sc.school_id = v_school AND ce.event_type = 'holiday' AND ce.cancelled_at IS NULL
+          AND g::date BETWEEN (ce.start_datetime AT TIME ZONE 'Africa/Kampala')::date AND (ce.end_datetime AT TIME ZONE 'Africa/Kampala')::date);
 
-  FOR d IN SELECT g::date FROM generate_series('2026-10-19'::date, v_today, '1 day') g WHERE extract(isodow FROM g) < 6 LOOP
+  FOR d IN SELECT g::date FROM generate_series('2026-10-19'::date, v_today, '1 day') g WHERE extract(isodow FROM g) < 6
+      AND NOT EXISTS (SELECT 1 FROM public.public_holidays ph WHERE ph.holiday_date = g::date AND ph.is_active AND (ph.school_id IS NULL OR ph.school_id = v_school))
+      AND NOT EXISTS (SELECT 1 FROM public.calendar_events ce JOIN public.school_calendars sc ON sc.id = ce.school_calendar_id
+        WHERE sc.school_id = v_school AND ce.event_type = 'holiday' AND ce.cancelled_at IS NULL
+          AND g::date BETWEEN (ce.start_datetime AT TIME ZONE 'Africa/Kampala')::date AND (ce.end_datetime AT TIME ZONE 'Africa/Kampala')::date) LOOP
     -- Staff clock in from 07:30.
     IF d < v_today OR v_now::time >= '07:30' THEN
       INSERT INTO public.teacher_attendance(employee_id, school_id, date, clock_in, clock_out, verification_status, site_location, hours_worked)

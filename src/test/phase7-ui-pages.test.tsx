@@ -117,7 +117,7 @@ describe('Phase 7 UI Pages & Components Suite', () => {
       );
 
       await waitFor(() => {
-        expect(screen.getByText('Staff Payroll & Statutory Remittances')).toBeInTheDocument();
+        expect(screen.getByText('Staff pay')).toBeInTheDocument();
       });
 
       // Period selector
@@ -131,7 +131,7 @@ describe('Phase 7 UI Pages & Components Suite', () => {
 
       // Payroll lines table
       expect(screen.getByText('Employee')).toBeInTheDocument();
-      expect(screen.getByText('Worker Class')).toBeInTheDocument();
+      expect(screen.getByText('Tax type')).toBeInTheDocument();
       expect(screen.getByText('Gross Salary')).toBeInTheDocument();
       expect(screen.getByText('Net Pay')).toBeInTheDocument();
 

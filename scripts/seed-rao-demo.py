@@ -92,13 +92,13 @@ DEMO_PUPIL = ('Year 4', 'Ethan')
 WORDS = ['lion', 'zebra', 'mango', 'river', 'kite', 'drum', 'eagle', 'cloud', 'honey', 'tiger', 'melon', 'storm']
 
 def admission_number(cls: str, first: str) -> str:
-    """Pupils are numbered in class order, as the seed adds them (RAO-2026-001 upwards)."""
+    """Pupils are numbered in class order, in the app's format (RAO-2026-0001 upwards)."""
     n = 0
     for c in CLASSES:
         for f, _, _ in PUPILS[c]:
             n += 1
             if (c, f) == (cls, first):
-                return f'RAO-2026-{n:03d}'
+                return f'RAO-2026-{n:04d}'
     raise ValueError(f'No pupil {first} in {cls}')
 
 def sign_ins():

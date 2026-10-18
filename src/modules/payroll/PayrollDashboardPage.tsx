@@ -35,6 +35,26 @@ import {
 
 const PILOT_SCHOOL_ID = '22222222-2222-2222-2222-222222222222';
 
+const RUN_STATUS_LABEL: Record<string, string> = {
+  draft: 'Draft',
+  calculated: 'Worked out',
+  under_review: 'Being checked',
+  approved: 'Approved',
+  finalized: 'Paid and locked',
+};
+
+const signDate = (iso?: string | null) =>
+  iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+
+/** "Prepared by … · Approved by … on … · Locked as paid by … on …" */
+function runSignOff(run: SchoolPayrollRun): string {
+  const parts: string[] = [];
+  if (run.createdBy) parts.push(`Prepared by ${run.createdBy}`);
+  if (run.approvedBy) parts.push(`Approved by ${run.approvedBy}${run.approvedAt ? ` on ${signDate(run.approvedAt)}` : ''}`);
+  if (run.status === 'finalized' && run.finalizedBy) parts.push(`Locked as paid by ${run.finalizedBy}${run.finalizedAt ? ` on ${signDate(run.finalizedAt)}` : ''}`);
+  return parts.join(' · ');
+}
+
 export const PayrollDashboardPage: React.FC = () => {
   const { schoolId } = useAuth();
   const toast = useToast();
@@ -139,17 +159,17 @@ export const PayrollDashboardPage: React.FC = () => {
       if (ok) {
         await loadData();
         toast.success(
-          nextStatus === 'finalized' ? 'Payroll locked' : `Run ${nextStatus.replace('_', ' ')}`,
-          `Status is now ${nextStatus.replace('_', ' ')}.`
+          nextStatus === 'finalized' ? 'Payroll paid and locked' : `Payroll ${(RUN_STATUS_LABEL[nextStatus] ?? nextStatus).toLowerCase()}`,
+          `This payroll is now: ${RUN_STATUS_LABEL[nextStatus] ?? nextStatus}.`
         );
       } else {
         toast.error(
-          'Status update rejected',
-          `Server refused '${nextStatus}'. Run status unchanged.`
+          'The payroll was not changed',
+          `It could not be moved to "${RUN_STATUS_LABEL[nextStatus] ?? nextStatus}". Nothing was changed.`
         );
       }
     } catch (err: any) {
-      toast.error('Failed to update run status', err?.message);
+      toast.error('The payroll was not changed', err?.message);
     } finally {
       setIsProcessing(false);
     }
@@ -192,30 +212,20 @@ export const PayrollDashboardPage: React.FC = () => {
   };
 
   if (isLoading && !activeRun) {
-    return <LoadingState label="Loading Native School Payroll Engine..." />;
+    return <LoadingState label="Loading staff pay..." />;
   }
 
   return (
     <div className="space-y-8 animate-in fade-in duration-300">
       <div className={`space-y-8 ${selectedPayslipItem ? 'print:hidden' : ''}`}>
-        {/* AI-1: rule variance vs last two months — before bursar approve */}
-        {activeRun && (
-          <PayrollVariancePanel schoolId={effectiveSchoolId} runId={activeRun.id} />
-        )}
         {/* Top Header & Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200/80">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-              Native Payroll Engine
-            </span>
-            <span className="text-xs text-slate-500 font-medium">Independent Employment Calendar</span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-1">
-            Staff Payroll & Statutory Remittances
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+            Staff pay
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Uganda Income Tax (Amendment) Act 2026, NSSF Act Cap 222 & Deterministic Single-Writer Composition
+            Monthly payroll with PAYE, NSSF and withholding tax worked out for you, ready for URA, NSSF and the bank.
           </p>
         </div>
 
@@ -251,6 +261,10 @@ export const PayrollDashboardPage: React.FC = () => {
 
       {activeRun ? (
         <>
+          {/* Changes since last month, checked before approval */}
+          {activeRun.status !== 'finalized' && (
+            <PayrollVariancePanel schoolId={effectiveSchoolId} runId={activeRun.id} />
+          )}
           {/* Active Run Lifecycle Status Banner — sealed when finalized (P2) */}
           <div
             className={`bg-white rounded-2xl p-5 space-y-4 transition-colors ${
@@ -262,14 +276,14 @@ export const PayrollDashboardPage: React.FC = () => {
             {activeRun.status === 'finalized' && (
               <div className="flex items-center gap-2 -mt-1 mb-1 text-[11px] font-bold uppercase tracking-[0.12em] text-emerald-800">
                 <Lock className="w-3.5 h-3.5" />
-                Sealed — immutable calculation snapshot
+                Paid and locked. These figures can no longer be changed.
               </div>
             )}
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
                 <div className="flex items-center gap-2.5">
                   <h2 className="text-lg font-bold text-slate-900">
-                    {activeRun.periodLabel} Regular Run #{activeRun.runNumber}
+                    {activeRun.periodLabel} payroll{activeRun.runNumber > 1 ? ` (run ${activeRun.runNumber})` : ''}
                   </h2>
                   <span
                     className={`text-xs font-bold uppercase tracking-wide px-2.5 py-1 rounded-full border ${
@@ -282,17 +296,15 @@ export const PayrollDashboardPage: React.FC = () => {
                         : 'bg-slate-100 text-slate-800 border-slate-200'
                     }`}
                   >
-                    {activeRun.status.toUpperCase()}
+                    {RUN_STATUS_LABEL[activeRun.status] ?? activeRun.status}
                   </span>
-                  {activeRun.status === 'finalized' && (
-                    <span className="flex items-center gap-1 text-xs text-slate-500 font-medium">
-                      <Lock className="w-3.5 h-3.5 text-slate-400" /> Database Locked (Immutable)
-                    </span>
-                  )}
                 </div>
                 <p className="text-xs text-slate-500 mt-1">
-                  Calculation snapshot frozen under Statutory Rules 2026.1 • {items.length} staff members included
+                  {items.length} staff · Uganda PAYE, NSSF and withholding tax worked out by SomaCampus
                 </p>
+                {runSignOff(activeRun) && (
+                  <p className="text-xs text-slate-600 mt-1 font-medium">{runSignOff(activeRun)}</p>
+                )}
               </div>
 
               {/* State Machine Action Controls */}
@@ -303,19 +315,19 @@ export const PayrollDashboardPage: React.FC = () => {
                     onClick={() => handleAdvanceStatus('under_review')}
                     isLoading={isProcessing}
                   >
-                    Submit for Review <ArrowRight className="w-4 h-4 ml-1" />
+                    Send for checking <ArrowRight className="w-4 h-4 ml-1" />
                   </Button>
                 )}
                 {activeRun.status === 'under_review' && (
                   <SlideToConfirm
-                    label="Approve Payroll Run"
+                    label="Slide to approve this payroll"
                     isLoading={isProcessing}
                     onConfirm={() => handleAdvanceStatus('approved')}
                   />
                 )}
                 {activeRun.status === 'approved' && (
                   <SlideToConfirm
-                    label="Finalize & Lock Run"
+                    label="Slide to mark as paid and lock"
                     isLoading={isProcessing}
                     onConfirm={() => handleAdvanceStatus('finalized')}
                     className="bg-emerald-700"
@@ -343,7 +355,7 @@ export const PayrollDashboardPage: React.FC = () => {
                       }`}
                     />
                     <span
-                      className={`capitalize block ${
+                      className={`block ${
                         isCurrent
                           ? 'text-emerald-800 font-bold'
                           : isPassed
@@ -351,7 +363,7 @@ export const PayrollDashboardPage: React.FC = () => {
                           : 'text-slate-400'
                       }`}
                     >
-                      {st.replace('_', ' ')}
+                      {RUN_STATUS_LABEL[st] ?? st}
                     </span>
                   </div>
                 );
@@ -364,25 +376,25 @@ export const PayrollDashboardPage: React.FC = () => {
             <StatCard
               label="Total Gross Earnings"
               value={formatUGX(activeRun.totalGross)}
-              subValue="Base salaries + overtime + allowances"
+              subValue="Salaries, overtime and allowances"
               icon={DollarSign}
             />
             <StatCard
-              label="PAYE Withholding"
+              label="PAYE (income tax)"
               value={formatUGX(activeRun.totalPaye)}
-              subValue="Income Tax Act 2026 brackets"
+              subValue="Paid to URA"
               icon={ShieldCheck}
               iconColor="text-blue-600"
             />
             <StatCard
-              label="NSSF 15% Total"
+              label="NSSF (15% in total)"
               value={formatUGX(activeRun.totalNssfEmployee + activeRun.totalNssfEmployer)}
               subValue={`Employee: ${formatUGX(activeRun.totalNssfEmployee)} • Employer: ${formatUGX(activeRun.totalNssfEmployer)}`}
               icon={Building2}
               iconColor="text-indigo-600"
             />
             <StatCard
-              label="Net Pay Disbursable"
+              label="Take-home pay"
               value={formatUGX(activeRun.totalNet)}
               subValue="Net take-home to employees"
               icon={CheckCircle2}
@@ -394,9 +406,9 @@ export const PayrollDashboardPage: React.FC = () => {
           <Card>
             <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                <CardTitle>Authoritative Payroll Items ({items.length})</CardTitle>
+                <CardTitle>Payslips ({items.length})</CardTitle>
                 <CardDescription>
-                  Single-writer composer (buildPayrollItem): gross minus statutory and advance deductions equals net pay
+                  Each person's pay before and after tax, NSSF and any advance repayment.
                 </CardDescription>
               </div>
 
@@ -443,11 +455,11 @@ export const PayrollDashboardPage: React.FC = () => {
                   <thead className="bg-slate-50 border-y border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
                     <tr>
                       <th className="py-3 px-4">Employee</th>
-                      <th className="py-3 px-4">Worker Class</th>
+                      <th className="py-3 px-4">Tax type</th>
                       <th className="py-3 px-4 text-right">Gross Salary</th>
                       <th className="py-3 px-4 text-right">PAYE</th>
                       <th className="py-3 px-4 text-right">NSSF (5%)</th>
-                      <th className="py-3 px-4 text-right">Advance Recovery</th>
+                      <th className="py-3 px-4 text-right">Advance repaid</th>
                       <th className="py-3 px-4 text-right">Net Pay</th>
                       <th className="py-3 px-4 text-center">Payslip</th>
                     </tr>

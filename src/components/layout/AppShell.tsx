@@ -7,7 +7,7 @@ import { ToastProvider } from '../ui/Toast';
 import { UserRole, getRoleLandingRoute } from '../../config/permissions';
 import { useAuth } from '../../lib/authContext';
 import { useSchoolIdentity } from '../../lib/useSchoolIdentity';
-import { applySchoolTheme } from '../../lib/schoolTheme';
+import { applySchoolTheme, rememberBranding, rememberedBranding } from '../../lib/schoolTheme';
 import { displayUsername } from '../../lib/signInUsername';
 import { useMyTeachingLevel } from '../../lib/useMyTeachingLevel';
 import { canAccessPath } from '../../lib/teacherPrivacy';
@@ -19,12 +19,19 @@ export const AppShell: React.FC = () => {
   const teachingLevel = useMyTeachingLevel();
   const schoolIdentity = useSchoolIdentity();
   // The school's own colours for everyone signed in there; SomaCampus colours otherwise.
+  // The school's colours: the ones remembered from last time show straight away (no flash of
+  // SomaCampus colours), then the school record confirms or updates them.
+  React.useLayoutEffect(() => {
+    applySchoolTheme(rememberedBranding());
+    return () => applySchoolTheme(null);
+  }, []);
   const brandingKey = JSON.stringify(schoolIdentity.branding);
   React.useEffect(() => {
+    if (schoolIdentity.status === 'loading') return;
     applySchoolTheme(schoolIdentity.branding);
-    return () => applySchoolTheme(null);
+    rememberBranding(schoolIdentity.branding);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [brandingKey]);
+  }, [brandingKey, schoolIdentity.status]);
 
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);

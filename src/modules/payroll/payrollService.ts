@@ -191,6 +191,13 @@ export function mapDbPayrollItem(item: any): SchoolPayrollItem {
   };
 }
 
+/** "First Last" for the person who prepared, approved or locked a payroll run. */
+function signerName(p: any): string | null {
+  const one = Array.isArray(p) ? p[0] : p;
+  const name = [one?.first_name, one?.last_name].filter(Boolean).join(' ');
+  return name || null;
+}
+
 export const payrollService = {
   /**
    * Fetch all payroll periods for a school
@@ -283,7 +290,10 @@ export const payrollService = {
         .from('school_payroll_runs')
         .select(`
           *,
-          period:payroll_periods(label, period_month)
+          period:payroll_periods(label, period_month),
+          creator:people!school_payroll_runs_created_by_fkey(first_name, last_name),
+          approver:people!school_payroll_runs_approved_by_fkey(first_name, last_name),
+          finalizer:people!school_payroll_runs_finalized_by_fkey(first_name, last_name)
         `)
         .eq('school_id', schoolId)
         .order('created_at', { ascending: false });
@@ -309,6 +319,10 @@ export const payrollService = {
         totalWht: Number(r.total_wht || 0),
         totalDeductions: Number(r.total_deductions || 0),
         totalNet: Number(r.total_net || 0),
+        createdBy: signerName(r.creator),
+        approvedBy: signerName(r.approver),
+        approvedAt: r.approved_at ?? null,
+        finalizedBy: signerName(r.finalizer),
         finalizedAt: r.finalized_at,
         createdAt: r.created_at,
         updatedAt: r.updated_at,
@@ -332,7 +346,10 @@ export const payrollService = {
         .from('school_payroll_runs')
         .select(`
           *,
-          period:payroll_periods(label, period_month)
+          period:payroll_periods(label, period_month),
+          creator:people!school_payroll_runs_created_by_fkey(first_name, last_name),
+          approver:people!school_payroll_runs_approved_by_fkey(first_name, last_name),
+          finalizer:people!school_payroll_runs_finalized_by_fkey(first_name, last_name)
         `)
         .eq('id', runId)
         .single();
@@ -367,6 +384,10 @@ export const payrollService = {
         totalWht: Number(runData.total_wht || 0),
         totalDeductions: Number(runData.total_deductions || 0),
         totalNet: Number(runData.total_net || 0),
+        createdBy: signerName(runData.creator),
+        approvedBy: signerName(runData.approver),
+        approvedAt: runData.approved_at ?? null,
+        finalizedBy: signerName(runData.finalizer),
         finalizedAt: runData.finalized_at,
         createdAt: runData.created_at,
         updatedAt: runData.updated_at,
