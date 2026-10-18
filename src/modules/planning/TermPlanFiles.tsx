@@ -9,16 +9,18 @@ import { termPlanFileService, TERM_PLAN_FILE_TYPES, type TermPlanFile } from './
  * The handwritten plan: photos or a PDF attached to a term plan. `canEdit` only
  * shows the controls; the server decides who may add or remove a file.
  */
-export const TermPlanFiles: React.FC<{ schoolId: string; schemeId: string; canEdit: boolean }> = ({ schoolId, schemeId, canEdit }) => {
+export const TermPlanFiles: React.FC<{ schoolId: string; schemeId: string; canEdit: boolean; onFilesChanged?: (files: TermPlanFile[]) => void }> = ({ schoolId, schemeId, canEdit, onFilesChanged }) => {
   const [files, setFiles] = useState<TermPlanFile[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
+  const changed = useRef(onFilesChanged);
+  changed.current = onFilesChanged;
 
   const load = useCallback(async () => {
     setLoading(true); setError(null);
-    try { setFiles(await termPlanFileService.list(schemeId)); }
+    try { const rows = await termPlanFileService.list(schemeId); setFiles(rows); changed.current?.(rows); }
     catch (err) { setError(err instanceof Error ? err.message : 'The plan files could not be loaded.'); }
     finally { setLoading(false); }
   }, [schemeId]);
@@ -54,7 +56,7 @@ export const TermPlanFiles: React.FC<{ schoolId: string; schemeId: string; canEd
     <Card>
       <CardHeader className="flex flex-row items-start justify-between gap-3">
         <div>
-          <CardTitle>Handwritten plan</CardTitle>
+          <CardTitle>1. Your handwritten plan</CardTitle>
           <p className="text-sm text-text-muted mt-1">Photos or a PDF of the plan as it was written. School leadership reads this when approving.</p>
         </div>
         {canEdit && <>
