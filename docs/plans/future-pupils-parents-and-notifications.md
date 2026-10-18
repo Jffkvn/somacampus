@@ -1,6 +1,6 @@
 # Future: pupil and parent sign-ins, and notifications
 
-Status: agreed with the owner on 18 October 2026. **Not being built now.** The pilot launches first; this is built when the school is onboarded (sign-ins) and when there are funds (paid channels).
+Status: agreed with the owner on 18 October 2026. **Not being built now.** The pilot launches first. Sign-ins, the pupil home, the bell and phone pop-ups are **free** and come together when the school is onboarded. Only email, SMS and automatic WhatsApp cost money and wait for funds.
 
 ## Why
 
@@ -31,8 +31,9 @@ Same idea as staff sign-ins (built 18 October): created inside SomaCampus, no em
 
 **Pupil home**
 - A child-friendly page: big buttons, "My quizzes", "My marks", "Due soon", nothing else. Simple words a Year 3 child can read.
+- The first thing a child sees when signing in is what is due (for example "Due soon: Adding fractions quiz, hand in by Friday"), with no notification needed.
 
-## 2. Notifications (free channels first)
+## 2. Notifications: bell and phone pop-ups (free, built with the sign-ins)
 
 When: a quiz or homework is set; the day before it is due if not done; when it is marked.
 Who: **both the child and the parent**. With several children, every message starts with the child's first name ("Amari: new quiz 'Adding fractions', hand in by Friday."). Do not buzz the same phone twice for the same quiz.
@@ -66,14 +67,17 @@ Who: **both the child and the parent**. With several children, every message sta
 
 ## 6. Running costs (for pricing)
 
-- Supabase: one Pro account US$25/month includes the first school's database; each further school about US$10/month (Micro). Daily backups kept 7 days. Testing can stay on the free plan (free projects pause after about a week unused: open it the day before a demo).
+- Supabase: one Pro account US$25/month includes the first school's database; each further school about US$10/month (Micro: 1 GB memory, 200 pooled connections, 8 GB database). Enough for a school of about 50 pupils (about 150 sign-ins, 20–40 people at once at busy times); AI and files do not use it. Larger schools or heavy use: the next size, Small (2 GB), about US$15/month, a one-click change. Watch memory and CPU per school in Supabase Reports. Daily backups kept 7 days. Testing can stay on the free plan (free projects pause after about a week unused: open it the day before a demo).
 - Vercel: the free plan is for non-commercial use; a paid product needs Vercel Pro (about US$20/month).
 - Message volume for a 50-pupil school (about 80 parents, about 4 messages each a month): about 320 messages a month. Email fits the free tier; SMS roughly UGX 8,000–10,000 a month; WhatsApp to be worked out from Meta's "Rest of Africa" utility rate.
 
 ## Order when building
 
+Free, at onboarding:
 1. Pupil and parent sign-ins with slips; parents reset their children's passwords; "Start it with Amari"; "Send on WhatsApp".
-2. Child-friendly pupil home.
-3. Installable school-branded app, then phone pop-ups and bell notifications to child and parent.
+2. Child-friendly pupil home showing what is due.
+3. Installable school-branded app, bell notifications and phone pop-ups to child and parent.
+
+Paid, when funds allow:
 4. Email from the school's domain (password reset and notifications).
 5. Automatic WhatsApp after Meta approval; SMS if the school wants it.
