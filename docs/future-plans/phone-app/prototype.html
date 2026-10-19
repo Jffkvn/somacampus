@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!-- Clickable prototype of the SomaCampus phone app, agreed with the owner on 19 October 2026. Example people only; not app code. See phone-app.md. -->
+<!-- Clickable prototype of the SomaCampus phone app, agreed with the owner on 19 October 2026. Example people only; not app code. See README.md in this folder. -->
 <title>SomaCampus Phone App</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -507,8 +507,6 @@ signin(){
    <p style="color:rgba(255,255,255,.8);font-size:14px;margin-top:4px">Teach. Manage. Grow.</p></div>
   <form id="signin" novalidate class="stagger" style="background:var(--bg);border-radius:30px 30px 0 0;margin-top:-34px;position:relative;padding:22px var(--gr) 30px var(--g);display:flex;flex-direction:column;gap:12px">
    <div class="seg" role="tablist" aria-label="I am a">${[['parent','Parent'],['pupil','Pupil'],['staff','Staff']].map(([k,l])=>`<button type="button" role="tab" aria-selected="${r===k}" class="${r===k?'on':''}" data-act="signrole" data-r="${k}">${l}</button>`).join('')}<span class="thumb"></span></div>
-   <label class="field"><span class="fi">${ic('school',20)}</span><input id="code" placeholder="School code (on your slip)" autocomplete="organization" value="${esc(S.code)}" aria-label="School code"></label>
-   ${S.codeOk?`<div class="ok-note">${ic('check',16,3)} School found. This phone will remember it.</div>`:''}
    <label class="field"><span class="fi">${ic(lab[2],20)}</span><input id="u" type="${lab[3]}" placeholder="${lab[1]}" autocomplete="username" aria-label="${lab[0]}"></label>
    <label class="field"><span class="fi">${ic('lock',20)}</span><input id="pw" type="${S.showPw?'text':'password'}" placeholder="Password" autocomplete="current-password" aria-label="Password"><button type="button" class="fi" data-act="showpw" aria-label="${S.showPw?'Hide':'Show'} password">${ic(S.showPw?'eyeoff':'eye',20)}</button></label>
    <div class="err" id="err" role="alert"></div>
@@ -644,7 +642,7 @@ quiz(){
       <div style="display:flex;gap:10px;color:#E0A400">${[0,1,2].map(i=>`<span style="animation:popin .55s ${.35+.18*i}s var(--ease) both;opacity:${i<stars?1:.2}">${ic('star',46,2)}</span>`).join('')}</div>
       <div style="font-size:38px;font-weight:800;letter-spacing:-.03em"><span data-count="${z.score}">0</span> out of ${n}</div>
       <div class="h" style="font-size:20px">${z.score===n?'Brilliant, '+z.who+'!':'Good work, '+z.who+'!'}</div>
-      <p class="sub" style="font-size:15px;max-width:290px">${z.fromParent?`Saved as ${z.who}'s quiz. `:''}Your teacher can see your answers.${S.offline?' They will send when there is signal.':''}</p>
+      <p class="sub" style="font-size:15px;max-width:290px">${z.fromParent?`Saved as ${z.who}'s quiz. `:''}Your teacher can see your answers.</p>
       <button class="btn" data-act="quizexit" style="max-width:330px;margin-top:8px">Done</button></div>`;
   }
   const q=Q.qs[z.i],answered=z.picked!==null,good=answered&&z.picked===q.a;
@@ -754,15 +752,12 @@ function alertCard([who,t,at,col,i,unread]){return `<div class="card row" style=
 /* ---------- per-screen wiring ---------- */
 const AFTER={
  signin(el){
-  const f=el.querySelector('#signin'),u=el.querySelector('#u'),err=el.querySelector('#err'),code=el.querySelector('#code'),pw=el.querySelector('#pw');
-  [u,code,pw].forEach(i=>i.addEventListener('input',()=>err.textContent=''));
-  code.addEventListener('input',()=>{S.code=code.value});
-  code.addEventListener('change',()=>{const ok=code.value.trim().length>=4;if(ok!==S.codeOk){const uv=u.value,pv=pw.value;S.codeOk=ok;refresh();const n=screens.lastElementChild;n.querySelector('#u').value=uv;n.querySelector('#pw').value=pv}});
+  const f=el.querySelector('#signin'),u=el.querySelector('#u'),err=el.querySelector('#err'),pw=el.querySelector('#pw');
+  [u,pw].forEach(i=>i.addEventListener('input',()=>err.textContent=''));
   f.addEventListener('submit',e=>{e.preventDefault();
-   if(code.value.trim().length<4){err.textContent='Enter the school code from your sign-in slip.';code.focus();return}
    if(!u.value.trim()){err.textContent={parent:'Enter your phone number.',pupil:'Enter your admission number.',staff:'Enter your email.'}[S.signRole];u.focus();return}
    if(!pw.value){err.textContent='Enter your password.';pw.focus();return}
-   S.codeOk=true;signIn(S.signRole==='staff'?'teacher':S.signRole)});
+   signIn(S.signRole==='staff'?'teacher':S.signRole)});
  },
  lesson(el){
   const inp=el.querySelector('#photo'),t=el.querySelector('#lt');
@@ -822,7 +817,7 @@ function showPopup(){
   $('#app').appendChild(p);buzz();
   setTimeout(()=>{if(!p.isConnected)return;anim(p,[{transform:'none'},{transform:'translateY(-140%)'}],{duration:400,easing:EASE,fill:'forwards'}).onfinish=()=>p.remove()},6500);
 }
-function startQuiz(id){S.quiz={id,i:0,picked:null,score:0,who:S.role==='pupil'?'Amari':(id==='animals'?'Zuri':'Amari'),fromParent:S.role==='parent'};go('quiz')}
+function startQuiz(id){if(S.offline){island('Quizzes need signal. Try again soon','nosig');return}S.quiz={id,i:0,picked:null,score:0,who:S.role==='pupil'?'Amari':(id==='animals'?'Zuri':'Amari'),fromParent:S.role==='parent'};go('quiz')}
 function sendPending(){if(!S.pending.length)return;setTimeout(()=>{if(S.offline||!S.pending.length)return;const n=S.pending.length;S.pending=[];if(S.regCounts)S.regCounts.queued=false;S.msgs.forEach(m=>{if(m.me&&m.at&&m.at.startsWith('Saved'))m.at='Sent just now'});island(`Sent ${n} saved item${n>1?'s':''}`,'send');refresh()},900)}
 function clockIn(){if(S.clockedIn)return;S.clockedIn=true;buzz();if(S.offline){S.pending.push('clock-in');island('Clock-in saved on this phone','clock')}else island('Clocked in at 7:52 am','check');refresh()}
 function approve(id){const a=S.approvals.find(x=>x.id===id);if(!a)return;
@@ -840,7 +835,7 @@ const A={
  close:()=>closeSheet(),
  kid:el=>{const i=+el.dataset.i;if(i===S.child)return;S.child=i;buzz();refresh()},
  as:el=>signIn(el.dataset.r),
- signrole:el=>{const c=$('#code'),cv=c?c.value:'';S.code=cv;S.signRole=el.dataset.r;refresh()},
+ signrole:el=>{S.signRole=el.dataset.r;refresh()},
  showpw:()=>{S.showPw=!S.showPw;const u=$('#u'),p=$('#pw'),uv=u?u.value:'',pv=p?p.value:'';refresh();const n=screens.lastElementChild;n.querySelector('#u').value=uv;n.querySelector('#pw').value=pv},
  offline:()=>{S.offline=!S.offline;island(S.offline?'No signal':'Back online',S.offline?'nosig':'signal');chrome();if(S.role)refresh();if($('#overlay .sheet [data-act="offline"]'))A.demo();if(!S.offline)sendPending()},
  restart:()=>{closeSheet();S=fresh();boot()},
@@ -855,7 +850,7 @@ const A={
  hwseg:el=>{S.hwSeg=el.dataset.v;refresh()},
  sethw:()=>sheet(`<div class="h" style="font-size:20px">Set homework</div><p class="sub" style="margin-top:6px;font-size:14px">Choose a class and a topic, and SomaCampus suggests a short quiz for you to check before it goes to pupils. This prototype stops here.</p><button class="btn" style="margin-top:16px" data-act="close">OK</button>`),
  pick:el=>{const z=S.quiz;if(z.picked!==null)return;z.picked=+el.dataset.i;if(z.picked===QUIZ[z.id].qs[z.i].a)z.score++;buzz();refresh()},
- next:()=>{const z=S.quiz;z.i++;z.picked=null;if(z.i>=QUIZ[z.id].qs.length){S.quizDone[z.id]=true;if(S.offline)S.pending.push('quiz answers')}S.stack[S.stack.length-1]={v:'quiz'};mount('push')},
+ next:()=>{const z=S.quiz;z.i++;z.picked=null;if(z.i>=QUIZ[z.id].qs.length){S.quizDone[z.id]=true}S.stack[S.stack.length-1]={v:'quiz'};mount('push')},
  quizexit:()=>back(),
  mark:el=>{S.reg[+el.dataset.i]=el.dataset.s;buzz();refresh()},
  saveregister:()=>{const c={P:0,A:0,L:0};S.reg.forEach(s=>c[s]++);S.registerDone=true;S.regCounts={...c,queued:S.offline};

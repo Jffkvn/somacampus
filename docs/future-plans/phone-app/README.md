@@ -58,20 +58,19 @@ All three use the same Supabase database, the same sign-ins and the same access 
 | Pop-ups on iPhone | Only after "Add to Home Screen", on iOS 16.4 or newer, in Safari. Works, but less reliable than Android, and few parents find the step on their own. | Yes, like any app. | Yes. |
 | Poor connections | The app opens offline. It can show what was last loaded and hold registers and lesson notes on the phone until there is a signal. | Same as (a). | Same, with more work. |
 | Camera and voice | Already works. | Works, with native camera plugins if wanted. | Must be rebuilt. |
-| Name and logo | SomaCampus name, owl icon and colours for every school (owner's choice, 19 October). The school is chosen with a school code at first sign-in. (Each school's own name and logo was also possible, using one web address per school.) | A per-school store listing (the school's name and icon), or one shared "SomaCampus" app with the logo after sign-in. | Same as (b). |
-| One listing or many | Nothing to list. One SomaCampus app for all schools. | Apple rule 4.2.6: a per-school app must be published from **the school's own Apple developer account** (an organisation account needs a D-U-N-S number). One shared SomaCampus app avoids that, but parents see SomaCampus, not the school. | Same as (b). |
+| Name and logo | SomaCampus name, owl icon and colours for every school (owner's choice, 19 October). Each school's own hosted copy is installed from that school's web address, which already picks its database. | A per-school store listing, or one shared "SomaCampus" listing that asks for a school code at first sign-in. | Same as (b). |
+| One listing or many | Nothing to list. Each school's hosted copy is its own installable app. | Apple rule 4.2.6: a per-school app must be published from **the school's own Apple developer account** (an organisation account needs a D-U-N-S number). One shared SomaCampus listing avoids that, but then needs the school code. | Same as (b). |
 | How updates reach people | On next open, the same as the website today. | Web code: through the website or a live-update service. Native changes: a new store release and review. | A store release, or an Expo update for small changes. |
 
 **A middle step for Android only.** A PWA can also go into the Google Play Store as a thin wrapper (a "Trusted Web Activity", made with Google's Bubblewrap or Microsoft's PWABuilder). It costs US$25 once. The app is still the school's website, so it updates instantly. It needs a small file on the school's site that proves the site and the app belong together. Use it only if a school specifically wants "an app in the Play Store".
 
 ### How the app finds the right school's database
 
-**Chosen in the prototype (19 October): one SomaCampus app and a school code.** The app carries no school's name, so it needs to know which school's database to open.
-- Everyone installs the same SomaCampus app from one web address. At the first sign-in, the person types the **school code** from their sign-in slip (for example `SC-2041`), then their phone number, admission number or email, and their password. The slip also carries the web address and a QR code.
-- The app looks up that one code on our server and gets that school's database address and public key. The key is public by design, and RLS still protects the data. The lookup answers one code at a time and never shows or returns a list of schools, so no school learns about another. The phone remembers the school after the first sign-in. Signing out clears everything the app saved.
-- **What changes from today:** each school's database address is currently built into its own copy of the site. With one app, the address is looked up at sign-in instead. Each school still has its own Supabase project, and nothing in the databases changes. One Vercel site serves everyone, which is also simpler and cheaper than a copy per school.
-- **The other way (not chosen):** keep one web address per school, for example `app.gracescambridge.ac.ug`. Then no code is needed, and each school's app can carry its own name and logo.
-- **A store app, if ever:** works the same way, with the school code. One shared SomaCampus listing avoids Apple's rule that a per-school app needs the school's own developer account.
+**Each school has its own Supabase project and its own hosted copy of the same code** (owner, 20 October). That is how SomaCampus already works (onboarding checklist, step 7).
+- Each school's copy has its own web address, with that school's database address built in. The address is what the parent or teacher installs, so the installed app always opens the right school. No school code and no lookup are needed, and no list of schools exists anywhere.
+- Every copy looks the same: SomaCampus name, owl icon and colours. The sign-in slip carries the school's web address and a QR code.
+- Updates: the same code is published to every school's copy. Each copy updates on its own, and each school's database gets the same migrations, checked live per school.
+- The prototype showed a school-code box at sign-in. **The web app does not need it.** A school code is only needed if we ever publish one shared SomaCampus app in the stores, which would then look up the school's database address from the code (see [Store apps](#store-apps-ready-before-a-school-asks)).
 
 ## Recommendation: an installable web app, in four steps
 
@@ -79,7 +78,7 @@ One codebase, one set of features, one database per school. Phones get **phone l
 
 **Step 1. Installable SomaCampus app (free, about 1–2 weeks)**
 - Add an app manifest and a service worker (for example with `vite-plugin-pwa`), with the SomaCampus name, owl icon and colours, the same for every school.
-- Add the school-code sign-in and the small code lookup described above. Each school's code goes on its sign-in slips and in the onboarding checklist.
+- Add the install details to each school's copy at onboarding (it is the same code, so nothing per school except its web address). Put the web address and a QR code on sign-in slips.
 - Add an "Add SomaCampus to your home screen" card for parents and staff. It shows Android's one-tap install, and the three iPhone steps with pictures (Share → Add to Home Screen → open from the icon).
 - **Split the download** so that parents and pupils load only their own pages. Payroll, the timetable builder and other staff pages load only when someone opens them. This is the biggest saving on mobile data.
 - When there is no connection, show "You're offline" clearly. Never show old figures as if they were current: fee balances show "as of 7:40 pm".
@@ -96,13 +95,14 @@ One codebase, one set of features, one database per school. Phones get **phone l
 
 **Step 4. Teacher and head screens**
 - Teachers: Today, the morning register (one pupil per row, big present/absent buttons) and "Record lesson" (voice or photo).
-- Registers and lesson notes **save on the phone first if there is no signal**, labelled "Saved on this phone, will send when online". They are sent when the signal returns, and the server still decides whether to accept them. Nothing is shown as "Saved" until the server has accepted it.
+- Registers and lesson notes **save on the phone first if there is no signal**, labelled "Saved on this phone, will send when online". They are sent when the signal returns, and the server still decides whether to accept them. Nothing is shown as "Saved" until the server has accepted it. See [Working without signal](#working-without-signal-register-and-lesson-notes-only) for the rules.
+- Quizzes need a connection to start and to hand in (owner, 20 October: a child might forget to send a quiz done offline).
 - Head: "Waiting for you" as cards with Approve and Decline, plus a short dashboard. Long tables become cards on phones.
 
 **Step 5. Every other module**
 - Give the rest of the modules their phone layouts, group by group (see [Every module on the phone](#every-module-on-the-phone)).
 
-**Later, only if schools ask:** a Play Store listing for Android (the thin wrapper above). An iPhone App Store app with Capacitor only if iPhone pop-ups prove unreliable for a school's parents. A separate React Native app is not recommended: it splits the work in two, and features would drift apart.
+**Alongside, published only when a school asks:** Android and iPhone store versions with Capacitor, built and tested on our own phones from the start (see [Store apps, ready before a school asks](#store-apps-ready-before-a-school-asks)). A separate React Native app is not recommended: it splits the work in two, and features would drift apart.
 
 ### Keeping one codebase and one set of features
 
@@ -112,7 +112,7 @@ One codebase, one set of features, one database per school. Phones get **phone l
 
 ## How it should look (agreed 19 October 2026)
 
-The owner tried a clickable prototype on 19 October and agreed the direction below. The prototype is a private link (the owner shares it from the page's Share menu): <https://claude.ai/artifact/2gZVnhjL3xvkw8Ln1ukNEj>. A copy is kept beside this note as [phone-app-prototype.html](phone-app-prototype.html); open it in a browser. It is one page with example people. It is not connected to any database and is not app code.
+The owner tried a clickable prototype on 19 October and agreed the direction below. The prototype is a private link (the owner shares it from the page's Share menu): <https://claude.ai/artifact/2gZVnhjL3xvkw8Ln1ukNEj>. A copy is kept beside this note as [prototype.html](prototype.html); open it in a browser. It is one page with example people. It is not connected to any database and is not app code.
 
 ### The feel
 
@@ -139,12 +139,12 @@ Bottom tabs: **parents** Home, Homework, Fees, Me; **pupils** Home, Marks, Me; *
 
 ### Screens for each user
 
-- **Sign-in:** the owl on teal, then Parent / Pupil / Staff, school code, phone number or admission number or email (the box changes with the choice), password with show/hide, and Sign in. A "school found" tick after the code. Forgotten password: the office resets it; parents can reset their child's.
+- **Sign-in:** the owl on teal, then Parent / Pupil / Staff, phone number or admission number or email (the box changes with the choice), password with show/hide, and Sign in. Forgotten password: the office resets it; parents can reset their child's.
 - **Parent:** "Good morning, Grace"; **school news first** (drawn pictures for events such as sports day and visiting day); the child switcher; today's status ("Amari is in school, arrived 7:41") with the term's attendance ring; tiles for homework due, fee balance, latest mark and messaging the class teacher; "Due soon" subject cards with "Start it with Amari"; a Quick access grid (homework, marks, attendance, fees, report card, timetable, calendar, messages); and the "Add SomaCampus to your home screen" card. Inside: an attendance month calendar (present, late, absent), marks with bars, the report card, today's timetable, the school calendar, messages with the class teacher, and fees (balance, charges, payments received with receipt numbers).
 - **Pupil:** the owl greets them in a speech bubble; stars this term; big colourful cards for what is due; the quiz shows one question at a time with large A/B/C answers, then a panel rises with the owl and the reason; confetti and stars at the end.
 - **Teacher:** "Slide to clock in"; a card for the lesson happening now (time used, what is next); quick buttons for register, record lesson, homework and alerts; the morning register (everyone starts present, one tap for P, A or L per pupil, totals at the top, Save at the bottom); the day's lessons on a timeline with "Note needed" where a record is missing; record lesson (how it went, a voice note with a live sound wave, a photo of notes, or typed words); homework with rings showing how many have finished.
 - **Head:** what is waiting; rings for pupils in, lessons recorded and fees received; a bar chart of the last six days' attendance; requests that can be **swiped right to approve or left to decline** (the buttons still work), with a reason asked for every decline.
-- **No signal:** a yellow strip says "No signal · showing what loaded at 10:05". Registers, lesson records, clock-ins, quiz answers and messages say "Saved on this phone" and send themselves when the signal returns. Approvals and declines need a connection and say so.
+- **No signal:** a yellow strip says "No signal · showing what loaded at 10:05". Registers, lesson records, clock-ins and messages say "Saved on this phone" and send themselves when the signal returns. Quizzes, approvals and declines need a connection and say so.
 
 ### Every module on the phone
 
@@ -156,28 +156,74 @@ Every module comes with the phone app. Screens get one of three levels of design
 
 New modules from the other future plans (SchoolPay payments, fee payment promises, who may collect a child, the library) get a phone layout when they are built, following the same rules.
 
+## Owner's decisions, 20 October 2026
+
+- **Build from `main`.** `main` is the real app. The RAO School demo stays on its own branch (`demo/rao-school`) for showcasing and is not built on.
+- **Build and test on this computer first; host later.** No domain is bought yet. (A paid Vercel plan and the app's web address come when it goes live.)
+- **Each school keeps its own Supabase and its own hosted copy of the same code.** For local testing, run the same code twice on this computer, each pointing at its own free test database, with test school codes starting `SC-` (for example `SC-0001` and `SC-0002`). That proves two schools stay apart from the start.
+- **Working without signal: the morning register and lesson notes, both.** Quizzes need a connection.
+- **About 10–15 of 50 pilot parents use iPhones** (20–30%). The "Add SomaCampus to your home screen" help matters: pictures in the app, and a demonstration at a parents' meeting.
+- **Get the store apps ready before any school asks** (see below), so that if a school asks, we only pay, submit and publish.
+
+### Testing on phones while building locally
+
+- On the computer, `localhost` is enough for the installable app and its offline part.
+- A phone on the same Wi-Fi cannot install the app from a plain `http://` address, because browsers only allow installing and pop-ups on secure (`https://`) addresses. Use either a development certificate (the phone shows a warning once) or a free tunnel that gives a temporary `https://` address (for example Cloudflare's free quick tunnel). No hosting costs.
+
+### Store apps, ready before a school asks
+
+The plan is still: installable web app first. Alongside it, keep store versions built and tested, so that publishing is only a matter of paying and submitting.
+- **One wrapper for both:** Capacitor, kept in the same repository, so Android and iPhone builds come from the same code. It adds native pop-ups and camera, which also helps with Apple's rule against apps that are "just a website".
+- **Android, free for testing:** build the app file (APK) and install it on test phones by allowing "Install unknown apps" for the browser or file manager. No Google account fee is needed for this. Phones will warn that the app is from an unknown source; that is expected for testing.
+- **iPhone, free for testing:** this Mac with Xcode can install the app on our own iPhone using a free Apple ID. Apps installed this way stop opening after 7 days and need reinstalling. Sharing with other testers (TestFlight) and publishing need the paid Apple Developer Program (US$99 a year).
+- **Start the slow paperwork early:** an organisation account on Google Play (US$25 once) and Apple (US$99 a year) both need a free D-U-N-S number for the company, which can take a few weeks. A Google organisation account also skips the "12 testers for 14 days" rule that new personal accounts have.
+- **Which database a store app opens:** a per-school listing is built from that school's copy, so it opens that school's database. One shared SomaCampus listing would instead ask for a school code at first sign-in.
+- **When a school asks:** pay for the account (if not already), submit, and wait for review (Apple usually takes a few days).
+
+### Working without signal (register and lesson notes only)
+
+It works, but it has real challenges. Each one needs a clear rule:
+1. **Two people record the same register.** A teacher takes the register offline while the office records it online. Rule: the server keeps the first one it receives and tells the second person "Already taken by the office at 8:10", showing both so the right one can be kept.
+2. **Things never sent.** The phone dies, the app is cleared, or the teacher signs out with items still waiting. Rule: show a clear "2 waiting to send" count; warn before signing out ("2 things are not sent yet"); remind the teacher after a few hours.
+3. **iPhones only send while the app is open.** Android can finish sending in the background; an iPhone sends when the teacher next opens SomaCampus. The reminder above covers this.
+4. **The server can still say no.** If a class or timetable changed while the phone was offline, the server rejects the item and the phone shows why ("Not accepted: this lesson was cancelled"). The teacher fixes it; nothing is lost silently.
+5. **Wrong time on the phone.** Keep the time the teacher tapped and the time the server received it, and flag big differences for the office (as clock-ins already do).
+6. **Large voice notes and photos.** Recordings stay small (32 kbit/s); photos are shrunk before saving; the phone holds a limited amount and says when it is full.
+7. **More testing.** Every offline step is tested with the phone in aeroplane mode, on Android and iPhone, before it is called done.
+
+## Where the phone app lives (owner, 20 October 2026)
+
+The phone app has its own folders, but stays one app with one set of features.
+- **Plans and the prototype:** this folder, `docs/future-plans/phone-app/`.
+- **Phone-only code:** a `phone-app/` folder at the top of the repository, when building starts:
+  - the phone frame (bottom tab bar, top bar with the bell, the same-place rules) and the phone layouts of screens;
+  - install settings (app name, owl icons, colours) and the offline part (what is kept on the phone, the "waiting to send" list);
+  - the store builds (Capacitor's `android/` and `ios/` projects), kept ready for testing on our own phones.
+- **Shared, never copied:** pages' data, services (`src/modules/*/*Service.ts`), types, sign-in and the database stay where they are. `phone-app/` imports them. A rule for reviews: if something in `phone-app/` reads or writes data without going through a shared service, it is moved back to the shared code. This keeps every feature the same on phone and computer, and keeps the trust-gate checks covering the phone app too.
+- **One build:** each school's hosted copy includes the phone layouts; a phone gets them automatically. The store apps wrap that same build.
+
 ## Keep in mind
 
 - **iPhone pop-ups depend on parents installing the app.** Many won't, so the bell, and "Send on WhatsApp" by hand, stay important. Most phones in Uganda are Android, where pop-ups work well.
 - **Shared phones.** A child often uses the parent's phone. The parent's view is not stored on the phone, signing out clears what the app saved, and pop-ups never show marks, fees or teachers' notes. Payroll and pay amounts are never stored on a phone.
 - **Old phones and small storage.** Keep the download small (step 1) and the offline store small. Older browsers (such as Opera Mini or old Android browsers) may not install the app or show pop-ups. The website still works there.
 - **Stale versions.** A service worker can keep an old version running after an update. The "new version ready" prompt and careful caching rules prevent this. Test after every release.
-- **The school-code lookup is new.** It must answer one code at a time, never list schools, and never return anything except that school's public database address and key. A mistyped code says "School not found" and nothing more.
+- **The same code everywhere.** Every school's copy must run the same version, and every school database must have the same migrations, checked live per school. A small checklist per release keeps them in step.
 - **Movement must stay light.** Cheap Android phones can stutter on heavy animation. Keep animations short, test on a low-cost Android phone, and follow the phone's "reduce motion" setting.
-- **Offline saving must be honest.** The phone shows what is waiting to send. It never says "Saved" or "Submitted" before the server has accepted it. Quiz answers are marked by the server when the phone is back online.
-- **Vercel's free plan is for non-commercial use.** A paid product needs Vercel Pro (already noted in the [notifications plan](pupils-parents-and-notifications.md)). A PWA adds no extra cost to that.
+- **Offline saving must be honest.** The phone shows what is waiting to send. It never says "Saved" or "Submitted" before the server has accepted it. Quizzes are not done offline.
+- **Vercel's free plan is for non-commercial use.** A paid product needs Vercel Pro (already noted in the [notifications plan](../pupils-parents-and-notifications.md)). A PWA adds no extra cost to that.
 - **Store apps cost upkeep, not just fees.** Every Android or iPhone version change can need a new release. Apple's per-school account rule also means paperwork for each school.
 
 ## Questions for the owner
 
 Agreed on 19 October 2026: SomaCampus branding with no school name in the app, the owl as mascot, the smooth iPhone-like feel, the same-place rules, school news first on the parent's home, Sign out under Me for everyone, and every module included.
 
-1. Is it agreed to start with the installable web app, with no app stores, and add a Play Store listing only if a school asks?
-2. Confirm one SomaCampus app at one web address, with the school code at first sign-in. What should that address be (for example `app.somacampus.com`), and what form should school codes take?
-3. If a school ever wants a store app: one shared SomaCampus listing with the school code (simplest), or its own listing in its own name (the school opens its own Apple and Google accounts)?
-4. Which teacher tasks must work with no signal: the morning register, lesson notes, or both? Should pupils be able to do a quiz offline and send it later?
-5. Roughly how many parents at the pilot school use iPhones? This decides how much the iPhone install steps matter.
-6. On shared phones, should the app forget everything on sign-out (safer, but slower on the next sign-in)?
+Agreed on 20 October 2026: see [Owner's decisions](#owners-decisions-20-october-2026).
+
+Still open:
+1. The web address pattern for schools' copies when they go live (for example `gcc.somacampus.app`, or the school's own domain).
+2. If a school wants a store app: its own listing (built from its copy; the school opens its own Apple and Google accounts), or one shared SomaCampus listing that asks for a school code at first sign-in?
+3. On shared phones, the prototype forgets everything on sign-out (safer, but slower on the next sign-in). Keep that?
 
 ## Sources (read 19 October 2026)
 

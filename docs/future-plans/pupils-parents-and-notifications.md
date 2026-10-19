@@ -61,10 +61,10 @@ Who: **both the child and the parent**. With several children, every message sta
 
 ## 5. Installable app
 
-Full plan, with phone screens and a comparison with app-store apps: [Phone app](phone-app.md).
+Full plan, with phone screens and a comparison with app-store apps: [Phone app](phone-app/README.md).
 
 - "Add to Home Screen" app (a progressive web app): opens full screen, works on Android and iPhone, no app store, free. Needed for phone pop-ups (2). Good for demos.
-- **Updated 19 October 2026:** the owner chose **SomaCampus branding** (name, owl icon, colours) for every school instead of each school's own name and logo. One app for all schools; the school code on the sign-in slip picks the school's own database at first sign-in. See the phone app plan.
+- **Updated 20 October 2026:** the owner chose **SomaCampus branding** (name, owl icon, colours) for every school instead of each school's own name and logo. Each school still has its own Supabase project and its own hosted copy of the same code; its web address picks its database. See the phone app plan.
 - Real app-store apps (Google US$25 once, Apple US$99 a year, more upkeep) only if parents ask later. Android apps can be installed from a website, but phones warn parents; iPhones cannot install apps from websites.
 
 ## 6. Running costs (for pricing)
