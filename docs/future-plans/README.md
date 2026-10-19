@@ -2,13 +2,22 @@
 
 Ideas agreed or noted with the owner, kept here until they are built. Each note says what exists today, how the feature should work, and the questions still open.
 
-| Plan | Status |
-|---|---|
-| [Pupil and parent sign-ins, and notifications](pupils-parents-and-notifications.md) | Sign-ins and bell notifications built. Installable app, phone pop-ups, email, SMS and WhatsApp still to come. |
-| [Cover lessons (teacher absent)](cover-lessons.md) | To brainstorm |
-| [Library management](library-management.md) | Noted, 18 October 2026 |
-| [Fee payment promises and reminders](fee-payment-promises.md) | Noted, 18 October 2026. Office agrees dates; reminder 3 days before; broken promises go to the parent and bursar (or the admin if there is no bursar). |
+## Suggested order
+
+| # | Plan | Status |
+|---|---|---|
+| 1 | [Fee payments from SchoolPay](schoolpay-payments.md) | **Top priority** (19 Oct 2026). Start with the bursar uploading SchoolPay's report; go automatic when SchoolPay gives API access. |
+| 2 | [Setting up a school from spreadsheets](spreadsheet-import.md) | Agreed, 19 Oct 2026. Includes the SchoolPay pupil list with payment codes. |
+| 3 | [Fee payment promises, payment plans, discounts and reminders](fee-payment-promises.md) | Agreed. Office agrees dates; reminder 3 days before; broken promises go to the parent and bursar (or the admin if there is no bursar). Instalments, sibling discounts and bursaries added 19 Oct. |
+| 4 | [Cover lessons and cancelled lessons](cover-lessons.md) | Direction agreed, 19 Oct 2026: suggest a cover teacher and the head chooses; calendar holidays and exams cancel lessons. |
+| 5 | [Who may collect a child](who-may-collect-a-child.md) | Agreed, 19 Oct 2026 |
+| 6 | [Results analysis for the head](results-analysis.md) | Agreed, 19 Oct 2026. Positions and divisions optional per school. |
+| — | [Pricing](pricing.md) | Brainstorm. At least one term upfront, or a higher monthly price. |
+| — | [Pupil and parent sign-ins, and notifications](pupils-parents-and-notifications.md) | Sign-ins and bell notifications built. Installable app, phone pop-ups, email, SMS and WhatsApp still to come. |
+| — | [Library management](library-management.md) | Noted, 18 Oct 2026 |
+
+Background: [Ideas from other school systems](ideas-from-other-systems.md), the 19 October research behind items 1–6, with what was seen but not chosen.
 
 When a plan is built, update its status line here and in the note.
 
-Older migration comments point to these notes at their earlier paths (`docs/plans/future-….md`).
+Older migration comments point to some of these notes at their earlier paths (`docs/plans/future-….md`).
