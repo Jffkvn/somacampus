@@ -31,6 +31,17 @@ A parent often tells the school "I will pay the balance by the 30th". Today that
 4. **Promise kept.** When a payment is recorded that covers the amount, the promise is marked kept and reminders stop. A part payment keeps the promise open for the rest, or the office agrees a new date.
 5. **A clear record** for the office and head: promises made, kept, late and broken, by family and by class. It shows who needs a conversation.
 
+## Payment plans, discounts and bursaries (agreed 19 October 2026)
+
+These were seen in other systems (SchoolCues, FACTS) and agreed by the owner.
+
+- **Instalment plans.** A set of agreed dates for one family, for example "40% by week 2, the rest by week 6". Each date is a fee promise, so the same rules apply: the office agrees it, a reminder goes 3 days before, and a missed date goes to the parent and bursar (or the admin).
+- **Standard plans per school.** The school can set ready-made plans (pay in full, two parts, three parts), and the office picks one for a family instead of typing dates.
+- **Sibling discounts.** A rule set by each school, for example 10% off the second child and 15% off the third, applied automatically when fees are charged. The database already has `fee_adjustments` with a discount type.
+- **Bursaries and scholarships.** The admin proposes the amount and the reason; the director or principal approves before it reaches the family's account. A second person checks every money change of this kind.
+- **Late fees.** Optional and off by default. A school that wants them sets the amount and the grace period.
+- **Payments from SchoolPay** (see [schoolpay-payments.md](schoolpay-payments.md)) mark a promise kept as soon as they are posted.
+
 ## Keep in mind
 
 - **Polite and private.** Messages come from the school, in the school's name, never shaming. Pupils never see fee messages, and only the parent and finance staff see promises.

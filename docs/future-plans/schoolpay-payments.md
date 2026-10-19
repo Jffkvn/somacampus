@@ -1,0 +1,126 @@
+# Future: fee payments from SchoolPay
+
+Status: **top priority**, agreed with the owner on 19 October 2026. Nothing here is built.
+
+## Why
+
+The schools we are targeting already collect fees through SchoolPay: parents pay by MTN MoMo, Airtel Money, USSD or a bank, and the money goes to the school. Today the bursar then types each payment into the school's records again. SomaCampus should bring SchoolPay payments in and post them to the right pupil, so the fee pages, the parent's statement and the head's dashboard are always up to date.
+
+We do not build our own payment system. Money never passes through SomaCampus, so we need no payment licence.
+
+## What exists today
+
+- Payments are recorded with `record_fee_payment`: receipt, channel, payer and allocation to charges, oldest first.
+- The table `fee_payment_imports` exists for logging imported files (row count, matched, unmatched, duplicates). The **Payment Imports (preview)** page is only a placeholder.
+- The head's dashboard already lists "bank payments not matched to a pupil" when an import has unmatched rows.
+
+## What SchoolPay offers (public API page, read 19 October 2026)
+
+Source: <https://www.schoolpay.co.ug/apidocumentation>
+
+- **Payment lists.** Base address `https://schoolpay.co.ug/paymentapi`:
+  - `GET /AndroidRS/SyncSchoolTransactions/{schoolCode}/{date}/{hash}` returns one day;
+  - `GET /AndroidRS/SchoolRangeTransactions/{schoolCode}/{fromDate}/{toDate}/{hash}` returns up to 31 days;
+  - dates are `YYYY-MM-DD`;
+  - the hash is `MD5(schoolCode + date + apiPassword)`, uppercase in their samples (for a range, the date is `fromDate`).
+- **Fields on each payment:**
+  - `amount` (a string), `paymentDateAndTime` and `schoolpayReceiptNumber`;
+  - `sourcePaymentChannel` ("MTN MobileMoney", "Airtel Money", bank) and `sourceChannelTransactionId`;
+  - `sourceChannelTransDetail` (the payer's name) and `settlementBankCode`;
+  - `studentName`, `studentPaymentCode` (10 digits) and `studentRegistrationNumber` (often empty);
+  - `transactionCompletionStatus` ("Completed" is the only value shown).
+- **Other fees** come in a separate list, `supplementaryFeePayments`, with `supplementaryFeeDescription`, `supplementaryFeeId` and `studentClass`.
+- **Webhook.** The school turns it on in its own SchoolPay portal. SchoolPay then POSTs every successful payment as `{ signature, type: SCHOOL_FEES | OTHER_FEES, payment }`.
+  - The signature is `SHA256(apiPassword + schoolpayReceiptNumber)`.
+  - It is **sent once, with no retry**, and only while the school's SchoolPay subscription is active.
+  - Their IP addresses are "provided upon request".
+- **"Pay now" (ad hoc payments).**
+  - Register: we give an amount and our own reference, and get a SchoolPay payment reference back.
+  - Request: sends a mobile money prompt to a phone.
+  - Check: confirms the payment, which also arrives by callback with `status: PAID`.
+- **Not offered:**
+  - adding or updating pupils;
+  - looking up a pupil's payment code;
+  - setting fees or balances;
+  - a test account;
+  - a programme for software companies;
+  - how reversals appear, or error codes.
+- **Terms:** the school keeps its pupils and fees in SchoolPay itself. Service data is confidential and can't be given to a third party without written consent.
+
+## How it would work
+
+There are two routes. Route A works now, with no permission from SchoolPay. Route B is automatic but needs API access.
+
+### Route A: the bursar uploads SchoolPay's report (first)
+
+The bursar already signs in to the SchoolPay portal.
+
+1. **Download.** They download the payments report for a day or a week (Excel or CSV) from SchoolPay.
+2. **Upload.** In SomaCampus, under **Fees → Import payments**, they upload it.
+3. **Check.** SomaCampus reads the file and shows a check before saving anything:
+   - **Matched:** pupil found, with the amount and receipt.
+   - **Already recorded:** the same SchoolPay receipt number was recorded before. It is skipped, so uploading the same report twice is safe.
+   - **Needs matching:** no pupil found. The bursar picks the pupil, and SomaCampus remembers that payment code for next time.
+4. **Confirm.** The bursar confirms, and each payment is recorded through `record_fee_payment`, with the SchoolPay receipt number, channel and payer.
+5. **Keep a copy.** The file and its summary are kept as a record in `fee_payment_imports`.
+
+First step: **get a real SchoolPay report from a school** (with names hidden if needed), to learn the exact columns.
+
+### Route B: automatic (when SchoolPay gives API access)
+
+1. **Connect once.** The school enters its SchoolPay school code and API password in SomaCampus. The password is kept on the server only, never in the browser. The school then turns on the webhook in its SchoolPay portal, pointing at its SomaCampus address.
+2. **Payments arrive two ways,** so none are missed:
+   - the webhook within seconds;
+   - an hourly fetch of the day's payments, to catch any webhook that was lost.
+
+   Every payment is kept once, by `schoolpayReceiptNumber`.
+3. Matching and recording are the same as Route A. Anything unmatched waits in "Payments to match" for the bursar.
+
+### Matching a payment to a pupil (both routes)
+
+1. By SchoolPay payment code, stored on each pupil. It comes from the school's SchoolPay pupil list, imported once (see [spreadsheet-import.md](spreadsheet-import.md)), or from the bursar matching a payment by hand.
+2. Then by registration number. Schools should put the SomaCampus admission number (e.g. RAO-2026-0031) in SchoolPay's registration number field.
+3. **Never by guessing from a name.** Anything uncertain waits for the bursar.
+
+### After a payment is recorded
+
+- **The parent** gets a bell notice: "We received USh 350,000 for Ethan. Thank you." Their fee statement updates.
+- **Fee promises:** if the payment covers an agreed fee promise or instalment, it is marked kept and reminders stop (see [fee-payment-promises.md](fee-payment-promises.md)).
+- **Other fees** (uniform, trips, etc.) go to that specific charge, not the oldest debt. This needs a small change, because `record_fee_payment` always allocates oldest first today.
+- **The bursar** gets a daily summary: money in by channel (MTN, Airtel, bank), how much was matched and unmatched, and SchoolPay's settlement bank. It is used to check against the bank statement.
+- **Reversals:** a reversed payment is recorded as a reversal, never deleted. We need to learn how SchoolPay shows these.
+
+### Later: "Pay now" for parents
+
+A **Pay now** button on the parent's fee statement:
+- the parent enters the amount and their phone number;
+- SchoolPay sends the mobile money prompt to the phone;
+- the payment arrives and is posted automatically.
+
+The money still goes straight to the school through SchoolPay. This only starts after SchoolPay confirms we may use ad hoc payments for school fees.
+
+## Keep in mind
+
+- **Server-side only.** The SchoolPay password and all calls stay in a server function. The browser never sees them.
+- **Check every webhook's signature,** and accept only SchoolPay's IP addresses once they are provided.
+- **Times have no time zone** in SchoolPay's data. Treat them as Kampala time.
+- **Amounts are text** ("350000" or "150000.00"). Read them carefully and refuse anything odd rather than guess.
+- **Each school has its own Supabase project,** so each has its own webhook address and settings.
+- **SchoolPay sells its own school system** (SchoolPay ERP). Present SomaCampus as working *with* SchoolPay: schools keep SchoolPay for collecting money and use SomaCampus to run the school.
+
+## To ask SchoolPay
+
+- Is there a partner arrangement for software companies, so one integration can serve many schools?
+- Is there a test school code and password?
+- How are reversed or refunded payments shown in the API and the webhook?
+- Can schools export their pupil list with payment codes? In what format?
+- What are the webhook IP addresses?
+- Can ad hoc payments ("Pay now") be used for school fees and linked to a pupil?
+- What written consent do they need from a school before sharing its payment data with us?
+
+## Order of work
+
+1. Get a sample SchoolPay payments report and pupil list from a school.
+2. Route A: upload, check, match and record, with the bursar's daily summary.
+3. Ask SchoolPay the questions above; then Route B (webhook plus hourly fetch).
+4. "Pay now", if SchoolPay allows it.
