@@ -5,7 +5,7 @@ Status: noted for later (owner request, 18 October 2026). Nothing here is built.
 **Owner decisions (18 October 2026):**
 - The office must agree every promise date.
 - The first reminder goes 3 days before the date.
-- A broken promise is reported to the parent and the bursar.
+- A broken promise is reported to the parent and the bursar. A school with no bursar sends it to the admin instead.
 
 ## The idea
 
@@ -27,7 +27,7 @@ A parent often tells the school "I will pay the balance by the 30th". Today that
 3. **When a promise is broken.** If the date passes and the payment isn't in:
    - **the parent** gets a polite notice that the agreed date has passed;
    - **the bursar** sees it under "Waiting for you" ("3 fee promises not kept"), with the family's phone number, so they can call or send a WhatsApp from their own phone and agree a new date.
-   A school with no bursar would need someone else to receive these; see the questions below.
+   In a school with no bursar, the admin gets these instead.
 4. **Promise kept.** When a payment is recorded that covers the amount, the promise is marked kept and reminders stop. A part payment keeps the promise open for the rest, or the office agrees a new date.
 5. **A clear record** for the office and head: promises made, kept, late and broken, by family and by class. It shows who needs a conversation.
 
@@ -41,6 +41,5 @@ A parent often tells the school "I will pay the balance by the 30th". Today that
 
 ## Questions for the owner
 
-- Many small schools have no bursar (RAO School's admin handles fees). Should broken promises go to the admin in that case?
 - Should a long-overdue balance affect anything (for example, holding back the printed report card), or is that the school's own decision outside the system?
 - Should the school be able to send a polite reminder to every family that owes, without a promise, in one click?
