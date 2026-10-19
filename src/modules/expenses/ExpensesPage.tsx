@@ -29,7 +29,7 @@ export const ExpensesPage: React.FC = () => {
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('all');
   const [pageError, setPageError] = useState<string | null>(null);
 
-  // Record Expense Modal state
+  // Record a payment Modal state
   const [showModal, setShowModal] = useState(false);
   const [amount, setAmount] = useState('');
   const [categoryId, setCategoryId] = useState('');
@@ -81,16 +81,17 @@ export const ExpensesPage: React.FC = () => {
   }, [schoolId]);
 
   const totalSpent = expenses.reduce((sum, e) => sum + e.amount, 0);
-  const foodSpent = expenses
-    .filter((e) => e.categoryName?.toLowerCase().includes('food') || e.categoryName?.toLowerCase().includes('catering'))
-    .reduce((sum, e) => sum + e.amount, 0);
-  const utilitiesSpent = expenses
-    .filter((e) =>
-      e.categoryName?.toLowerCase().includes('elec') ||
-      e.categoryName?.toLowerCase().includes('water') ||
-      e.categoryName?.toLowerCase().includes('internet')
-    )
-    .reduce((sum, e) => sum + e.amount, 0);
+  // The two biggest kinds of spending, in the school's own category names.
+  const byCategory = new Map<string, number>();
+  for (const e of expenses) {
+    if (e.status === 'voided') continue;
+    const name = e.categoryName || 'Other';
+    byCategory.set(name, (byCategory.get(name) ?? 0) + e.amount);
+  }
+  const topCategories = [...byCategory.entries()].sort((a, b) => b[1] - a[1]).slice(0, 2);
+  const shareOf = (n: number) => (totalSpent > 0 ? Math.round((n / totalSpent) * 100) : 0);
+  const notApproved = expenses.filter((e) => e.status === 'recorded');
+  const notApprovedTotal = notApproved.reduce((sum, e) => sum + e.amount, 0);
 
   const filteredExpenses = expenses.filter((e) => {
     const matchesCategory = selectedCategoryFilter === 'all' || e.categoryId === selectedCategoryFilter;
@@ -188,26 +189,18 @@ export const ExpensesPage: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-5">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="px-2 py-0.5 text-xs font-semibold rounded bg-amber-100 text-amber-800">
-              Institutional Operations
-            </span>
-            <span className="px-2 py-0.5 text-xs font-semibold rounded bg-slate-100 text-slate-700">
-              Money Out
-            </span>
-          </div>
           <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-            School Operating Expenses
+            Running costs
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Track and reconcile operational expenditures (catering, power, water, maintenance, and supplies).
+            Everything the school spends apart from staff pay: food, bills, transport, repairs and supplies.
           </p>
         </div>
 
         <div className="flex items-center gap-3">
           <Button variant="primary" onClick={() => setShowModal(true)}>
             <PlusCircle className="w-4 h-4 mr-2" />
-            Record Expense
+            Record a payment
           </Button>
         </div>
       </div>
@@ -215,30 +208,26 @@ export const ExpensesPage: React.FC = () => {
       {/* KPI Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
-          label="Total Term Expenditure"
+          label="Spent this term"
           value={formatUGX(totalSpent)}
-          subValue={`${expenses.length} operating vouchers`}
+          subValue={`${expenses.length} payment${expenses.length === 1 ? '' : 's'}`}
           icon={TrendingDown}
           iconColor="text-rose-600"
         />
+        {topCategories.map(([name, amount], i) => (
+          <StatCard
+            key={name}
+            label={name}
+            value={formatUGX(amount)}
+            subValue={`${shareOf(amount)}% of spending`}
+            icon={i === 0 ? ShoppingBag : Zap}
+            iconColor={i === 0 ? 'text-amber-600' : 'text-blue-600'}
+          />
+        ))}
         <StatCard
-          label="Food & Catering"
-          value={formatUGX(foodSpent)}
-          subValue="Boarders & day meals"
-          icon={ShoppingBag}
-          iconColor="text-amber-600"
-        />
-        <StatCard
-          label="Campus Utilities"
-          value={formatUGX(utilitiesSpent)}
-          subValue="Power, water & connectivity"
-          icon={Zap}
-          iconColor="text-blue-600"
-        />
-        <StatCard
-          label="Reporting Cycle"
-          value="Term 1 (2026)"
-          subValue="Reconciled to date"
+          label="Not yet approved"
+          value={formatUGX(notApprovedTotal)}
+          subValue={notApproved.length === 0 ? 'Everything is approved' : `${notApproved.length} expense${notApproved.length === 1 ? '' : 's'} to check`}
           icon={Building2}
         />
       </div>
@@ -247,9 +236,9 @@ export const ExpensesPage: React.FC = () => {
       <Card>
         <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <CardTitle>Operating Expenses Ledger</CardTitle>
+            <CardTitle>All payments</CardTitle>
             <CardDescription>
-              Authoritative record of disbursed school operational funds
+              Newest first. Each one keeps who was paid, how, and the receipt number.
             </CardDescription>
           </div>
 
@@ -345,14 +334,14 @@ export const ExpensesPage: React.FC = () => {
         </CardContent>
       </Card>
 
-      {/* Record Expense Modal */}
+      {/* Record a payment Modal */}
       {showModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in">
           <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-lg w-full p-6 space-y-5">
             <div className="flex items-start justify-between border-b border-slate-100 pb-3">
               <div>
                 <h3 className="text-lg font-bold text-slate-900">
-                  Record Operating Expense
+                  Record a payment
                 </h3>
                 <p className="text-xs text-slate-500">
                   Document disbursed cash, mobile money, or bank EFT expenditure

@@ -93,29 +93,29 @@ export const SchoolDashboardPage: React.FC = () => {
     <div className="space-y-8 animate-in fade-in duration-300">
       {/* Leadership Header Context */}
       <PageHeader
-        eyebrow="Executive Leadership Cockpit"
+        eyebrow="School overview"
         title={data.schoolName}
-        description={`${data.academicTerm} · Operational & Academic Monitor`}
+        description={`${data.academicTerm} · Teaching, attendance and money at a glance`}
       />
 
       {/* 4 Focused Headline Stat Cards (Meaningful hierarchy, NOT 12 small cards) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         <StatCard
-          label="Enrolled Students"
+          label="Pupils"
           value={data.stats.enrolledStudents.toLocaleString()}
-          subValue="Primary Stages 1 - 7"
+          subValue="Across all classes this term"
           icon={Users}
           href="/students"
         />
         <StatCard
-          label="Active Teaching Staff"
+          label="Teachers"
           value={data.stats.activeTeachers}
           subValue={staffSubValue}
           icon={GraduationCap}
           href="/administration/hr"
         />
         <StatCard
-          label="Student Attendance"
+          label="Pupils here today"
           value={`${data.stats.attendanceRate}%`}
           trend={
             attendanceDelta !== null
@@ -130,7 +130,7 @@ export const SchoolDashboardPage: React.FC = () => {
           href="/students/attendance"
         />
         <StatCard
-          label="Lessons Completed"
+          label="Lessons recorded today"
           value={`${data.stats.lessonsCompleted} / ${data.stats.lessonsExpected}`}
           subValue={completionSubValue}
           icon={CheckCircle2}
@@ -145,9 +145,9 @@ export const SchoolDashboardPage: React.FC = () => {
           <Card>
             <CardHeader>
               <div>
-                <CardTitle>Attendance Trends (Current Week)</CardTitle>
+                <CardTitle>Attendance this week</CardTitle>
                 <CardDescription>
-                  Comparison between student attendance and teaching staff presence
+                  Pupils present and staff clocked in, day by day
                 </CardDescription>
               </div>
             </CardHeader>
@@ -178,9 +178,9 @@ export const SchoolDashboardPage: React.FC = () => {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
               <div>
-                <CardTitle>Live Teaching Activity & Operational Notes</CardTitle>
+                <CardTitle>Today's lessons</CardTitle>
                 <CardDescription>
-                  Teacher lesson records submitted today (Operational notes only)
+                  What teachers recorded today, in their own words
                 </CardDescription>
               </div>
               <button
@@ -237,10 +237,10 @@ export const SchoolDashboardPage: React.FC = () => {
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <CardTitle className="text-base font-bold text-slate-900">
-                      Institutional cash flow
+                      Money this term
                     </CardTitle>
                     <CardDescription className="mt-0.5">
-                      {moneyPicture.termName} · In vs out for the term
+                      {moneyPicture.termName} · money in and money out
                     </CardDescription>
                   </div>
                   <DollarSign className="w-4 h-4 text-primary shrink-0 mt-0.5" aria-hidden />
@@ -250,7 +250,7 @@ export const SchoolDashboardPage: React.FC = () => {
                 {/* Net Operational Movement */}
                 <div className="p-3.5 rounded-xl bg-slate-900 text-white flex items-center justify-between">
                   <div>
-                    <span className="text-xs text-slate-400 uppercase tracking-wider block">Net Cash Movement</span>
+                    <span className="text-xs text-slate-400 uppercase tracking-wider block">Left over this term</span>
                     <span className={`text-lg font-bold ${moneyPicture.netOperationalMovement >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
                       {moneyPicture.netOperationalMovement >= 0 ? '+' : ''}{formatUGX(moneyPicture.netOperationalMovement)}
                     </span>
@@ -268,7 +268,7 @@ export const SchoolDashboardPage: React.FC = () => {
                       {formatUGX(moneyPicture.moneyIn.totalCollected)}
                     </span>
                     <span className="text-slate-500 text-[11px] block mt-0.5">
-                      {moneyPicture.collectionRatePercentage}% collected
+                      {moneyPicture.collectionRatePercentage}% of fees collected
                     </span>
                   </div>
 
@@ -278,7 +278,7 @@ export const SchoolDashboardPage: React.FC = () => {
                       {formatUGX(moneyPicture.moneyOut.totalExpenditure)}
                     </span>
                     <span className="text-slate-500 text-[11px] block mt-0.5">
-                      Payroll &amp; operations
+                      Staff pay and running costs
                     </span>
                   </div>
                 </div>
@@ -286,15 +286,15 @@ export const SchoolDashboardPage: React.FC = () => {
                 {/* Sub-breakdown rows */}
                 <div className="text-xs text-slate-600 space-y-1.5 pt-1 border-t border-slate-100 font-sans">
                   <div className="flex justify-between">
-                    <span>Staff Payroll Disbursed</span>
+                    <span>Staff pay (with the school's NSSF)</span>
                     <span className="font-medium text-slate-900">{formatUGX(moneyPicture.moneyOut.staffPayroll)}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span>Operating Expenses (Lunch/Bills)</span>
+                    <span>Running costs (food, bills, repairs)</span>
                     <span className="font-medium text-slate-900">{formatUGX(moneyPicture.moneyOut.schoolOperations)}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span>Outstanding Student Arrears</span>
+                    <span>Fees still owed</span>
                     <span className="font-medium text-rose-600">{formatUGX(moneyPicture.outstandingStudentCharges)}</span>
                   </div>
                 </div>
@@ -305,7 +305,7 @@ export const SchoolDashboardPage: React.FC = () => {
                     onClick={() => navigate('/fees')}
                     className="text-primary font-semibold hover:underline flex items-center gap-0.5"
                   >
-                    <span>Fees Ledger</span>
+                    <span>Fees</span>
                     <ArrowUpRight className="w-3 h-3" />
                   </button>
                   <button
@@ -331,13 +331,13 @@ export const SchoolDashboardPage: React.FC = () => {
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-sm font-bold">
                 <AlertTriangle className="w-4 h-4 text-amber-500" />
-                <span>Operational Alerts</span>
+                <span>Waiting for you</span>
               </CardTitle>
-              <CardDescription>Exceptions requiring administrative action</CardDescription>
+              <CardDescription>Things that need a decision from the head or admin</CardDescription>
             </CardHeader>
             <CardContent className="pt-0 space-y-3">
               {data.alerts.length === 0 ? (
-                <p className="py-4 text-center text-xs text-slate-500">No alerts. All clear.</p>
+                <p className="py-4 text-center text-xs text-slate-500">Nothing is waiting. All clear.</p>
               ) : (
               data.alerts.map((alert) => (
                 <div
@@ -348,7 +348,7 @@ export const SchoolDashboardPage: React.FC = () => {
                     <span className="font-bold text-slate-900">{alert.title}</span>
                     <StatusPill
                       status={alert.type}
-                      label={alert.type}
+                      label={alert.type === 'critical' ? 'Urgent' : alert.type === 'pending' ? 'Waiting' : 'Check'}
                       size="sm"
                     />
                   </div>
@@ -358,7 +358,7 @@ export const SchoolDashboardPage: React.FC = () => {
                       onClick={() => navigate(alert.actionRoute!)}
                       className="text-primary font-semibold flex items-center gap-1 hover:underline pt-1"
                     >
-                      <span>Resolve in module</span>
+                      <span>Open</span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                   )}

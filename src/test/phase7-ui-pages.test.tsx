@@ -90,15 +90,15 @@ describe('Phase 7 UI Pages & Components Suite', () => {
       );
 
       await waitFor(() => {
-        expect(screen.getByRole('heading', { level: 1, name: /Fee accounts & clearance/i })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { level: 1, name: /School fees/i })).toBeInTheDocument();
       });
 
-      expect(screen.getByText('Cash Received')).toBeInTheDocument();
-      expect(screen.getByText('Allocated to invoices')).toBeInTheDocument();
-      expect(screen.getByText('Unallocated credit')).toBeInTheDocument();
-      expect(screen.getByText('Total assessed')).toBeInTheDocument();
-      expect(screen.getByText('Outstanding balance')).toBeInTheDocument();
-      expect(screen.getByText('Student Accounts Ledger')).toBeInTheDocument();
+      expect(screen.getByText('Fees received')).toBeInTheDocument();
+      expect(screen.getByText('Matched to fees')).toBeInTheDocument();
+      expect(screen.getByText('Paid in advance')).toBeInTheDocument();
+      expect(screen.getByText('Total fees charged')).toBeInTheDocument();
+      expect(screen.getByText('Still owed')).toBeInTheDocument();
+      expect(screen.getByText('Each pupil')).toBeInTheDocument();
 
       // Verify Rapid Intake Modal opens
       const recordBtn = screen.getByRole('button', { name: /record payment/i });
@@ -117,7 +117,7 @@ describe('Phase 7 UI Pages & Components Suite', () => {
       );
 
       await waitFor(() => {
-        expect(screen.getByText('Staff Payroll & Statutory Remittances')).toBeInTheDocument();
+        expect(screen.getByText('Staff pay')).toBeInTheDocument();
       });
 
       // Period selector
@@ -131,7 +131,7 @@ describe('Phase 7 UI Pages & Components Suite', () => {
 
       // Payroll lines table
       expect(screen.getByText('Employee')).toBeInTheDocument();
-      expect(screen.getByText('Worker Class')).toBeInTheDocument();
+      expect(screen.getByText('Tax type')).toBeInTheDocument();
       expect(screen.getByText('Gross Salary')).toBeInTheDocument();
       expect(screen.getByText('Net Pay')).toBeInTheDocument();
 
@@ -234,18 +234,17 @@ describe('Phase 7 UI Pages & Components Suite', () => {
       );
 
       await waitFor(() => {
-        expect(screen.getByText('School Operating Expenses')).toBeInTheDocument();
+        expect(screen.getByText('Running costs')).toBeInTheDocument();
       });
 
-      expect(screen.getByText('Total Term Expenditure')).toBeInTheDocument();
-      expect(screen.getByText('Food & Catering')).toBeInTheDocument();
-      expect(screen.getByText('Campus Utilities')).toBeInTheDocument();
-      expect(screen.getByText('Operating Expenses Ledger')).toBeInTheDocument();
+      expect(screen.getByText('Spent this term')).toBeInTheDocument();
+      expect(screen.getByText('Not yet approved')).toBeInTheDocument();
+      expect(screen.getByText('All payments')).toBeInTheDocument();
 
-      // Record Expense Modal
-      const recordBtn = screen.getByRole('button', { name: /record expense/i });
+      // Record a payment
+      const recordBtn = screen.getByRole('button', { name: /record a payment/i });
       fireEvent.click(recordBtn);
-      expect(screen.getByText('Record Operating Expense')).toBeInTheDocument();
+      expect(screen.getAllByText('Record a payment').length).toBeGreaterThan(1);
     });
   });
 
@@ -258,16 +257,16 @@ describe('Phase 7 UI Pages & Components Suite', () => {
       );
 
       await waitFor(() => {
-        expect(screen.getByText('Executive Leadership Cockpit')).toBeInTheDocument();
+        expect(screen.getByText('School overview')).toBeInTheDocument();
       });
 
       // Cash Flow card (P2 hierarchy: one title, in/out as number heroes)
-      expect(screen.getByText(/Institutional cash flow/i)).toBeInTheDocument();
-      expect(screen.getByText('Net Cash Movement')).toBeInTheDocument();
+      expect(screen.getByText(/Money this term/i)).toBeInTheDocument();
+      expect(screen.getByText('Left over this term')).toBeInTheDocument();
       expect(screen.getByText('Money in')).toBeInTheDocument();
       expect(screen.getByText('Money out')).toBeInTheDocument();
-      expect(screen.getByText('Staff Payroll Disbursed')).toBeInTheDocument();
-      expect(screen.getByText('Operating Expenses (Lunch/Bills)')).toBeInTheDocument();
+      expect(screen.getByText("Staff pay (with the school's NSSF)")).toBeInTheDocument();
+      expect(screen.getByText('Running costs (food, bills, repairs)')).toBeInTheDocument();
     });
   });
 });

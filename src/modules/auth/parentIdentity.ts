@@ -10,7 +10,7 @@
  * wrong school's RLS check. DB enforcement lives in
  * public.current_guardian_student_ids_for_school(UUID); this helper is the
  * client-side counterpart for callers that must pass explicit student_ids
- * (parent portal views). Mirrors resolveMyEmployeeId in ./identity.ts:
+ * (parent portal views), and calls it directly. Mirrors resolveMyEmployeeId in ./identity.ts:
  * fail-closed [] when there is no link, throw on DB/network error.
  */
 import { supabase } from '../../lib/supabase';
@@ -18,38 +18,14 @@ import { supabase } from '../../lib/supabase';
 export async function resolveMyChildIds(schoolId: string): Promise<string[]> {
   if (!schoolId) throw new Error('resolveMyChildIds requires a schoolId.');
 
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser();
-  if (userError) throw userError;
-  if (!user) return [];
-
-  const { data: person, error: personError } = await supabase
-    .from('people')
-    .select('id')
-    .eq('auth_user_id', user.id)
-    .maybeSingle();
-  if (personError) throw personError;
-  if (!person) return [];
-
-  const { data: links, error: linkError } = await supabase
-    .from('student_guardians')
-    .select('student_id')
-    .eq('guardian_person_id', (person as any).id);
-  if (linkError) throw linkError;
-  if (!links || links.length === 0) return [];
-  const linkedIds = [...new Set((links as any[]).map((l) => l.student_id).filter(Boolean))];
-  if (linkedIds.length === 0) return [];
-
-  // School-qualified + active only: withdrawn/transferred enrolments excluded.
-  const { data: enrolments, error: enrError } = await supabase
-    .from('student_enrolments')
-    .select('student_id')
-    .eq('school_id', schoolId)
-    .eq('status', 'active')
-    .in('student_id', linkedIds);
-  if (enrError) throw enrError;
-  if (!enrolments) return [];
-  return [...new Set((enrolments as any[]).map((e) => e.student_id).filter(Boolean))];
+  // One call to the database's own lookup (guardian link + active enrolment at this school),
+  // which works out the signed-in person itself and returns nothing when no one is signed in.
+  // Reading student_guardians directly ran its row checks per row and took about 4.5 s for a
+  // parent; this returns the same ids in a fraction of a second.
+  const { data, error } = await supabase.rpc('current_guardian_student_ids_for_school', {
+    p_school_id: schoolId,
+  });
+  if (error) throw error;
+  if (!Array.isArray(data)) return [];
+  return [...new Set((data as unknown[]).filter((id): id is string => typeof id === 'string' && id.length > 0))];
 }

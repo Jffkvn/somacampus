@@ -28,7 +28,7 @@ export const ReportPackDocument: React.FC<ReportPackDocumentProps> = ({
     >
       {isPreview && (
         <p className="bg-amber-50 border-b border-amber-200 text-amber-900 text-[11px] font-semibold uppercase tracking-wider text-center py-1.5">
-          Preview printout — not an official issued report
+          Draft — not yet issued
         </p>
       )}
       <header className="border-b-[3px] border-[#002b36] px-8 pt-7 pb-5 text-center">
@@ -47,7 +47,7 @@ export const ReportPackDocument: React.FC<ReportPackDocumentProps> = ({
 
       <section className="px-8 py-5 grid grid-cols-2 gap-x-8 gap-y-2 text-sm border-b border-slate-200">
         <div>
-          <p className="text-[10px] uppercase tracking-wider text-slate-400">Learner</p>
+          <p className="text-[10px] uppercase tracking-wider text-slate-400">Pupil</p>
           <p className="font-semibold">{report.learnerName}</p>
         </div>
         <div>
@@ -72,7 +72,7 @@ export const ReportPackDocument: React.FC<ReportPackDocumentProps> = ({
           <div className="flex items-baseline justify-between mb-2">
             <h2 className="text-sm font-semibold text-[#002b36] uppercase tracking-wider">{s.subjectName}</h2>
             <p className="text-sm font-bold" style={{ fontVariantNumeric: 'tabular-nums' }}>
-              {s.averagePct != null ? `${s.averagePct}%` : '—'}
+              {s.averagePct != null ? `${s.averagePct}%${s.grade ? ` · Grade ${s.grade}` : ''}` : '—'}
             </p>
           </div>
           <table className="w-full text-sm" style={{ fontVariantNumeric: 'tabular-nums' }}>
@@ -138,8 +138,8 @@ export const ReportPackDocument: React.FC<ReportPackDocumentProps> = ({
         <div className="col-span-2 pt-2 flex flex-col sm:flex-row justify-between items-center gap-2 text-[10px] text-slate-400">
           <p className="leading-relaxed">
             {isPreview
-              ? 'PREVIEW — not an official report · live academic record · Issue freezes an immutable official copy.'
-              : 'Official academic report · issued from the school academic record · live data changes do not alter this copy once issued.'}
+              ? 'Draft — not yet issued. Marks may still change.'
+              : 'Issued report. Later changes to marks do not change this copy.'}
           </p>
           <div className="flex items-center gap-1.5 shrink-0">
             <img

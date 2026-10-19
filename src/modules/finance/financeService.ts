@@ -331,16 +331,30 @@ export const financeService = {
 
     // Live Supabase implementation: derive the statement from authoritative rows.
     try {
-      const { data: chargeRows, error: chargesError } = await supabase
-        .from('student_charges')
-        .select('*')
-        .eq('student_id', studentId);
+      // Independent reads start together (each is a round trip to the database).
+      const [
+        { data: chargeRows, error: chargesError },
+        { data: paymentRows, error: paymentsError },
+        { data: studentRow, error: studentError },
+        { data: enrolRow, error: enrolError },
+      ] = await Promise.all([
+        supabase.from('student_charges').select('*').eq('student_id', studentId),
+        supabase.from('fee_payments').select('*').eq('student_id', studentId),
+        // Live student identity: students -> people for the display name and
+        // student_enrolments -> classes for the class name.
+        supabase
+          .from('students')
+          .select('admission_number, person:people(first_name, last_name)')
+          .eq('id', studentId)
+          .maybeSingle(),
+        supabase
+          .from('student_enrolments')
+          .select('class:classes(name)')
+          .eq('student_id', studentId)
+          .limit(1)
+          .maybeSingle(),
+      ]);
       if (chargesError) throw chargesError;
-
-      const { data: paymentRows, error: paymentsError } = await supabase
-        .from('fee_payments')
-        .select('*')
-        .eq('student_id', studentId);
       if (paymentsError) throw paymentsError;
 
       const chargeIds = (chargeRows || []).map((c: any) => c.id);
@@ -403,22 +417,8 @@ export const financeService = {
       if (balance === 0 && totalAssessed > 0) clearanceStatus = 'cleared';
       else if (totalPaid > 0) clearanceStatus = 'partial';
 
-      // Live student identity: join students -> people for the display name
-      // and student_enrolments -> classes for the class name. Query errors
-      // still throw; only absent join rows fall back to placeholders.
-      const { data: studentRow, error: studentError } = await supabase
-        .from('students')
-        .select('admission_number, person:people(first_name, last_name)')
-        .eq('id', studentId)
-        .maybeSingle();
+      // Identity query errors still throw; only absent join rows fall back to placeholders.
       if (studentError) throw studentError;
-
-      const { data: enrolRow, error: enrolError } = await supabase
-        .from('student_enrolments')
-        .select('class:classes(name)')
-        .eq('student_id', studentId)
-        .limit(1)
-        .maybeSingle();
       if (enrolError) throw enrolError;
 
       const person = Array.isArray((studentRow as any)?.person)

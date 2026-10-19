@@ -579,10 +579,10 @@ export const InventoryPage: React.FC = () => {
         <div>
           <div className="flex items-center gap-2">
             <Warehouse className="w-8 h-8 text-emerald-600" />
-            <h1 className="text-2xl font-bold text-slate-900">Warehouse, Store & Asset Control</h1>
+            <h1 className="text-2xl font-bold text-slate-900">Store and equipment</h1>
           </div>
           <p className="text-sm text-slate-500 mt-1">
-            Consumable supplies, goods received notes, material requisitions, and tangible asset custody tracking.
+            Stock in the store, deliveries received, teachers' requests, and who has each piece of equipment.
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -630,7 +630,7 @@ export const InventoryPage: React.FC = () => {
                   {summary.lowStockCount > 0 ? (
                     <span className="text-amber-600 font-semibold">{summary.lowStockCount} low stock</span>
                   ) : (
-                    'Healthy levels'
+                    'Stock is fine'
                   )}
                 </p>
               </div>
@@ -645,7 +645,7 @@ export const InventoryPage: React.FC = () => {
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Depleted Items</p>
                 <p className="text-xl font-bold text-slate-900">{summary.outOfStockCount}</p>
-                <p className="text-xs text-slate-500">Immediate reorder needed</p>
+                <p className="text-xs text-slate-500">Buy more now</p>
               </div>
             </CardContent>
           </Card>
@@ -673,7 +673,7 @@ export const InventoryPage: React.FC = () => {
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Staff Requests</p>
                 <p className="text-xl font-bold text-slate-900">{summary.pendingRequestsCount}</p>
-                <p className="text-xs text-slate-500">Pending leadership decision</p>
+                <p className="text-xs text-slate-500">Waiting for the head</p>
               </div>
             </CardContent>
           </Card>

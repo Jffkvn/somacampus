@@ -9,6 +9,22 @@ Status: to brainstorm with the owner. Nothing here is built except the first rul
 - Another teacher who takes the class cannot record the lesson.
 - A lesson can be recorded up to 7 days late and is then marked "Recorded late".
 
+## Agreed direction (19 October 2026)
+
+The owner agreed to follow the approach of aSc TimeTables, used by many schools worldwide.
+
+1. **Suggest the best cover teacher; the head chooses.** When a teacher is absent, SomaCampus lists the lessons that need cover and suggests a teacher for each. The suggestion is someone who:
+   - is free that period;
+   - is not on leave;
+   - is not already doing more cover than others this week;
+   - ideally knows the class or subject.
+
+   The head or admin can pick anyone else.
+2. **The cover teacher sees it on their own Today page** and records the lesson. The record keeps both names ("Covered by Paul Ocen for Agnes Nabirye").
+3. **Planned absence first.** Approved leave in HR lists the lessons that will need cover, a day or more ahead.
+4. **The school calendar cancels lessons.** Holidays, half-term and exam days on the calendar automatically mark that day's lessons as "No lesson". They are never listed as "not recorded", and term progress doesn't count them as missed. A whole-school event (Sports Day) can cancel the afternoon's lessons.
+5. **Everyone affected is told** on the bell: the cover teacher, and the class teacher if it's their class.
+
 ## Scenarios to work through
 
 1. **Teacher absent, another teacher covers the lesson.** Who records it: the cover teacher, or leadership on their behalf? Should the record show both names ("Taught by David, cover for Sarah")?

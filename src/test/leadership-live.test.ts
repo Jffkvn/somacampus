@@ -26,6 +26,7 @@ const builderFor = (table: string) => {
   builder.lt = () => builder;
   builder.lte = () => builder;
   builder.is = () => builder;
+  builder.in = () => builder;
   builder.order = () => builder;
   builder.limit = () => builder;
   builder.maybeSingle = () => respond();
@@ -126,6 +127,11 @@ const baseResponses = () => ({
     error: null,
   },
   fee_payment_imports: { data: [], error: null },
+  leave_requests: { data: null, count: 2, error: null },
+  staff_advances: { data: null, count: 0, error: null },
+  admission_applications: { data: null, count: 1, error: null },
+  stock_requests: { data: null, count: 0, error: null },
+  school_payroll_runs: { data: null, count: 0, error: null },
 });
 
 describe('leadership live dashboard (Phase 2 Task 4 RED)', () => {
@@ -148,6 +154,10 @@ describe('leadership live dashboard (Phase 2 Task 4 RED)', () => {
     expect(vm.stats.enrolledStudents).toBe(3);
     expect(vm.stats.enrolledStudents).not.toBe(1204);
     expect(vm.stats.activeTeachers).toBe(2);
+    // Decisions waiting for the head are listed with a count and where to act.
+    expect(vm.alerts.map((a) => a.title)).toEqual(expect.arrayContaining(['2 leave requests', '1 admission application']));
+    expect(vm.alerts.find((a) => a.title === '2 leave requests')?.actionRoute).toBe('/administration/hr/approvals');
+    expect(vm.alerts.some((a) => /salary advance|store request|payroll/.test(a.title))).toBe(false);
     expect(vm.stats.lessonsExpected).toBe(2);
     expect(vm.stats.lessonsCompleted).toBe(2);
     // 27 present / 30 total = 90
@@ -180,7 +190,7 @@ describe('leadership live dashboard (Phase 2 Task 4 RED)', () => {
     expect(routes).not.toContain('/teacher/today');
     expect(routes).toContain('/teaching/lessons');
     routes.forEach((r) => {
-      expect(['/teaching/lessons', '/students', '/fees']).toContain(r);
+      expect(['/teaching/lessons', '/students', '/fees', '/administration/hr/approvals', '/admissions', '/administration/inventory', '/payroll']).toContain(r);
     });
   });
 

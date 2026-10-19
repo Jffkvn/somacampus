@@ -124,18 +124,18 @@ describe('C4: rejected status transition surfaces a toast', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText('Staff Payroll & Statutory Remittances')).toBeInTheDocument();
+      expect(screen.getByText('Staff pay')).toBeInTheDocument();
     });
-    const advanceBtn = await screen.findByRole('button', { name: /submit for review/i });
+    const advanceBtn = await screen.findByRole('button', { name: /send for checking/i });
     fireEvent.click(advanceBtn);
 
     await waitFor(() => {
       expect(statusSpy).toHaveBeenCalled();
     });
     await waitFor(() => {
-      expect(screen.getByText('Status update rejected')).toBeInTheDocument();
+      expect(screen.getByText('The payroll was not changed')).toBeInTheDocument();
     });
-    expect(screen.getByText(/under_review/)).toBeInTheDocument();
+    expect(screen.getByText(/could not be moved to "Being checked"/)).toBeInTheDocument();
   });
 });
 

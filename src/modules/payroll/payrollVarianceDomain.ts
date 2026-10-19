@@ -235,14 +235,27 @@ export function comparePayrollRuns(
   };
 }
 
+const FLAG_SUMMARY: Partial<Record<VarianceFlagCode, string>> = {
+  new_joiner: 'new on the payroll',
+  left_payroll: 'no longer on the payroll',
+  gross_jump: 'pay went up',
+  gross_drop: 'pay went down',
+  overtime_spike: 'much more overtime',
+  allowance_add: 'new allowance',
+  allowance_drop: 'allowance stopped',
+  deduction_spike: 'much bigger deductions',
+  part_month: 'paid for part of the month',
+};
+
 /** Short rule-generated brief (AI-2 may paraphrase later — never invent numbers). */
 export function summarizeVariance(report: VarianceReport): string {
   const counts = new Map<VarianceFlagCode, number>();
   for (const row of report.rows) {
     for (const f of row.flags) counts.set(f.code, (counts.get(f.code) ?? 0) + 1);
   }
-  const parts = [...counts.entries()].map(([k, n]) => `${n}× ${k.replace(/_/g, ' ')}`);
-  return `${report.totals.flaggedEmployees} payslip(s) flagged vs ${report.baselineLabels.join(' + ') || '—'}: ${
-    parts.join(', ') || 'none'
+  const parts = [...counts.entries()].map(([k, n]) => `${n} ${FLAG_SUMMARY[k] ?? k.replace(/_/g, ' ')}`);
+  const people = report.totals.flaggedEmployees === 1 ? '1 person' : `${report.totals.flaggedEmployees} people`;
+  return `${people} to check against ${report.baselineLabels.join(' and ') || 'earlier months'}: ${
+    parts.join(', ') || 'nothing unusual'
   }.`;
 }

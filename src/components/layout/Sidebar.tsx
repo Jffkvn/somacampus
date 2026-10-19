@@ -25,6 +25,8 @@ export interface SidebarProps {
   schoolName?: string | null;
   schoolCode?: string | null;
   schoolStatus?: 'loading' | 'verified' | 'unavailable';
+  /** The school's logo: shown at the top instead of SomaCampus, which becomes "powered by". */
+  schoolLogoUrl?: string | null;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -38,6 +40,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   schoolName,
   schoolCode,
   schoolStatus,
+  schoolLogoUrl,
 }) => {
   const location = useLocation();
 
@@ -79,7 +82,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
     >
       {/* Brand Header */}
       <div className="h-18 px-4 flex items-center justify-between border-b border-nav-deep">
-        {!isCollapsed ? (
+        {schoolLogoUrl && schoolStatus === 'verified' ? (
+          <div className="flex items-center gap-2.5 min-w-0">
+            <img src={schoolLogoUrl} alt={schoolName ?? 'School logo'} className="w-10 h-10 object-contain shrink-0" />
+            {!isCollapsed && <span className="text-sm font-bold text-white leading-tight truncate">{schoolName}</span>}
+          </div>
+        ) : !isCollapsed ? (
           <SomaCampusLogo variant="full" size="sm" theme="dark" />
         ) : (
           <SomaCampusLogo variant="icon" size="sm" theme="dark" />
@@ -234,7 +242,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   : 'SomaCampus School'}
               </p>
               <p className="text-[10px] text-nav-muted">
-                {schoolCode ? `Code: ${schoolCode}` : 'School Portal'}
+                {schoolLogoUrl ? 'Powered by SomaCampus' : schoolCode ? `Code: ${schoolCode}` : 'School Portal'}
               </p>
             </div>
           </div>
