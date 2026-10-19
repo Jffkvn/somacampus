@@ -64,13 +64,16 @@ Source: <https://www.schoolpay.co.ug/apidocumentation>
 
 ## How it would work
 
-There are two routes. Route B (automatic, with the webhook) is the aim for every school that turns it on. Route A, the bursar uploading SchoolPay's report, is the fallback and works with no set-up at all.
+There are two routes, plus a regular check:
 
-### Route A: the bursar uploads SchoolPay's report (first)
+- **Route B (automatic, with the webhook)** is the aim for every school that turns it on.
+- **Route A, the bursar uploading SchoolPay's report,** is always available. It is the fallback for schools without the webhook, and for **every** school it is the regular **check** that what came in automatically matches SchoolPay's own record (owner, 19 October 2026: "these are money things").
+
+### Route A: the bursar uploads SchoolPay's report
 
 The bursar already signs in to the SchoolPay portal.
 
-1. **Download.** They download the payments report for a day or a week (Excel or CSV) from SchoolPay.
+1. **Download.** They download the payments report for any period (a day, a week, a month) from SchoolPay, as Excel or CSV.
 2. **Upload.** In SomaCampus, under **Fees → Import payments**, they upload it.
 3. **Check.** SomaCampus reads the file and shows a check before saving anything:
    - **Matched:** pupil found, with the amount and receipt.
@@ -90,6 +93,25 @@ First step: **get a real SchoolPay report from a school** (with names hidden if 
 
    Every payment is kept once, by `schoolpayReceiptNumber`.
 3. Matching and recording are the same as Route A. Anything unmatched waits in "Payments to match" for the bursar.
+
+### The weekly or monthly check (every school, even with the webhook)
+
+Money matters, so automatic is not enough on its own. At the end of each week or month, the bursar downloads SchoolPay's report for that period and uploads it to SomaCampus. SomaCampus compares it, payment by payment (by SchoolPay receipt number), with the SchoolPay payments it already holds, and shows:
+
+| Result | What it means | What the bursar can do |
+|---|---|---|
+| **Agrees** | In both, with the same amount, pupil and date. | Nothing; counted in the total. |
+| **Missing in SomaCampus** | In SchoolPay's report but never arrived here (for example a webhook that was lost while the hourly fetch also failed). | Record it now in one step; it goes through the normal matching. |
+| **Missing in SchoolPay's report** | Recorded here as a SchoolPay payment but not in the report. It could be a reversal, a payment in a different period, or a mistake. | Look into it. Mark it reversed (recorded as a reversal, never deleted) or explain it with a note. |
+| **Different** | Same receipt, but the amount, pupil or date differs. | See both side by side; correct it with a correction entry, never by overwriting. |
+| **Still to match** | In both, but not yet linked to a pupil. | Match it to the pupil. |
+
+Then:
+- **Totals side by side:** SchoolPay's total and SomaCampus's total for the period, by channel (MTN, Airtel, banks). The difference must be explained before the check can be marked done.
+- **Signed off:** the bursar marks the period as checked ("Checked by Prossy Nalwoga on 31 October: 214 payments, USh 48,350,000, all agree"). The uploaded file and the result are kept as the record, as with payroll sign-off.
+- **The head sees** when the last check was done ("SchoolPay payments last checked: week ending 31 October"). If a check is overdue, it appears under "Waiting for you".
+- **Office payments are left out.** Cash or bank payments recorded at the office never went through SchoolPay, so they are not compared with SchoolPay's report.
+- **Nothing changes by itself.** The check only shows differences. Every fix is a decision by the bursar, recorded with who made it and why.
 
 ### Matching a payment to a pupil (both routes)
 
@@ -136,6 +158,6 @@ The money still goes straight to the school through SchoolPay. This only starts 
 ## Order of work
 
 1. Get a sample SchoolPay payments report and pupil list from a school.
-2. Route A: upload, check, match and record, with the bursar's daily summary.
+2. Route A: upload, check, match and record, with the bursar's daily summary. Build it so the same upload also does the weekly or monthly check (compare, totals, sign-off).
 3. Ask SchoolPay the questions above; then Route B (webhook plus hourly fetch).
 4. "Pay now", if SchoolPay allows it.
