@@ -4,6 +4,7 @@
  * Never invents scores; thin evidence stays thin.
  */
 import { supabase } from '../../lib/supabase';
+import { noLiveDatabase } from '../../lib/noLiveDatabase';
 import {
   buildSubjectReport,
   buildTermReportCard,
@@ -14,11 +15,7 @@ import {
   type TermReportCard,
 } from './reportCardDomain';
 
-const isMockEnv = (): boolean =>
-  process.env.NODE_ENV === 'test' ||
-  !import.meta.env.VITE_SUPABASE_URL ||
-  import.meta.env.VITE_SUPABASE_URL.includes('placeholder') ||
-  import.meta.env.VITE_SUPABASE_URL.includes('mock');
+const isMockEnv = noLiveDatabase;
 
 async function resolveStudentId(studentIdOrEmail: string): Promise<string> {
   const isUUID = (v: string) =>

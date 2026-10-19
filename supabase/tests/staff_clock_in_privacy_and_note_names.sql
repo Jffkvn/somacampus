@@ -16,8 +16,8 @@ SELECT ur.user_id AS other_head_sub FROM public.user_roles ur
   WHERE ur.role_id IN ('principal', 'admin') AND ur.school_id <> :'rao'
     AND NOT EXISTS (SELECT 1 FROM public.user_roles r2 WHERE r2.user_id = ur.user_id AND r2.school_id = :'rao')
   LIMIT 1 \gset
-SELECT s.id AS ethan FROM public.students s WHERE s.admission_number = 'RAO-2026-031' \gset
-SELECT s.id AS ivan FROM public.students s WHERE s.admission_number = 'RAO-2026-024' \gset
+SELECT s.id AS ethan FROM public.students s WHERE s.admission_number = 'RAO-2026-0031' \gset
+SELECT s.id AS ivan FROM public.students s WHERE s.admission_number = 'RAO-2026-0024' \gset
 
 SELECT count(*) AS want_brian FROM public.teacher_attendance WHERE employee_id = :'brian_emp' \gset
 SELECT count(*) AS want_head FROM public.teacher_attendance WHERE school_id = :'rao' \gset

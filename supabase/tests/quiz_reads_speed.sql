@@ -10,7 +10,7 @@ SELECT id AS rao FROM public.schools WHERE code = 'RAO' \gset
 SELECT p.auth_user_id AS parent_sub FROM public.people p
   WHERE p.first_name = 'Janet' AND p.last_name = 'Kintu' AND p.auth_user_id IS NOT NULL \gset
 SELECT p.auth_user_id AS pupil_sub FROM public.people p JOIN public.students s ON s.person_id = p.id
-  WHERE s.admission_number = 'RAO-2026-031' \gset
+  WHERE s.admission_number = 'RAO-2026-0031' \gset
 SELECT p.auth_user_id AS head_sub FROM public.people p JOIN public.employees e ON e.person_id = p.id
   WHERE e.school_id = :'rao' AND p.first_name = 'Joseph' AND p.last_name = 'Ssemakula' \gset
 SELECT count(*) AS want_head FROM public.learning_quizzes WHERE school_id = :'rao' \gset

@@ -2,6 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 const { mockFrom } = vi.hoisted(() => ({ mockFrom: vi.fn() }));
 vi.mock('../lib/supabase', () => ({ supabase: { from: mockFrom } }));
+// This suite tests the database path against the stubbed Supabase above.
+vi.mock('../lib/noLiveDatabase', () => ({ noLiveDatabase: () => false }));
 
 import { reportCardService, currentAcademicWindow } from '../modules/learning/reportCardService';
 
@@ -17,8 +19,6 @@ const builderFor = (table: string) => {
 
 beforeEach(() => {
   vi.stubEnv('VITE_SUPABASE_URL', 'https://test.supabase.co');
-  // The service skips the database under NODE_ENV=test; this suite tests the live path with a stub.
-  vi.stubEnv('NODE_ENV', 'development');
   mockFrom.mockImplementation((table: string) => builderFor(table));
   tableResponses = {
     students: { data: { id: 'stu-1', admission_number: 'RAO-2026-0031', person: { first_name: 'Ethan', last_name: 'Kintu' } }, error: null },
