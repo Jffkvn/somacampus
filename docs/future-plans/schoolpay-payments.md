@@ -8,6 +8,21 @@ The schools we are targeting already collect fees through SchoolPay: parents pay
 
 We do not build our own payment system. Money never passes through SomaCampus, so we need no payment licence.
 
+## How parents pay today (owner, 19 October 2026)
+
+SchoolPay gives every pupil a **SchoolPay code**, and the school gives this code to the parents. A parent opens mobile money (or their bank app or banking agent) and chooses SchoolPay. They type the code, SchoolPay shows the child's name to confirm, and the parent pays. The payment appears straight away in the school's SchoolPay portal, which the bursar signs in to.
+
+**Can SomaCampus get those payments as they happen? Yes.** SchoolPay's documentation includes a **webhook**:
+- the school enters a web address (its SomaCampus address) in its own SchoolPay portal;
+- SchoolPay then sends every successful payment there as it happens, signed with the school's API password.
+
+Each message includes the child's SchoolPay code, so we match it to the pupil directly. This needs no separate approval from SchoolPay, because it is the school's own setting. It does need:
+- the school to turn it on;
+- the school's API password (so we can check signatures);
+- an active SchoolPay subscription.
+
+Each message is sent only once, so an hourly fetch of the day's payments catches anything missed (Route B below).
+
 ## What exists today
 
 - Payments are recorded with `record_fee_payment`: receipt, channel, payer and allocation to charges, oldest first.
@@ -49,7 +64,7 @@ Source: <https://www.schoolpay.co.ug/apidocumentation>
 
 ## How it would work
 
-There are two routes. Route A works now, with no permission from SchoolPay. Route B is automatic but needs API access.
+There are two routes. Route B (automatic, with the webhook) is the aim for every school that turns it on. Route A, the bursar uploading SchoolPay's report, is the fallback and works with no set-up at all.
 
 ### Route A: the bursar uploads SchoolPay's report (first)
 
@@ -66,7 +81,7 @@ The bursar already signs in to the SchoolPay portal.
 
 First step: **get a real SchoolPay report from a school** (with names hidden if needed), to learn the exact columns.
 
-### Route B: automatic (when SchoolPay gives API access)
+### Route B: automatic (the school turns on the webhook)
 
 1. **Connect once.** The school enters its SchoolPay school code and API password in SomaCampus. The password is kept on the server only, never in the browser. The school then turns on the webhook in its SchoolPay portal, pointing at its SomaCampus address.
 2. **Payments arrive two ways,** so none are missed:

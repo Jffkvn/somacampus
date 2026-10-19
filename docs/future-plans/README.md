@@ -6,7 +6,7 @@ Ideas agreed or noted with the owner, kept here until they are built. Each note 
 
 | # | Plan | Status |
 |---|---|---|
-| 1 | [Fee payments from SchoolPay](schoolpay-payments.md) | **Top priority** (19 Oct 2026). Start with the bursar uploading SchoolPay's report; go automatic when SchoolPay gives API access. |
+| 1 | [Fee payments from SchoolPay](schoolpay-payments.md) | **Top priority** (19 Oct 2026). Automatic once the school turns on SchoolPay's webhook in its portal; the bursar uploading SchoolPay's report is the fallback. |
 | 2 | [Setting up a school from spreadsheets](spreadsheet-import.md) | Agreed, 19 Oct 2026. Includes the SchoolPay pupil list with payment codes. |
 | 3 | [Fee payment promises, payment plans, discounts and reminders](fee-payment-promises.md) | Agreed. Office agrees dates; reminder 3 days before; broken promises go to the parent and bursar (or the admin if there is no bursar). Instalments, sibling discounts and bursaries added 19 Oct. |
 | 4 | [Cover lessons and cancelled lessons](cover-lessons.md) | Direction agreed, 19 Oct 2026: suggest a cover teacher and the head chooses; calendar holidays and exams cancel lessons. |
