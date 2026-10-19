@@ -59,12 +59,12 @@ Who: **both the child and the parent**. With several children, every message sta
 **SMS** (optional, for parents without smartphones, or reset codes)
 - For example Africa's Talking or a Ugandan bulk SMS provider: roughly UGX 20–32 per SMS (third-party estimates, confirm before building).
 
-## 5. Installable, school-branded app
+## 5. Installable app
 
 Full plan, with phone screens and a comparison with app-store apps: [Phone app](phone-app.md).
 
-- "Add to Home Screen" app (a progressive web app): the **school's name and logo** as the icon, opens full screen, works on Android and iPhone, no app store, free. Needed for phone pop-ups (2). Good for demos.
-- Each school already has its own database; each can also have its own copy of the site at the school's web address (for example app.gracescambridge.ac.ug), so parents see "the Grace's Cambridge Centre app".
+- "Add to Home Screen" app (a progressive web app): opens full screen, works on Android and iPhone, no app store, free. Needed for phone pop-ups (2). Good for demos.
+- **Updated 19 October 2026:** the owner chose **SomaCampus branding** (name, owl icon, colours) for every school instead of each school's own name and logo. One app for all schools; the school code on the sign-in slip picks the school's own database at first sign-in. See the phone app plan.
 - Real app-store apps (Google US$25 once, Apple US$99 a year, more upkeep) only if parents ask later. Android apps can be installed from a website, but phones warn parents; iPhones cannot install apps from websites.
 
 ## 6. Running costs (for pricing)

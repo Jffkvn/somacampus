@@ -14,7 +14,7 @@ Ideas agreed or noted with the owner, kept here until they are built. Each note 
 | 6 | [Results analysis for the head](results-analysis.md) | Agreed, 19 Oct 2026. Positions and divisions optional per school. |
 | — | [Pricing](pricing.md) | Brainstorm. At least one term upfront, or a higher monthly price. |
 | — | [Pupil and parent sign-ins, and notifications](pupils-parents-and-notifications.md) | Sign-ins and bell notifications built. Installable app, phone pop-ups, email, SMS and WhatsApp still to come. |
-| — | [Phone app](phone-app.md) | Researched, 19 Oct 2026. Recommended: an installable school-branded web app (free, no app store) with phone screens for parents, pupils, teachers and the head, then phone pop-ups. Store apps only if schools ask. |
+| — | [Phone app](phone-app.md) | Design agreed, 19 Oct 2026, from a [clickable prototype](phone-app-prototype.html). An installable SomaCampus web app (free, no app store) with every module, a school code at first sign-in, phone screens for parents, pupils, teachers and the head, then phone pop-ups. Store apps only if schools ask. |
 | — | [Library management](library-management.md) | Noted, 18 Oct 2026 |
 
 Background: [Ideas from other school systems](ideas-from-other-systems.md), the 19 October research behind items 1–6, with what was seen but not chosen.
