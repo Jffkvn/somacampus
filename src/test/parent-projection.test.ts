@@ -93,7 +93,10 @@ function restoreMockEnv() {
 beforeEach(() => {
   mockFrom.mockImplementation((table: string) => builderFor(table));
   tableResponses = {};
-  mockRpc.mockImplementation(() => Promise.resolve(tableResponses.activity_memberships ?? { data: [], error: null }));
+  mockRpc.mockImplementation((name: string) => Promise.resolve(
+    name === 'get_child_teacher_notes'
+      ? (tableResponses.child_teacher_notes ?? { data: [], error: null })
+      : (tableResponses.activity_memberships ?? { data: [], error: null })));
   restoreMockEnv();
 });
 
@@ -566,23 +569,15 @@ describe('parentService env + membership', () => {
       ],
       error: null,
     };
-    tableResponses.teacher_observations = {
+    // The database returns parent-visible notes only (get_child_teacher_notes).
+    tableResponses.child_teacher_notes = {
       data: [
         {
           id: 'obs-A1',
           observation_text: 'Excellent participation in fractions.',
           observed_at: '2026-09-02',
-          visibility: 'parent_visible',
-          teacher: { people: { first_name: 'Sarah', last_name: 'Nabwire' } },
-          subjects: { name: 'Mathematics' },
-        },
-        {
-          id: 'obs-A2',
-          observation_text: 'Internal staffing note — must not leak.',
-          observed_at: '2026-09-01',
-          visibility: 'internal_only',
-          teacher: { people: { first_name: 'Sarah', last_name: 'Nabwire' } },
-          subjects: { name: 'Mathematics' },
+          subject_name: 'Mathematics',
+          teacher_name: 'Sarah Nabwire',
         },
       ],
       error: null,
@@ -694,6 +689,8 @@ describe('parentService env + membership', () => {
       [...PARENT_ACADEMIC_PROJECTION_ALLOWLIST].sort(),
     );
     expect(overview!.academic.observations).toHaveLength(1);
+    expect(overview!.academic.observations[0].teacherName).toBe('Sarah Nabwire');
+    expect(mockRpc).toHaveBeenCalledWith('get_child_teacher_notes', { p_school_id: 'school-1', p_student_id: 'stu-A' });
     expect(Object.keys(overview!.attendance).sort()).toEqual(
       [...PARENT_ATTENDANCE_PROJECTION_ALLOWLIST].sort(),
     );

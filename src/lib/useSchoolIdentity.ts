@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { supabase } from './supabase';
 import { useAuth } from './authContext';
+import { readBranding, type SchoolBranding } from './schoolTheme';
 
 export type SchoolIdentityStatus = 'loading' | 'verified' | 'unavailable';
 
@@ -16,6 +17,9 @@ export interface SchoolIdentity {
   name: string | null;
   code: string | null;
   features: SchoolFeatures;
+  /** The school's own logo and colours, when set; the app then shows the school, not SomaCampus. */
+  logoUrl: string | null;
+  branding: SchoolBranding | null;
   status: SchoolIdentityStatus;
   error: string | null;
 }
@@ -40,6 +44,8 @@ export function useSchoolIdentity(explicitSchoolId?: string | null): SchoolIdent
     name: null,
     code: null,
     features: NO_SCHOOL_FEATURES,
+        logoUrl: null,
+        branding: null,
     status: targetSchoolId ? 'loading' : 'unavailable',
     error: targetSchoolId ? null : 'No school identity available',
   });
@@ -55,6 +61,8 @@ export function useSchoolIdentity(explicitSchoolId?: string | null): SchoolIdent
         name: null,
         code: null,
         features: NO_SCHOOL_FEATURES,
+        logoUrl: null,
+        branding: null,
         status: 'unavailable',
         error: 'No school identity available',
       });
@@ -67,6 +75,8 @@ export function useSchoolIdentity(explicitSchoolId?: string | null): SchoolIdent
       name: null,
       code: null,
       features: NO_SCHOOL_FEATURES,
+        logoUrl: null,
+        branding: null,
       status: 'loading',
       error: null,
     });
@@ -77,7 +87,7 @@ export function useSchoolIdentity(explicitSchoolId?: string | null): SchoolIdent
       try {
         const { data, error } = await supabase
           .from('schools')
-          .select('id, name, code, settings')
+          .select('id, name, code, settings, logo_url')
           .eq('id', targetSchoolId)
           .maybeSingle();
 
@@ -91,6 +101,8 @@ export function useSchoolIdentity(explicitSchoolId?: string | null): SchoolIdent
             name: null,
             code: null,
             features: NO_SCHOOL_FEATURES,
+        logoUrl: null,
+        branding: null,
             status: 'unavailable',
             error: error.message,
           });
@@ -103,6 +115,8 @@ export function useSchoolIdentity(explicitSchoolId?: string | null): SchoolIdent
             name: null,
             code: null,
             features: NO_SCHOOL_FEATURES,
+        logoUrl: null,
+        branding: null,
             status: 'unavailable',
             error: 'School record not found',
           });
@@ -117,6 +131,8 @@ export function useSchoolIdentity(explicitSchoolId?: string | null): SchoolIdent
             teachesOnline: (data as any).settings?.teachesOnline === true,
             homeworkUploads: (data as any).settings?.homeworkUploads === true,
           },
+          logoUrl: (data as any).logo_url || null,
+          branding: readBranding((data as any).settings),
           status: 'verified',
           error: null,
         });
@@ -127,6 +143,8 @@ export function useSchoolIdentity(explicitSchoolId?: string | null): SchoolIdent
           name: null,
           code: null,
           features: NO_SCHOOL_FEATURES,
+        logoUrl: null,
+        branding: null,
           status: 'unavailable',
           error: err?.message || 'Failed to resolve school identity',
         });

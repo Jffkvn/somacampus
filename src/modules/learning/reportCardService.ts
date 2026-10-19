@@ -4,6 +4,7 @@
  * Never invents scores; thin evidence stays thin.
  */
 import { supabase } from '../../lib/supabase';
+import { noLiveDatabase } from '../../lib/noLiveDatabase';
 import {
   buildSubjectReport,
   buildTermReportCard,
@@ -14,11 +15,7 @@ import {
   type TermReportCard,
 } from './reportCardDomain';
 
-const isMockEnv = (): boolean =>
-  process.env.NODE_ENV === 'test' ||
-  !import.meta.env.VITE_SUPABASE_URL ||
-  import.meta.env.VITE_SUPABASE_URL.includes('placeholder') ||
-  import.meta.env.VITE_SUPABASE_URL.includes('mock');
+const isMockEnv = noLiveDatabase;
 
 async function resolveStudentId(studentIdOrEmail: string): Promise<string> {
   const isUUID = (v: string) =>
@@ -58,6 +55,23 @@ export async function currentAcademicWindow(schoolId: string): Promise<{
       .eq('is_current', true)
       .maybeSingle();
     if (!error && year) {
+      // The current term (or the latest one that has started), labelled "Term 1, 2026-2027".
+      const today = iso(now);
+      const { data: terms } = await supabase
+        .from('terms')
+        .select('name, start_date, end_date')
+        .eq('academic_year_id', year.id)
+        .order('start_date', { ascending: true });
+      const started = (terms ?? []).filter((t: any) => String(t.start_date).slice(0, 10) <= today);
+      const term: any = started.find((t: any) => String(t.end_date).slice(0, 10) >= today) ?? started[started.length - 1];
+      const yearName = String(year.name).replace(/^Academic Year\s*/i, '');
+      if (term) {
+        return {
+          fromIso: String(term.start_date).slice(0, 10),
+          toIso: String(term.end_date).slice(0, 10),
+          termLabel: `${term.name}, ${yearName}`,
+        };
+      }
       return {
         fromIso: String(year.start_date).slice(0, 10),
         toIso: String(year.end_date).slice(0, 10),
@@ -122,6 +136,47 @@ export const reportCardService = {
     if (resErr) throw new Error(`reportCard.results: ${resErr.message}`);
 
     const rows = ((results ?? []) as any[]) ?? [];
+
+    // Exam marks: the subject and exam name come from the exam sitting.
+    const examByResult = new Map<string, { title: string; subjectName: string | null; note: string | null }>();
+    if (rows.length > 0) {
+      const { data: examRows, error: examErr } = await supabase
+        .from('exam_marks')
+        .select('learning_result_id, note, sitting:exam_sittings(title, subjects(name))')
+        .in('learning_result_id', rows.map((r) => r.id));
+      if (examErr) throw new Error(`reportCard.exams: ${examErr.message}`);
+      for (const e of (examRows ?? []) as any[]) {
+        const sitting = Array.isArray(e.sitting) ? e.sitting[0] : e.sitting;
+        const subj = Array.isArray(sitting?.subjects) ? sitting.subjects[0] : sitting?.subjects;
+        if (e.learning_result_id && sitting) {
+          examByResult.set(String(e.learning_result_id), {
+            title: String(sitting.title ?? 'Exam').replace(/:\s*.*$/, ''),
+            subjectName: subj?.name ?? null,
+            note: e.note ? String(e.note) : null,
+          });
+        }
+      }
+    }
+
+    // Attendance this term, from the class registers.
+    let attendance = input.attendance;
+    if (!attendance) {
+      const { data: marks, error: attErr } = await supabase
+        .from('student_attendance_records')
+        .select('status')
+        .eq('school_id', input.schoolId)
+        .eq('student_id', studentId)
+        .gte('date', input.fromIso)
+        .lte('date', input.toIso);
+      if (attErr) throw new Error(`reportCard.attendance: ${attErr.message}`);
+      const list = (marks ?? []) as any[];
+      if (list.length > 0) {
+        attendance = {
+          presentDays: list.filter((m) => m.status === 'present' || m.status === 'late').length,
+          absentDays: list.filter((m) => m.status === 'absent').length,
+        };
+      }
+    }
     type Bucket = { subjectName: string; objectives: Map<string, ObjectiveScore>; assessments: ReportAssessmentLine[] };
     const buckets = new Map<string, Bucket>();
 
@@ -138,11 +193,13 @@ export const reportCardService = {
       const activity = Array.isArray(r.activity) ? r.activity[0] : r.activity;
       const assignment = Array.isArray(r.assignment) ? r.assignment[0] : r.assignment;
       const quiz = Array.isArray(r.quiz) ? r.quiz[0] : r.quiz;
+      const exam = examByResult.get(String(r.id));
       const subjectName =
+        exam?.subjectName ??
         assignment?.subjects?.name ??
         quiz?.subjects?.name ??
         (activity?.activity_type ? String(activity.activity_type) : 'General');
-      const title = quiz?.title ?? activity?.title ?? assignment?.title ?? 'Assessment';
+      const title = exam?.title ?? quiz?.title ?? activity?.title ?? assignment?.title ?? 'Assessment';
       const b = bucketFor(String(subjectName));
 
       b.assessments.push({
@@ -150,7 +207,8 @@ export const reportCardService = {
         resultSource: String(r.result_source ?? 'score'),
         score: r.score == null ? null : Number(r.score),
         maxScore: r.max_score == null ? null : Number(r.max_score),
-        feedback: r.feedback ? String(r.feedback) : null,
+        // Exam marks: the marker's own note (the result's automatic "Exam: …" text adds nothing).
+        feedback: exam ? exam.note : r.feedback ? String(r.feedback) : null,
         markedAt: r.marked_at ? String(r.marked_at) : null,
       });
 
@@ -220,7 +278,7 @@ export const reportCardService = {
           divisions: Array.isArray(scaleRow.divisions) ? scaleRow.divisions : [],
           rounding: (scaleRow.rounding ?? 'whole') as 'whole' | 'one_decimal',
         };
-        const { buildSubjectResults } = await import('./gradingDomain');
+        const { buildSubjectResults, gradeFor } = await import('./gradingDomain');
         finalSubjects = subjects.map((s) => {
           const graded = buildSubjectResults(
             scale,
@@ -238,6 +296,7 @@ export const reportCardService = {
           return {
             ...s,
             averagePct: Math.round(pct * 10) / 10,
+            grade: gradeFor(scale, pct)?.grade ?? null,
             assessments: s.assessments.map((a, i) => ({
               ...a,
               // keep raw marks; grade columns live on graded[]
@@ -256,7 +315,7 @@ export const reportCardService = {
       subjects: finalSubjects,
       teacherComment: input.teacherComment ?? null,
       engagementNotes: input.engagementNotes ?? [],
-      attendance: input.attendance,
+      attendance,
     });
   },
 };

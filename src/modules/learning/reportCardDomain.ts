@@ -31,6 +31,8 @@ export interface SubjectReport {
   nextSteps: string[];
   /** Honest when there is not enough scored work. */
   evidenceLevel: 'strong' | 'thin' | 'none';
+  /** Grade from the school's grading scale for the subject average (e.g. "B"), when the school has one. */
+  grade?: string | null;
 }
 
 export interface TermReportCard {

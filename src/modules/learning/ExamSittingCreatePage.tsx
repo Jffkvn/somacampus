@@ -16,6 +16,12 @@ import { supabase } from '../../lib/supabase';
 const inputClass =
   'w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50';
 
+const SITTING_STATUS: Record<string, string> = {
+  draft: 'No marks yet',
+  marks_entered: 'Marks entered',
+  finalised: 'Final',
+};
+
 export interface ExamSittingCreatePageProps {
   schoolId: string;
 }
@@ -46,6 +52,7 @@ export const ExamSittingCreatePage: React.FC<ExamSittingCreatePageProps> = ({ sc
   const [classes, setClasses] = useState<ClassOption[]>([]);
   const [subjects, setSubjects] = useState<SubjectOption[]>([]);
   const [sittings, setSittings] = useState<ExamSitting[]>([]);
+  const classNameById = new Map(classes.map((c) => [c.id, c.name]));
 
   const [title, setTitle] = useState('End of Term Examination');
   const [termLabel, setTermLabel] = useState('Term 1, 2026');
@@ -121,9 +128,9 @@ export const ExamSittingCreatePage: React.FC<ExamSittingCreatePageProps> = ({ sc
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
       <PageHeader
-        eyebrow="Formal assessment"
-        title="Exam sittings"
-        description="Create a sitting the school will run (in person or PDF). After the exam, enter marks here. SomaCampus does not invigilate."
+        eyebrow="Marks"
+        title="Exams"
+        description="Set up each exam the school runs, then enter the marks here. Marks go straight onto report cards."
       />
 
       {error && (
@@ -240,14 +247,14 @@ export const ExamSittingCreatePage: React.FC<ExamSittingCreatePageProps> = ({ sc
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <ClipboardList className="w-4 h-4 text-primary" /> Existing sittings
+            <ClipboardList className="w-4 h-4 text-primary" /> Exams this year
           </CardTitle>
         </CardHeader>
         <CardContent>
           {isLoading && <p className="text-sm text-slate-500">Loading sittings…</p>}
           {!isLoading && sittings.length === 0 && (
             <p className="text-sm text-slate-600">
-              No exam sittings yet. Create one above — you need a sitting before marks can be entered.
+              No exams yet. Set one up above, then enter the marks.
             </p>
           )}
           {sittings.length > 0 && (
@@ -255,14 +262,17 @@ export const ExamSittingCreatePage: React.FC<ExamSittingCreatePageProps> = ({ sc
               {sittings.map((s) => (
                 <li key={s.id} className="py-3 flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <p className="text-sm font-semibold text-slate-800">{s.title}</p>
+                    <p className="text-sm font-semibold text-slate-800">
+                      {s.title}
+                      {s.classId && classNameById.get(s.classId) ? ` · ${classNameById.get(s.classId)}` : ''}
+                    </p>
                     <p className="text-xs text-slate-500">
                       {s.termLabel} · max {s.maxMarks}
                       {s.examDate ? ` · ${s.examDate}` : ''}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <StatusPill status={s.status === 'finalised' ? 'success' : 'info'} label={s.status} />
+                    <StatusPill status={s.status === 'finalised' ? 'success' : 'info'} label={SITTING_STATUS[s.status] ?? s.status} />
                     <Button size="sm" variant="outline" onClick={() => navigate(`/assessments/exams/${s.id}`)}>
                       Enter marks
                     </Button>

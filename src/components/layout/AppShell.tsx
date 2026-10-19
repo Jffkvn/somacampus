@@ -7,6 +7,8 @@ import { ToastProvider } from '../ui/Toast';
 import { UserRole, getRoleLandingRoute } from '../../config/permissions';
 import { useAuth } from '../../lib/authContext';
 import { useSchoolIdentity } from '../../lib/useSchoolIdentity';
+import { applySchoolTheme, rememberBranding, rememberedBranding } from '../../lib/schoolTheme';
+import { displayUsername } from '../../lib/signInUsername';
 import { useMyTeachingLevel } from '../../lib/useMyTeachingLevel';
 import { canAccessPath } from '../../lib/teacherPrivacy';
 
@@ -16,6 +18,20 @@ export const AppShell: React.FC = () => {
   const { role, user, fullName, switchDevRole, signOut } = useAuth();
   const teachingLevel = useMyTeachingLevel();
   const schoolIdentity = useSchoolIdentity();
+  // The school's own colours for everyone signed in there; SomaCampus colours otherwise.
+  // The school's colours: the ones remembered from last time show straight away (no flash of
+  // SomaCampus colours), then the school record confirms or updates them.
+  React.useLayoutEffect(() => {
+    applySchoolTheme(rememberedBranding());
+    return () => applySchoolTheme(null);
+  }, []);
+  const brandingKey = JSON.stringify(schoolIdentity.branding);
+  React.useEffect(() => {
+    if (schoolIdentity.status === 'loading') return;
+    applySchoolTheme(schoolIdentity.branding);
+    rememberBranding(schoolIdentity.branding);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [brandingKey, schoolIdentity.status]);
 
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
@@ -76,6 +92,7 @@ export const AppShell: React.FC = () => {
           schoolName={schoolIdentity.name}
           schoolCode={schoolIdentity.code}
           schoolStatus={schoolIdentity.status}
+          schoolLogoUrl={schoolIdentity.logoUrl}
         />
       </div>
 
@@ -87,7 +104,7 @@ export const AppShell: React.FC = () => {
         <TopHeader
           currentRole={role}
           userName={fullName}
-          userEmail={user?.email || 'user@somacampus.ug'}
+          userEmail={displayUsername(user?.email)}
           onRoleChange={handleRoleChange}
           onSignOut={handleSignOut}
           onMobileMenuToggle={() => setIsMobileNavOpen(!isMobileNavOpen)}

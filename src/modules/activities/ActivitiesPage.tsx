@@ -314,7 +314,7 @@ export const ActivitiesPage: React.FC = () => {
         <div>
           <div className="flex items-center gap-2 mb-1">
             <span className="px-2 py-0.5 text-xs font-semibold rounded bg-sky-100 text-sky-800">
-              Co-Curricular & Sports
+              Clubs and sports
             </span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">

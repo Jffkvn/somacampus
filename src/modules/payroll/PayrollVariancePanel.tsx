@@ -15,6 +15,18 @@ export interface PayrollVariancePanelProps {
   runId: string;
 }
 
+const FLAG_LABEL: Record<string, string> = {
+  new_joiner: 'New on the payroll',
+  left_payroll: 'No longer on the payroll',
+  gross_jump: 'Pay went up',
+  gross_drop: 'Pay went down',
+  overtime_spike: 'Much more overtime',
+  allowance_add: 'New allowance',
+  allowance_drop: 'Allowance stopped',
+  deduction_spike: 'Much bigger deductions',
+  part_month: 'Paid for part of the month',
+};
+
 export const PayrollVariancePanel: React.FC<PayrollVariancePanelProps> = ({ schoolId, runId }) => {
   const [report, setReport] = useState<VarianceReport | null>(null);
   const [aiBrief, setAiBrief] = useState<string | null>(null);
@@ -29,7 +41,7 @@ export const PayrollVariancePanel: React.FC<PayrollVariancePanelProps> = ({ scho
         setAiBrief(null);
         const r = await payrollVarianceService.varianceForRun(schoolId, runId);
         setReport(r);
-        if (r && r.totals.flagCount > 0) {
+        if (r && r.baselineLabels.length > 0 && r.totals.flagCount > 0) {
           // AI-2: narrate flags only (timeout → rule brief fallback).
           const flags = r.rows.flatMap((row) =>
             row.flags.map((f) => ({
@@ -51,10 +63,12 @@ export const PayrollVariancePanel: React.FC<PayrollVariancePanelProps> = ({ scho
     })();
   }, [schoolId, runId]);
 
+  const firstPayroll = !!report && report.baselineLabels.length === 0;
+
   if (isLoading) {
     return (
       <Card>
-        <CardContent className="py-4 text-sm text-slate-400">Scanning last two months…</CardContent>
+        <CardContent className="py-4 text-sm text-slate-400">Comparing with the last two months…</CardContent>
       </Card>
     );
   }
@@ -65,16 +79,16 @@ export const PayrollVariancePanel: React.FC<PayrollVariancePanelProps> = ({ scho
         <div>
           <CardTitle>
             <span className="inline-flex items-center gap-2">
-              <ShieldAlert className="w-4 h-4 text-amber-600" /> Variance vs last two months
+              <ShieldAlert className="w-4 h-4 text-amber-600" /> Changes since last month
             </span>
           </CardTitle>
           <CardDescription>
-            Deterministic compare before approval (rules, not AI). Bursar still signs off.
+            Checked against the last two months before you approve. You still decide.
           </CardDescription>
         </div>
         <StatusPill
           status={report && report.totals.flagCount > 0 ? 'warning' : 'success'}
-          label={report ? `${report.totals.flagCount} flags` : 'n/a'}
+          label={!report ? '—' : firstPayroll ? 'First payroll' : `${report.totals.flagCount} to check`}
         />
       </CardHeader>
       <CardContent className="space-y-3">
@@ -86,15 +100,22 @@ export const PayrollVariancePanel: React.FC<PayrollVariancePanelProps> = ({ scho
         )}
         {report && (
           <>
-            <p className="text-sm text-slate-600">{summarizeVariance(report)}</p>
+            {firstPayroll ? (
+              <p className="text-sm text-slate-600">
+                This is the first payroll on SomaCampus, so there is nothing to compare yet. From next month, new staff and
+                changes in anyone's pay will show here before you approve.
+              </p>
+            ) : (
+              <p className="text-sm text-slate-600">{summarizeVariance(report)}</p>
+            )}
             {aiBrief && (
               <p className="text-sm text-slate-700 bg-slate-50 border border-slate-100 rounded-xl px-3 py-2">
                 <span className="text-[10px] uppercase tracking-wide text-slate-400 block mb-1">AI brief (suggest only)</span>
                 {aiBrief}
               </p>
             )}
-            {report.rows.filter((r) => r.flags.length > 0).length === 0 ? (
-              <p className="text-sm text-slate-400">No anomalies vs the previous two runs.</p>
+            {firstPayroll ? null : report.rows.filter((r) => r.flags.length > 0).length === 0 ? (
+              <p className="text-sm text-slate-400">Nothing unusual compared with the last two months.</p>
             ) : (
               <ul className="divide-y divide-slate-100">
                 {report.rows
@@ -107,7 +128,7 @@ export const PayrollVariancePanel: React.FC<PayrollVariancePanelProps> = ({ scho
                       <ul className="mt-1 space-y-0.5">
                         {row.flags.map((f, i) => (
                           <li key={`${f.code}-${i}`} className="text-xs text-slate-500">
-                            <span className="font-semibold text-amber-700">{f.code.replace(/_/g, ' ')}</span>
+                            <span className="font-semibold text-amber-700">{FLAG_LABEL[f.code] ?? f.code.replace(/_/g, ' ')}</span>
                             {' — '}
                             {f.detail}
                           </li>

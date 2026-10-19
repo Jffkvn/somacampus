@@ -50,7 +50,7 @@ describe('AI-1 payroll variance compare (rules, not AI)', () => {
     const prev = run('2026-08', [line('a', 800_000)]);
     const report = comparePayrollRuns(current, prev, run('2026-07', [line('a', 800_000)]));
     expect(report.rows[0].flags.map((f) => f.code)).toContain('part_month');
-    expect(summarizeVariance(report)).toMatch(/flagged/);
+    expect(summarizeVariance(report)).toMatch(/to check against/);
   });
 
   it('clean run produces no flags', () => {

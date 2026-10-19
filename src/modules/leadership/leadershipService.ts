@@ -343,8 +343,8 @@ export const leadershipService = {
           alerts.push({
             id: `alert-lesson-${lesson.lessonId}`,
             type: 'warning',
-            title: `Missing Lesson Note (${lesson.className})`,
-            description: `${lesson.teacherName} has not submitted the ${lesson.scheduledTime} ${lesson.subjectName} lesson note.`,
+            title: `Lesson not recorded (${lesson.className})`,
+            description: `${lesson.teacherName} has not recorded the ${lesson.scheduledTime} ${lesson.subjectName} lesson.`,
             actionRoute: '/teaching/lessons',
           });
         }
@@ -360,14 +360,41 @@ export const leadershipService = {
           alerts.push({
             id: 'alert-fees-unmatched',
             type: 'warning',
-            title: `${unmatched} Unmatched Payment Records`,
-            description: 'Recent bank import has rows requiring admission number resolution.',
+            title: `${unmatched} bank payments not matched to a pupil`,
+            description: 'Add the admission number to each so it reaches the right family.',
             actionRoute: '/fees',
           });
         }
       } catch {
         // Fees tables have no policies — omit alert silently.
       }
+
+      // Waiting for a decision from the head or admin. A count that cannot be read is said so,
+      // never shown as "nothing waiting".
+      const waiting: Array<{ key: string; table: string; status: string[]; one: string; many: string; route: string; detail: string }> = [
+        { key: 'leave', table: 'leave_requests', status: ['pending'], one: '1 leave request', many: 'leave requests', route: '/administration/hr/approvals', detail: 'Staff are waiting to hear about their leave.' },
+        { key: 'advances', table: 'staff_advances', status: ['pending'], one: '1 salary advance request', many: 'salary advance requests', route: '/administration/hr/approvals', detail: 'Approve or decline before the next payroll.' },
+        { key: 'admissions', table: 'admission_applications', status: ['pending'], one: '1 admission application', many: 'admission applications', route: '/admissions', detail: 'Families are waiting for an answer.' },
+        { key: 'stock', table: 'stock_requests', status: ['pending'], one: '1 store request', many: 'store requests', route: '/administration/inventory', detail: 'Teachers have asked for materials from the store.' },
+        { key: 'payroll', table: 'school_payroll_runs', status: ['under_review', 'approved'], one: '1 payroll to finish', many: 'payrolls to finish', route: '/payroll', detail: 'Check, approve and lock this month\'s pay.' },
+      ];
+      const counts = await Promise.all(waiting.map(async (w) => {
+        try {
+          const r: any = await supabase.from(w.table).select('id', { count: 'exact', head: true })
+            .eq('school_id', effectiveSchool).in('status', w.status);
+          return r?.error ? null : Number(r?.count ?? 0);
+        } catch {
+          return null;
+        }
+      }));
+      waiting.forEach((w, i) => {
+        const n = counts[i];
+        if (n === null) {
+          alerts.push({ id: `alert-waiting-${w.key}`, type: 'warning', title: `Could not check ${w.many}`, description: 'Open the page to see what is waiting.', actionRoute: w.route });
+        } else if (n > 0) {
+          alerts.push({ id: `alert-waiting-${w.key}`, type: 'pending', title: n === 1 ? w.one : `${n} ${w.many}`, description: w.detail, actionRoute: w.route });
+        }
+      });
 
       return {
         schoolName,

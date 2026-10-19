@@ -132,8 +132,8 @@ export const AdmissionsQueuePage: React.FC = () => {
     <div className="space-y-6 animate-in fade-in duration-300">
       <PageHeader
         eyebrow="Admissions"
-        title="Admissions Queue"
-        description="Review applications — approval creates the student record atomically."
+        title="Admissions"
+        description="Families waiting for a place. When you approve, the pupil is added to the class with a new admission number."
         chips={
           <StatusPill
             status="pending"

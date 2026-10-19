@@ -33,6 +33,46 @@ const isMockEnv = (): boolean => {
   return false;
 };
 
+function mapLeaveRequest(r: any): LeaveRequest {
+  return {
+    id: r.id,
+    schoolId: r.school_id,
+    employeeId: r.employee_id,
+    leaveTypeId: r.leave_type_id,
+    leaveTypeName: r.leave_type?.name,
+    startDate: r.start_date,
+    endDate: r.end_date,
+    workingDays: Number(r.working_days),
+    dayPortion: r.day_portion,
+    reason: r.reason,
+    status: r.status,
+    decidedBy: r.decided_by,
+    decidedAt: r.decided_at,
+    decisionReason: r.decision_reason,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  };
+}
+
+function mapStaffAdvance(r: any): StaffAdvance {
+  return {
+    id: r.id,
+    schoolId: r.school_id,
+    employeeId: r.employee_id,
+    amount: Number(r.amount),
+    balanceRemaining: Number(r.balance_remaining),
+    monthlyDeduction: Number(r.monthly_deduction),
+    numInstalments: r.num_instalments,
+    reason: r.reason,
+    status: r.status,
+    decidedBy: r.decided_by,
+    decidedAt: r.decided_at,
+    decisionReason: r.decision_reason,
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  };
+}
+
 export const hrService = {
   /**
    * List available leave types for the school
@@ -184,24 +224,7 @@ export const hrService = {
       if (schoolId) query = query.eq('school_id', schoolId);
       const { data, error } = await query.order('created_at', { ascending: false });
       if (error) throw error;
-      return (data || []).map((r: any) => ({
-        id: r.id,
-        schoolId: r.school_id,
-        employeeId: r.employee_id,
-        leaveTypeId: r.leave_type_id,
-        leaveTypeName: r.leave_type?.name,
-        startDate: r.start_date,
-        endDate: r.end_date,
-        workingDays: Number(r.working_days),
-        dayPortion: r.day_portion,
-        reason: r.reason,
-        status: r.status,
-        decidedBy: r.decided_by,
-        decidedAt: r.decided_at,
-        decisionReason: r.decision_reason,
-        createdAt: r.created_at,
-        updatedAt: r.updated_at,
-      }));
+      return (data || []).map(mapLeaveRequest);
     } catch (err) {
       throw new Error('Failed to fetch leave requests', { cause: err });
     }
@@ -298,22 +321,7 @@ export const hrService = {
       if (schoolId) query = query.eq('school_id', schoolId);
       const { data, error } = await query.order('created_at', { ascending: false });
       if (error) throw error;
-      return (data || []).map((r: any) => ({
-        id: r.id,
-        schoolId: r.school_id,
-        employeeId: r.employee_id,
-        amount: Number(r.amount),
-        balanceRemaining: Number(r.balance_remaining),
-        monthlyDeduction: Number(r.monthly_deduction),
-        numInstalments: r.num_instalments,
-        reason: r.reason,
-        status: r.status,
-        decidedBy: r.decided_by,
-        decidedAt: r.decided_at,
-        decisionReason: r.decision_reason,
-        createdAt: r.created_at,
-        updatedAt: r.updated_at,
-      }));
+      return (data || []).map(mapStaffAdvance);
     } catch (err) {
       throw new Error('Failed to fetch staff advances', { cause: err });
     }
@@ -421,12 +429,11 @@ export const hrService = {
 
       return {
         leaveRequests: (leaves || []).map((l: any) => ({
-          ...l,
-          leaveTypeName: l.leave_type?.name,
+          ...mapLeaveRequest(l),
           employeeName: `${l.employee?.person?.first_name || ''} ${l.employee?.person?.last_name || ''}`.trim(),
         })),
         advances: (advs || []).map((a: any) => ({
-          ...a,
+          ...mapStaffAdvance(a),
           employeeName: `${a.employee?.person?.first_name || ''} ${a.employee?.person?.last_name || ''}`.trim(),
         })),
       };
