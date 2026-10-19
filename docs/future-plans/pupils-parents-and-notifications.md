@@ -61,6 +61,8 @@ Who: **both the child and the parent**. With several children, every message sta
 
 ## 5. Installable, school-branded app
 
+Full plan, with phone screens and a comparison with app-store apps: [Phone app](phone-app.md).
+
 - "Add to Home Screen" app (a progressive web app): the **school's name and logo** as the icon, opens full screen, works on Android and iPhone, no app store, free. Needed for phone pop-ups (2). Good for demos.
 - Each school already has its own database; each can also have its own copy of the site at the school's web address (for example app.gracescambridge.ac.ug), so parents see "the Grace's Cambridge Centre app".
 - Real app-store apps (Google US$25 once, Apple US$99 a year, more upkeep) only if parents ask later. Android apps can be installed from a website, but phones warn parents; iPhones cannot install apps from websites.
