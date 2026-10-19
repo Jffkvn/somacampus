@@ -108,7 +108,7 @@ Money matters, so automatic is not enough on its own. At the end of each week or
 
 Then:
 - **Totals side by side:** SchoolPay's total and SomaCampus's total for the period, by channel (MTN, Airtel, banks). The difference must be explained before the check can be marked done.
-- **Signed off:** the bursar marks the period as checked ("Checked by Prossy Nalwoga on 31 October: 214 payments, USh 48,350,000, all agree"). The uploaded file and the result are kept as the record, as with payroll sign-off.
+- **Signed off:** the bursar marks the period as checked ("Checked by the bursar on 31 October: 214 payments, USh 48,350,000, all agree"). The uploaded file and the result are kept as the record, as with payroll sign-off.
 - **The head sees** when the last check was done ("SchoolPay payments last checked: week ending 31 October"). If a check is overdue, it appears under "Waiting for you".
 - **Office payments are left out.** Cash or bank payments recorded at the office never went through SchoolPay, so they are not compared with SchoolPay's report.
 - **Nothing changes by itself.** The check only shows differences. Every fix is a decision by the bursar, recorded with who made it and why.
@@ -116,12 +116,12 @@ Then:
 ### Matching a payment to a pupil (both routes)
 
 1. By SchoolPay payment code, stored on each pupil. It comes from the school's SchoolPay pupil list, imported once (see [spreadsheet-import.md](spreadsheet-import.md)), or from the bursar matching a payment by hand.
-2. Then by registration number. Schools should put the SomaCampus admission number (e.g. RAO-2026-0031) in SchoolPay's registration number field.
+2. Then by registration number. Schools should put the SomaCampus admission number (e.g. ABC-2026-0031) in SchoolPay's registration number field.
 3. **Never by guessing from a name.** Anything uncertain waits for the bursar.
 
 ### After a payment is recorded
 
-- **The parent** gets a bell notice: "We received USh 350,000 for Ethan. Thank you." Their fee statement updates.
+- **The parent** gets a bell notice: "We received USh 350,000 for Amina. Thank you." Their fee statement updates.
 - **Fee promises:** if the payment covers an agreed fee promise or instalment, it is marked kept and reminders stop (see [fee-payment-promises.md](fee-payment-promises.md)).
 - **Other fees** (uniform, trips, etc.) go to that specific charge, not the oldest debt. This needs a small change, because `record_fee_payment` always allocates oldest first today.
 - **The bursar** gets a daily summary: money in by channel (MTN, Airtel, bank), how much was matched and unmatched, and SchoolPay's settlement bank. It is used to check against the bank statement.

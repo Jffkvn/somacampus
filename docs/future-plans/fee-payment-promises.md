@@ -19,9 +19,9 @@ A parent often tells the school "I will pay the balance by the 30th". Today that
 
 ## How it would work
 
-1. **Recording a promise.** The office agrees the date with the parent (by phone, in person or by message) and records it: "Mrs Kintu will pay USh 775,000 by Friday 30 October". Parents can't set a date on their own. A promise has an amount, a date, who agreed it in the office and a short note. A family can have several, for example when paying in instalments. The parent sees the agreed date on their fee statement.
+1. **Recording a promise.** The office agrees the date with the parent (by phone, in person or by message) and records it: "Mrs Nakato will pay USh 775,000 by Friday 30 October". Parents can't set a date on their own. A promise has an amount, a date, who agreed it in the office and a short note. A family can have several, for example when paying in instalments. The parent sees the agreed date on their fee statement.
 2. **Reminders to the parent,** all on the in-app bell, which is free:
-   - 3 days before: "Reminder: you agreed to pay USh 775,000 to RAO School by Friday 30 October.";
+   - 3 days before: "Reminder: you agreed to pay USh 775,000 to the school by Friday 30 October.";
    - on the day;
    - after the date has passed, if it hasn't been paid.
 3. **When a promise is broken.** If the date passes and the payment isn't in:

@@ -10,7 +10,6 @@ Setup time is the biggest thing stopping a school from switching. Schools alread
 
 - Pupils are added one at a time (Admit Student, or through Admissions).
 - Staff are added one at a time (Hire Staff), with sign-ins created from the staff record.
-- The RAO demo was built by a script, not by anything a school could use.
 
 ## How it would work
 

@@ -1,6 +1,6 @@
 -- A school's own logo and colours (owner decision, 18 October 2026: parents and staff see the
 -- school, with SomaCampus as the service behind it). Colours live in schools.settings.branding
--- ({"primary": "#A51C24", "accent": "#C9A44C", "nav": "#161414"}); the logo is a public image in the
+-- ({"primary": "#RRGGBB", "accent": "#RRGGBB", "nav": "#RRGGBB"}); the logo is a public image in the
 -- `school-branding` bucket, at <school id>/..., and its address is kept in schools.logo_url.
 -- Logos are public by nature (they appear on the sign-in slip and the school's own website).
 

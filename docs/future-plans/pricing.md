@@ -23,7 +23,7 @@ Status: brainstorm with the owner, 19 October 2026. Nothing decided on amounts.
 - **The amount:** a price per pupil per term, with a minimum per school, so a very small school still covers its hosting.
 - **Included:** everything in SomaCampus, the in-app notifications, the parent and pupil sign-ins, and a fair amount of AI use.
 - **Paid extras on top:** SMS and automatic WhatsApp messages, email from the school's own domain (the owner sets up the DNS), and heavy AI use beyond the fair amount.
-- **Trial:** the RAO School demo, then a short trial on the school's own data. The first term is paid before the school goes live.
+- **Trial:** a demo school, then a short trial on the school's own data. The first term is paid before the school goes live.
 
 ## What other systems charge (for reference, October 2026)
 

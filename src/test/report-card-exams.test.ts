@@ -21,7 +21,7 @@ beforeEach(() => {
   vi.stubEnv('VITE_SUPABASE_URL', 'https://test.supabase.co');
   mockFrom.mockImplementation((table: string) => builderFor(table));
   tableResponses = {
-    students: { data: { id: 'stu-1', admission_number: 'RAO-2026-0031', person: { first_name: 'Ethan', last_name: 'Kintu' } }, error: null },
+    students: { data: { id: 'stu-1', admission_number: 'TST-2026-0031', person: { first_name: 'Amina', last_name: 'Nakato' } }, error: null },
     learning_results: {
       data: [
         { id: 'lr-eng', score: 81, max_score: 100, result_source: 'score', marked_at: '2026-10-14T15:00:00Z' },
@@ -61,7 +61,7 @@ afterEach(() => {
 describe('report card from exam marks', () => {
   it('puts exam marks under their subject with the exam name, a grade and attendance', async () => {
     const card = await reportCardService.buildForStudent({
-      studentIdOrEmail: '0c7df144-efff-5c07-b584-9c0345cf0404', schoolId: 'school-1', schoolName: 'RAO School',
+      studentIdOrEmail: '0c7df144-efff-5c07-b584-9c0345cf0404', schoolId: 'school-1', schoolName: 'Test School',
       termLabel: 'Term 1, 2026-2027', fromIso: '2026-09-01', toIso: '2026-12-18',
     });
     const names = card.subjects.map((s) => s.subjectName).sort();
