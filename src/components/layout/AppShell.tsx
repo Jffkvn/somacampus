@@ -58,8 +58,8 @@ export const AppShell: React.FC = () => {
     navigate(landing);
   };
 
-  const handleSignOut = async () => {
-    await signOut();
+  const handleSignOut = () => {
+    void signOut();
     navigate('/login');
   };
 

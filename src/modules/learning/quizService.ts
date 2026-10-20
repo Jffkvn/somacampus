@@ -561,16 +561,28 @@ export const quizService = {
     if (error) throw new Error(`quiz.listLearnerQuizzes: ${error.message}`);
 
     const quizIds = (quizzes ?? []).map((q: any) => q.id);
+    // Attempts and released results only need the quiz list, so they load together.
     let studentAttempts: any[] = [];
+    let releasedResults: any[] = [];
     if (quizIds.length > 0) {
-      const { data: atts, error: attErr } = await supabase
-        .from('learning_quiz_attempts')
-        .select('id, quiz_id, student_id, attempt_no, state, answers, expires_at, started_at, submitted_at')
-        .in('quiz_id', quizIds)
-        .eq('student_id', studentId)
-        .order('attempt_no', { ascending: false });
-      if (attErr) throw new Error(`quiz.listLearnerQuizzes(attempts): ${attErr.message}`);
-      studentAttempts = atts ?? [];
+      const [atts, res] = await Promise.all([
+        supabase
+          .from('learning_quiz_attempts')
+          .select('id, quiz_id, student_id, attempt_no, state, answers, expires_at, started_at, submitted_at')
+          .in('quiz_id', quizIds)
+          .eq('student_id', studentId)
+          .order('attempt_no', { ascending: false }),
+        supabase
+          .from('learning_results')
+          .select('id, quiz_id, attempt_id, score, max_score, created_at')
+          .in('quiz_id', quizIds)
+          .eq('student_id', studentId)
+          .order('created_at', { ascending: false }),
+      ]);
+      if (atts.error) throw new Error(`quiz.listLearnerQuizzes(attempts): ${atts.error.message}`);
+      if (res.error) throw new Error(`quiz.listLearnerQuizzes(results): ${res.error.message}`);
+      studentAttempts = atts.data ?? [];
+      releasedResults = res.data ?? [];
     }
     const attemptByQuizId = new Map<string, any>();
     for (const a of studentAttempts) {
@@ -579,17 +591,6 @@ export const quizService = {
       }
     }
 
-    let releasedResults: any[] = [];
-    if (quizIds.length > 0) {
-      const { data: resData, error: resErr } = await supabase
-        .from('learning_results')
-        .select('id, quiz_id, attempt_id, score, max_score, created_at')
-        .in('quiz_id', quizIds)
-        .eq('student_id', studentId)
-        .order('created_at', { ascending: false });
-      if (resErr) throw new Error(`quiz.listLearnerQuizzes(results): ${resErr.message}`);
-      releasedResults = resData ?? [];
-    }
     const resultByAttemptId = new Map<string, any>();
     const resultByQuizId = new Map<string, any>();
     for (const r of releasedResults) {

@@ -38,6 +38,11 @@ const PREFETCH: Partial<Record<UserRole, Array<() => Promise<unknown>>>> = {
   student: [() => import('./screens/PupilScreens'), () => import('./screens/MePage'), () => import('./screens/QuizScreen')],
 };
 
+/** On the sign-in page of a phone: fetch the family screens while the person types. */
+export function prefetchFamilyScreens(): void {
+  [...(PREFETCH.parent ?? []), ...(PREFETCH.student ?? [])].forEach((load) => void load().catch(() => undefined));
+}
+
 /** Full-screen pages: no tab bar (a quiz needs the whole screen). */
 const FULL_SCREEN = [/^\/student\/quiz\//, /^\/parent\/quiz\//];
 

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Bell, ChevronRight, KeyRound, LogOut } from 'lucide-react';
 import { useAuth } from '@/lib/authContext';
@@ -28,9 +28,12 @@ export const MePage: React.FC = () => {
     .map((w) => w.charAt(0).toUpperCase())
     .join('');
 
-  const handleSignOut = async () => {
+  const [signingOut, setSigningOut] = useState(false);
+  const handleSignOut = () => {
+    if (signingOut) return;
+    setSigningOut(true);
     clearFamilyData();
-    await signOut();
+    void signOut();
     navigate('/login', { replace: true });
   };
 
@@ -104,9 +107,10 @@ export const MePage: React.FC = () => {
 
       <button
         onClick={handleSignOut}
+        disabled={signingOut}
         className="phone-press w-full min-h-14 rounded-2xl bg-white text-critical-text font-bold flex items-center justify-center gap-2 shadow-[0_1px_2px_rgba(20,50,59,.05),0_10px_30px_rgba(20,50,59,.07)]"
       >
-        <LogOut className="w-5 h-5" aria-hidden="true" /> Sign out
+        <LogOut className="w-5 h-5" aria-hidden="true" /> {signingOut ? 'Signing out…' : 'Sign out'}
       </button>
       <p className="text-sm text-text-muted text-center">Signing out removes your details from this phone.</p>
     </div>

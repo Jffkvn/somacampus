@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 import { UserRole, getRoleLandingRoute } from '../config/permissions';
@@ -50,6 +50,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [schoolId, setSchoolId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
+  // The role lookup runs once per signed-in person, however many sign-in events fire
+  // (start-up, sign-in and token refreshes used to repeat it).
+  const identityRequest = useRef<{ userId: string; promise: Promise<UserRole> } | null>(null);
+  const resolveIdentity = (u: User): Promise<UserRole> => {
+    if (identityRequest.current?.userId !== u.id) {
+      const promise = applyServerIdentity(u);
+      identityRequest.current = { userId: u.id, promise };
+      promise.catch(() => {
+        if (identityRequest.current?.promise === promise) identityRequest.current = null;
+      });
+    }
+    return identityRequest.current.promise;
+  };
+
   useEffect(() => {
     supabase.auth.getSession().then(async ({ data: { session } }) => {
       setSession(session);
@@ -58,22 +72,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // landing, route gates) must never see the fail-closed fallback role as
       // if it were the resolved one.
       if (session?.user) {
-        await applyServerIdentity(session.user);
+        await resolveIdentity(session.user);
       }
       setIsLoading(false);
     });
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange(async (_event, session) => {
+    } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session);
       setUser(session?.user ?? null);
-      if (session?.user) {
-        // INITIAL_SESSION fires alongside getSession: awaiting here too keeps
-        // isLoading true until the role is resolved (see getSession above).
-        await applyServerIdentity(session.user);
+      if (!session?.user) {
+        identityRequest.current = null;
+        setIsLoading(false);
+        return;
       }
-      setIsLoading(false);
+      // Never wait for another Supabase call inside this handler: Supabase holds its sign-in
+      // lock while the handler runs, so a call made here waits for that lock and stalls
+      // sign-in and sign-out. Run it just after instead.
+      const signedIn = session.user;
+      window.setTimeout(() => {
+        void resolveIdentity(signedIn).finally(() => setIsLoading(false));
+      }, 0);
     });
 
     return () => {
@@ -125,7 +145,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return { error };
       }
       if (data.user) {
-        const resolved = await applyServerIdentity(data.user);
+        const resolved = await resolveIdentity(data.user);
         return { error: null, landingRoute: getRoleLandingRoute(resolved) };
       }
       return { error: null, landingRoute: getRoleLandingRoute(FALLBACK_ROLE) };
@@ -134,14 +154,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  /**
+   * Signing out feels instant: the app forgets the person at once and returns to sign-in,
+   * while Supabase finishes ending the session (it always removes it from this phone, even
+   * without signal). Only this device is signed out; other devices stay signed in.
+   */
   const signOut = async () => {
-    await supabase.auth.signOut();
     clearDevRoleOverride();
+    identityRequest.current = null;
     setUser(null);
     setSession(null);
     setSchoolId(null);
     setFullName('');
     setRole(FALLBACK_ROLE);
+    await supabase.auth.signOut({ scope: 'local' });
   };
 
   const switchDevRole = (newRole: UserRole) => {
