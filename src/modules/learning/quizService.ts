@@ -561,9 +561,11 @@ export const quizService = {
         .eq('school_id', schoolId)
         .eq('is_published', true)
         .order('created_at', { ascending: false }),
+      // No saved answers here: lists only need each attempt's state; the quiz screen loads
+      // the answers of the attempt it opens.
       supabase
         .from('learning_quiz_attempts')
-        .select('id, quiz_id, student_id, attempt_no, state, answers, expires_at, started_at, submitted_at')
+        .select('id, quiz_id, student_id, attempt_no, state, expires_at, started_at, submitted_at')
         .eq('student_id', studentId)
         .order('attempt_no', { ascending: false }),
       supabase

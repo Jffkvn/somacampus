@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
-import { SIGNED_IN_EVENT } from './authEvents';
+import { ROLE_KNOWN_EVENT, SIGNED_IN_EVENT } from './authEvents';
 import { UserRole, getRoleLandingRoute } from '../config/permissions';
 
 interface AuthUserContextType {
@@ -135,6 +135,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const override = readDevRoleOverride();
     setRole(override ?? serverRole);
     setSchoolId(serverSchool);
+    window.dispatchEvent(new CustomEvent(ROLE_KNOWN_EVENT, { detail: { userId: u.id, role: serverRole } }));
     return override ?? serverRole;
   };
 

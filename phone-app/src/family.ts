@@ -9,7 +9,7 @@ import { quizService } from '@/modules/learning/quizService';
 import { pupilService, type MyPupil } from '@/modules/learning/pupilService';
 import { announcementService, type Announcement } from '@/modules/communication/announcementService';
 import type { ParentChildOverview, ParentChildSummary } from '@/types/domain';
-import { SIGNED_IN_EVENT } from '@/lib/authEvents';
+import { ROLE_KNOWN_EVENT, SIGNED_IN_EVENT } from '@/lib/authEvents';
 import { PUPIL_EMAIL_DOMAIN } from '@/lib/signInUsername';
 
 export type LearnerQuiz = Awaited<ReturnType<typeof quizService.listLearnerQuizzes>>[number];
@@ -32,6 +32,9 @@ export function clearFamilyData(): void {
   selected = null;
   try {
     window.sessionStorage.removeItem(SELECTED_KEY);
+    Object.keys(window.localStorage)
+      .filter((k) => k.startsWith('somacampus.lastRole.'))
+      .forEach((k) => window.localStorage.removeItem(k));
   } catch {
     // Private browsing: nothing stored.
   }
@@ -94,14 +97,33 @@ export const useMyPupil = (userId: string | null) =>
  * app is still checking their role, so their home page is ready sooner. Results land in the
  * same one-minute store the screens read from.
  */
+const ROLE_KEY = (userId: string) => `somacampus.lastRole.${userId}`;
+const rememberedRole = (userId: string): string | null => {
+  try {
+    return window.localStorage.getItem(ROLE_KEY(userId));
+  } catch {
+    return null;
+  }
+};
+
 export function warmPupilHome(userId: string, email: string): void {
-  if (!email.endsWith(`@${PUPIL_EMAIL_DOMAIN}`)) return;
+  // A pupil: an admission-number sign-in, or this phone remembers the person was a pupil.
+  if (!email.endsWith(`@${PUPIL_EMAIL_DOMAIN}`) && rememberedRole(userId) !== 'student') return;
   loadMyPupil(userId)
     .then((me) => (me.schoolId ? loadQuizzes(me.schoolId, me.studentId) : undefined))
     .catch(() => undefined);
 }
 
 if (typeof window !== 'undefined') {
+  window.addEventListener(ROLE_KNOWN_EVENT, (event) => {
+    const detail = (event as CustomEvent<{ userId: string; role: string }>).detail;
+    if (!detail?.userId) return;
+    try {
+      window.localStorage.setItem(ROLE_KEY(detail.userId), detail.role);
+    } catch {
+      // Private browsing: the early start simply waits for the role check.
+    }
+  });
   window.addEventListener(SIGNED_IN_EVENT, (event) => {
     const detail = (event as CustomEvent<{ userId: string; email: string }>).detail;
     if (detail?.userId) warmPupilHome(detail.userId, detail.email);

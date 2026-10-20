@@ -9,7 +9,7 @@ vi.mock('@/modules/learning/quizService', () => ({ quizService: { listLearnerQui
 vi.mock('@/modules/parent/parentService', () => ({ parentService: {} }));
 vi.mock('@/modules/communication/announcementService', () => ({ announcementService: {} }));
 
-import { SIGNED_IN_EVENT } from '@/lib/authEvents';
+import { ROLE_KNOWN_EVENT, SIGNED_IN_EVENT } from '@/lib/authEvents';
 import '../src/family';
 
 const fire = (email: string) =>
@@ -28,5 +28,12 @@ describe('a pupil’s home starts loading as soon as sign-in is accepted', () =>
     fire('teacher@school.ac.ug');
     await new Promise((r) => setTimeout(r, 10));
     expect(findMyPupil).not.toHaveBeenCalled();
+  });
+
+  it('also starts early for a pupil with an older email sign-in, once this phone has seen them as a pupil', async () => {
+    findMyPupil.mockClear();
+    window.dispatchEvent(new CustomEvent(ROLE_KNOWN_EVENT, { detail: { userId: 'u-old', role: 'student' } }));
+    window.dispatchEvent(new CustomEvent(SIGNED_IN_EVENT, { detail: { userId: 'u-old', email: 'student@somacampus.ug' } }));
+    await vi.waitFor(() => expect(findMyPupil).toHaveBeenCalledTimes(1));
   });
 });
