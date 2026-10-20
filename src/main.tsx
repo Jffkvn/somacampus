@@ -2,9 +2,11 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { App } from './App';
 import './styles/index.css';
-import { startPhoneApp } from '@phone/index';
+import { finishOpening, OPENING_MAX_MS, startPhoneApp } from '@phone/index';
 
 startPhoneApp();
+// Never leave the owl on screen if sign-in is slow to answer.
+window.setTimeout(() => finishOpening(), OPENING_MAX_MS);
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {

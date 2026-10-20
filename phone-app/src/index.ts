@@ -4,3 +4,5 @@ export { OfflineStrip } from './OfflineStrip';
 export { UpdatePrompt } from './UpdatePrompt';
 export { InstallCard } from './InstallCard';
 export { PageLoadBoundary } from './PageLoadBoundary';
+export { OpeningScreen } from './OpeningScreen';
+export { finishOpening, OPENING_MAX_MS } from './opening';

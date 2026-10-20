@@ -10,7 +10,7 @@ import { canAccessPath } from './lib/teacherPrivacy';
 import { getRoleLandingRoute } from './config/permissions';
 import { ChangePasswordPage } from './modules/auth/ChangePasswordPage';
 import { mustChangePassword } from './modules/staff/staffAccountService';
-import { UpdatePrompt } from '@phone/index';
+import { OpeningScreen, UpdatePrompt } from '@phone/index';
 
 /**
  * Each page downloads only when someone opens it, so a parent on a phone does not
@@ -760,6 +760,7 @@ const appRouter = createBrowserRouter(createRoutesFromElements(
 
 export const App: React.FC = () => (
   <AuthProvider>
+    <OpeningScreen />
     <RouterProvider router={appRouter} />
     <UpdatePrompt />
   </AuthProvider>

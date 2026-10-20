@@ -5,8 +5,25 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
   body {
     @apply bg-slate-50 text-slate-900 font-sans min-h-screen antialiased;
+  }
+}
+
+/*
+ * Phones: iPhones zoom the whole page when someone taps a box whose writing is smaller
+ * than 16px, and the page stays zoomed afterwards. Keep typing at 16px on touch screens.
+ * (Computers keep the smaller sizes.)
+ */
+@media (pointer: coarse) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']),
+  select,
+  textarea {
+    font-size: 16px !important;
   }
 }
 

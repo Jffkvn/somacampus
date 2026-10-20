@@ -9,7 +9,9 @@ export const BASE_PRECACHE = [
   '/icon_192.png',
   '/icon_512.png',
   '/apple_touch_icon_180.png',
-  // The sign-in screen's logo, so it shows without signal too.
+  // The opening screen and sign-in logos, so they show without signal too.
+  '/brand/somacampus/svg/badge/somacampus_badge_reversed.svg',
+  '/brand/somacampus/svg/lockups/somacampus_wordmark_reversed.svg',
   '/brand/somacampus/svg/lockups/somacampus_horizontal_tagline_reversed.svg',
 ];
 
