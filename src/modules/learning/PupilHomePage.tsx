@@ -5,6 +5,7 @@ import { LoadingState } from '../../components/ui/LoadingState';
 import { useAuth } from '../../lib/authContext';
 import { supabase } from '../../lib/supabase';
 import { quizService } from './quizService';
+import { InstallCard } from '@phone/index';
 
 type Item = Awaited<ReturnType<typeof quizService.listLearnerQuizzes>>[number];
 
@@ -61,6 +62,7 @@ export const PupilHomePage: React.FC = () => {
           {toDo.length === 0 ? 'Nothing to do right now. Well done!' : `You have ${toDo.length} ${toDo.length === 1 ? 'quiz' : 'quizzes'} to do.`}
         </p>
       </div>
+      <InstallCard />
 
       {toDo.length > 0 && (
         <section className="space-y-3" aria-label="Due soon">

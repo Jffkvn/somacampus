@@ -5,6 +5,7 @@ import { SomaCampusLogo } from '../../components/brand/SomaCampusLogo';
 import { Button } from '../../components/ui/Button';
 import { Lock, User, AlertCircle, ArrowRight, ShieldCheck } from 'lucide-react';
 import { toSignInEmail } from '../../lib/signInUsername';
+import { OfflineStrip } from '@phone/index';
 
 interface QuickPersona {
   role: string;
@@ -114,6 +115,7 @@ export const LoginPage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-nav-deep via-nav-rail to-[#0b1c21] flex flex-col justify-center py-12 sm:px-6 lg:px-8">
+      <div className="fixed inset-x-0 top-0 z-50"><OfflineStrip /></div>
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
         <div className="flex justify-center mb-4">
           <SomaCampusLogo variant="tagline" size="lg" theme="dark" />

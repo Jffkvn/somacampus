@@ -11,6 +11,7 @@ import { applySchoolTheme, rememberBranding, rememberedBranding } from '../../li
 import { displayUsername } from '../../lib/signInUsername';
 import { useMyTeachingLevel } from '../../lib/useMyTeachingLevel';
 import { canAccessPath } from '../../lib/teacherPrivacy';
+import { OfflineStrip, PageLoadBoundary } from '@phone/index';
 
 export const AppShell: React.FC = () => {
   const navigate = useNavigate();
@@ -111,8 +112,11 @@ export const AppShell: React.FC = () => {
           schoolName={schoolIdentity.name}
         />
 
+        <OfflineStrip />
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-screen-2xl w-full mx-auto pb-16">
-          <Outlet context={{ currentRole: role }} />
+          <PageLoadBoundary resetKey={location.pathname}>
+            <Outlet context={{ currentRole: role }} />
+          </PageLoadBoundary>
         </main>
       </div>
 

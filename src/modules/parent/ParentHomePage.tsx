@@ -23,6 +23,7 @@ import { Users, BookOpen, CalendarCheck, Wallet, Trophy, Wifi } from 'lucide-rea
 import { explainFeedback } from '../communication/aiDraftService';
 import { ChildQuizzesCard } from './ChildQuizzesCard';
 import { ParentAiSummary } from '../online/OnlineAiPanels';
+import { InstallCard } from '@phone/index';
 
 function submissionPill(status: string): { status: StatusVariant; label: string } {
   switch (status) {
@@ -291,6 +292,8 @@ export const ParentHomePage: React.FC = () => {
         title="Home & Overview"
         description={`Learning progress, attendance, ${showOnline ? 'online learning, ' : ''}fees and activities for your ${children.length > 1 ? 'children' : 'child'}.`}
       />
+
+      <InstallCard />
 
       {user?.app_metadata?.given_password === true && (
         <p className="rounded-xl border border-line bg-surface-tint/50 p-3 text-sm text-ink">

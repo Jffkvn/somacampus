@@ -15,6 +15,7 @@ import { Clock, CheckCircle2, ArrowRight, BookOpen, MapPin, ClipboardCheck, Aler
 import { useAuth } from '../../lib/authContext';
 import { useSchoolIdentity } from '../../lib/useSchoolIdentity';
 import { greetFirstName, toLocalYYYYMMDD } from './scheduleUtils';
+import { InstallCard } from '@phone/index';
 
 interface StudentRosterItem {
   id: string;
@@ -155,6 +156,7 @@ export const TeacherTodayPage: React.FC = () => {
       <div><p className="text-sm font-medium text-primary">My teaching day</p><h1 className="text-2xl sm:text-3xl font-bold text-ink mt-1">{greeting}, {greetFirstName(data.teacherName)}</h1><p className="text-sm text-text-muted mt-2">{data.dayLabel} · <span>{schoolName}</span></p></div>
       <div className="space-y-2">{data.clockInStatus.isClockedIn ? <div className="rounded-xl border border-success/20 bg-success-tint px-4 py-3 text-sm text-success-text flex items-center gap-2"><CheckCircle2 className="w-5 h-5" /><span>Clocked in{data.clockInStatus.clockedInAt ? ` at ${data.clockInStatus.clockedInAt}` : ''}{data.clockInStatus.verificationMethod === 'flagged' ? ' · Office review pending' : ''}</span></div> : <Button variant="outline" isLoading={isClockingIn} onClick={handleClockIn} leftIcon={<Clock className="w-4 h-4" />}>Clock in</Button>}{clockError && <p role="alert" className="text-sm text-critical-text max-w-sm">{clockError}</p>}</div>
     </header>
+    <InstallCard />
 
     {active ? <Card className="border-primary/25 bg-surface-tint/30 overflow-hidden">
       <CardContent className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-5">

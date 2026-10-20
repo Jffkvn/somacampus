@@ -1,68 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { lazy, useEffect, useState } from 'react';
 import { createBrowserRouter, createRoutesFromElements, RouterProvider, Route, Navigate, useParams } from 'react-router-dom';
 import { AppShell } from './components/layout/AppShell';
-import { TeacherTodayPage } from './modules/teacher/TeacherTodayPage';
-import { TeacherWeekPage } from './modules/teacher/TeacherWeekPage';
-import { SchoolDashboardPage } from './modules/leadership/SchoolDashboardPage';
-import { LiveLessonsMonitorPage } from './modules/leadership/LiveLessonsMonitorPage';
-import { FeesPage } from './modules/fees/FeesPage';
-import { FeeSetupPage } from './modules/fees/FeeSetupPage';
-import { FeeProfilePage } from './modules/fees/FeeProfilePage';
 import { ModulePlaceholder } from './components/ui/ModulePlaceholder';
 import { LoginPage } from './modules/auth/LoginPage';
-import { LessonCockpitPage } from './modules/teaching/LessonCockpitPage';
-import { StudentDirectoryPage } from './modules/students/StudentDirectoryPage';
-import { FamilySignInsPage } from './modules/students/FamilySignInsPage';
-import { PupilHomePage } from './modules/learning/PupilHomePage';
-import { ParentChildQuizPage } from './modules/parent/ParentChildQuizPage';
-import { StudentDetailPage } from './modules/students/StudentDetailPage';
-import { AdmitStudentPage } from './modules/admissions/AdmitStudentPage';
-import { AdmissionsQueuePage } from './modules/admissions/AdmissionsQueuePage';
-import { AssignmentsListPage } from './modules/teaching/AssignmentsListPage';
-import { AssignmentCreatePage } from './modules/teaching/AssignmentCreatePage';
-import { AssignmentReviewPage } from './modules/teaching/AssignmentReviewPage';
-import { OnlineDayPage } from './modules/online/OnlineDayPage';
-import { CentreOpsPage } from './modules/online/CentreOpsPage';
-import { OnlineSessionCockpitPage } from './modules/online/OnlineSessionCockpitPage';
-import { CurriculumExplorerPage } from './modules/curriculum/CurriculumExplorerPage';
-import { SchemesOfWorkPage } from './modules/planning/SchemesOfWorkPage';
-import { SchemeDetailPage } from './modules/planning/SchemeDetailPage';
-import { TimetablePolicyPage } from './modules/planning/TimetablePolicyPage';
-import { TimetableDraftPage } from './modules/planning/TimetableDraftPage';
-import { PayrollDashboardPage } from './modules/payroll/PayrollDashboardPage';
-import { DesignBenchPage } from './modules/admin/DesignBenchPage';
-import { MyHRPage } from './modules/hr/MyHRPage';
-import { ActivitiesPage } from './modules/activities/ActivitiesPage';
-import { AnnouncementsPage } from './modules/communication/AnnouncementsPage';
-import { MessagesPage } from './modules/communication/MessagesPage';
-import { NotificationPreferencesPage } from './modules/notifications/NotificationPreferencesPage';
-import { ParentHomePage } from './modules/parent/ParentHomePage';
-import { StudentOnlineHomePage } from './modules/online/StudentOnlineHomePage';
-import { StudentQuizPage } from './modules/learning/StudentQuizPage';
-import { ReportCardPage } from './modules/learning/ReportCardPage';
-import { AssessmentPackPage } from './modules/learning/AssessmentPackPage';
-import { StudentAnalyticsPanel } from './modules/learning/StudentAnalyticsPanel';
-import { CommunityPage } from './modules/learning/CommunityPage';
-import { GradingScalePanel } from './modules/learning/GradingScalePanel';
-import { ExamMarkEntryPage } from './modules/learning/ExamMarkEntryPage';
-import { ExamSittingCreatePage } from './modules/learning/ExamSittingCreatePage';
-import { IssuedReportPage } from './modules/learning/IssuedReportPage';
-import { ExamPaperBuilderPage } from './modules/learning/ExamPaperBuilderPage';
-import { QuizEditorPage } from './modules/learning/QuizEditorPage';
-import { ResultsSlipDocument } from './modules/learning/ResultsSlipDocument';
-import { SchoolCalendarPage } from './modules/calendar/SchoolCalendarPage';
-import { WorksheetsPage } from './modules/teaching/WorksheetsPage';
-import { ExpensesPage } from './modules/expenses/ExpensesPage';
-import { StaffDirectoryPage } from './modules/staff/StaffDirectoryPage';
-import { HireStaffWizardPage } from './modules/staff/HireStaffWizardPage';
-import { StaffDetailPage } from './modules/staff/StaffDetailPage';
-import { ClassesPage } from './modules/classes/ClassesPage';
-import { BulkAttendanceRegisterPage } from './modules/attendance/BulkAttendanceRegisterPage';
-import { ResourceLibraryPage } from './modules/teaching/ResourceLibraryPage';
-import { HRApprovalsPage } from './modules/hr/HRApprovalsPage';
-import { InventoryPage } from './modules/inventory/InventoryPage';
-import { InventoryRequestPage } from './modules/inventory/InventoryRequestPage';
-import { AdminOverviewPage } from './modules/admin/AdminOverviewPage';
 import { AuthProvider, useAuth } from './lib/authContext';
 import { supabase } from './lib/supabase';
 import { LoadingState } from './components/ui/LoadingState';
@@ -70,6 +10,79 @@ import { canAccessPath } from './lib/teacherPrivacy';
 import { getRoleLandingRoute } from './config/permissions';
 import { ChangePasswordPage } from './modules/auth/ChangePasswordPage';
 import { mustChangePassword } from './modules/staff/staffAccountService';
+import { UpdatePrompt } from '@phone/index';
+
+/**
+ * Each page downloads only when someone opens it, so a parent on a phone does not
+ * download payroll or the timetable builder. AppShell shows a loading state meanwhile.
+ */
+function lazyPage<M extends Record<K, React.ComponentType<any>>, K extends keyof M>(
+  load: () => Promise<M>,
+  name: K,
+): React.LazyExoticComponent<M[K]> {
+  return lazy(() => load().then((m) => ({ default: m[name] })));
+}
+
+const TeacherTodayPage = lazyPage(() => import('./modules/teacher/TeacherTodayPage'), 'TeacherTodayPage');
+const TeacherWeekPage = lazyPage(() => import('./modules/teacher/TeacherWeekPage'), 'TeacherWeekPage');
+const SchoolDashboardPage = lazyPage(() => import('./modules/leadership/SchoolDashboardPage'), 'SchoolDashboardPage');
+const LiveLessonsMonitorPage = lazyPage(() => import('./modules/leadership/LiveLessonsMonitorPage'), 'LiveLessonsMonitorPage');
+const FeesPage = lazyPage(() => import('./modules/fees/FeesPage'), 'FeesPage');
+const FeeSetupPage = lazyPage(() => import('./modules/fees/FeeSetupPage'), 'FeeSetupPage');
+const FeeProfilePage = lazyPage(() => import('./modules/fees/FeeProfilePage'), 'FeeProfilePage');
+const LessonCockpitPage = lazyPage(() => import('./modules/teaching/LessonCockpitPage'), 'LessonCockpitPage');
+const StudentDirectoryPage = lazyPage(() => import('./modules/students/StudentDirectoryPage'), 'StudentDirectoryPage');
+const FamilySignInsPage = lazyPage(() => import('./modules/students/FamilySignInsPage'), 'FamilySignInsPage');
+const PupilHomePage = lazyPage(() => import('./modules/learning/PupilHomePage'), 'PupilHomePage');
+const ParentChildQuizPage = lazyPage(() => import('./modules/parent/ParentChildQuizPage'), 'ParentChildQuizPage');
+const StudentDetailPage = lazyPage(() => import('./modules/students/StudentDetailPage'), 'StudentDetailPage');
+const AdmitStudentPage = lazyPage(() => import('./modules/admissions/AdmitStudentPage'), 'AdmitStudentPage');
+const AdmissionsQueuePage = lazyPage(() => import('./modules/admissions/AdmissionsQueuePage'), 'AdmissionsQueuePage');
+const AssignmentsListPage = lazyPage(() => import('./modules/teaching/AssignmentsListPage'), 'AssignmentsListPage');
+const AssignmentCreatePage = lazyPage(() => import('./modules/teaching/AssignmentCreatePage'), 'AssignmentCreatePage');
+const AssignmentReviewPage = lazyPage(() => import('./modules/teaching/AssignmentReviewPage'), 'AssignmentReviewPage');
+const OnlineDayPage = lazyPage(() => import('./modules/online/OnlineDayPage'), 'OnlineDayPage');
+const CentreOpsPage = lazyPage(() => import('./modules/online/CentreOpsPage'), 'CentreOpsPage');
+const OnlineSessionCockpitPage = lazyPage(() => import('./modules/online/OnlineSessionCockpitPage'), 'OnlineSessionCockpitPage');
+const CurriculumExplorerPage = lazyPage(() => import('./modules/curriculum/CurriculumExplorerPage'), 'CurriculumExplorerPage');
+const SchemesOfWorkPage = lazyPage(() => import('./modules/planning/SchemesOfWorkPage'), 'SchemesOfWorkPage');
+const SchemeDetailPage = lazyPage(() => import('./modules/planning/SchemeDetailPage'), 'SchemeDetailPage');
+const TimetablePolicyPage = lazyPage(() => import('./modules/planning/TimetablePolicyPage'), 'TimetablePolicyPage');
+const TimetableDraftPage = lazyPage(() => import('./modules/planning/TimetableDraftPage'), 'TimetableDraftPage');
+const PayrollDashboardPage = lazyPage(() => import('./modules/payroll/PayrollDashboardPage'), 'PayrollDashboardPage');
+const DesignBenchPage = lazyPage(() => import('./modules/admin/DesignBenchPage'), 'DesignBenchPage');
+const MyHRPage = lazyPage(() => import('./modules/hr/MyHRPage'), 'MyHRPage');
+const ActivitiesPage = lazyPage(() => import('./modules/activities/ActivitiesPage'), 'ActivitiesPage');
+const AnnouncementsPage = lazyPage(() => import('./modules/communication/AnnouncementsPage'), 'AnnouncementsPage');
+const MessagesPage = lazyPage(() => import('./modules/communication/MessagesPage'), 'MessagesPage');
+const NotificationPreferencesPage = lazyPage(() => import('./modules/notifications/NotificationPreferencesPage'), 'NotificationPreferencesPage');
+const ParentHomePage = lazyPage(() => import('./modules/parent/ParentHomePage'), 'ParentHomePage');
+const StudentOnlineHomePage = lazyPage(() => import('./modules/online/StudentOnlineHomePage'), 'StudentOnlineHomePage');
+const StudentQuizPage = lazyPage(() => import('./modules/learning/StudentQuizPage'), 'StudentQuizPage');
+const ReportCardPage = lazyPage(() => import('./modules/learning/ReportCardPage'), 'ReportCardPage');
+const AssessmentPackPage = lazyPage(() => import('./modules/learning/AssessmentPackPage'), 'AssessmentPackPage');
+const StudentAnalyticsPanel = lazyPage(() => import('./modules/learning/StudentAnalyticsPanel'), 'StudentAnalyticsPanel');
+const CommunityPage = lazyPage(() => import('./modules/learning/CommunityPage'), 'CommunityPage');
+const GradingScalePanel = lazyPage(() => import('./modules/learning/GradingScalePanel'), 'GradingScalePanel');
+const ExamMarkEntryPage = lazyPage(() => import('./modules/learning/ExamMarkEntryPage'), 'ExamMarkEntryPage');
+const ExamSittingCreatePage = lazyPage(() => import('./modules/learning/ExamSittingCreatePage'), 'ExamSittingCreatePage');
+const IssuedReportPage = lazyPage(() => import('./modules/learning/IssuedReportPage'), 'IssuedReportPage');
+const ExamPaperBuilderPage = lazyPage(() => import('./modules/learning/ExamPaperBuilderPage'), 'ExamPaperBuilderPage');
+const QuizEditorPage = lazyPage(() => import('./modules/learning/QuizEditorPage'), 'QuizEditorPage');
+const ResultsSlipDocument = lazyPage(() => import('./modules/learning/ResultsSlipDocument'), 'ResultsSlipDocument');
+const SchoolCalendarPage = lazyPage(() => import('./modules/calendar/SchoolCalendarPage'), 'SchoolCalendarPage');
+const WorksheetsPage = lazyPage(() => import('./modules/teaching/WorksheetsPage'), 'WorksheetsPage');
+const ExpensesPage = lazyPage(() => import('./modules/expenses/ExpensesPage'), 'ExpensesPage');
+const StaffDirectoryPage = lazyPage(() => import('./modules/staff/StaffDirectoryPage'), 'StaffDirectoryPage');
+const HireStaffWizardPage = lazyPage(() => import('./modules/staff/HireStaffWizardPage'), 'HireStaffWizardPage');
+const StaffDetailPage = lazyPage(() => import('./modules/staff/StaffDetailPage'), 'StaffDetailPage');
+const ClassesPage = lazyPage(() => import('./modules/classes/ClassesPage'), 'ClassesPage');
+const BulkAttendanceRegisterPage = lazyPage(() => import('./modules/attendance/BulkAttendanceRegisterPage'), 'BulkAttendanceRegisterPage');
+const ResourceLibraryPage = lazyPage(() => import('./modules/teaching/ResourceLibraryPage'), 'ResourceLibraryPage');
+const HRApprovalsPage = lazyPage(() => import('./modules/hr/HRApprovalsPage'), 'HRApprovalsPage');
+const InventoryPage = lazyPage(() => import('./modules/inventory/InventoryPage'), 'InventoryPage');
+const InventoryRequestPage = lazyPage(() => import('./modules/inventory/InventoryRequestPage'), 'InventoryRequestPage');
+const AdminOverviewPage = lazyPage(() => import('./modules/admin/AdminOverviewPage'), 'AdminOverviewPage');
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, isLoading } = useAuth();
@@ -748,5 +761,6 @@ const appRouter = createBrowserRouter(createRoutesFromElements(
 export const App: React.FC = () => (
   <AuthProvider>
     <RouterProvider router={appRouter} />
+    <UpdatePrompt />
   </AuthProvider>
 );

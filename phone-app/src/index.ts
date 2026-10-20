@@ -1,0 +1,6 @@
+// The phone app's parts, used by the shared web app (see docs/future-plans/phone-app/README.md).
+export { startPhoneApp } from './pwa';
+export { OfflineStrip } from './OfflineStrip';
+export { UpdatePrompt } from './UpdatePrompt';
+export { InstallCard } from './InstallCard';
+export { PageLoadBoundary } from './PageLoadBoundary';
