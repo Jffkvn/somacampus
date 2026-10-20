@@ -74,7 +74,7 @@ export const ExamSittingCreatePage: React.FC<ExamSittingCreatePageProps> = ({ sc
       setError(null);
       const [pap, cls, sub, sit] = await Promise.all([
         supabase.from('exam_papers').select('id, title, term_label, status').eq('school_id', schoolId).order('created_at', { ascending: false }).limit(20),
-        supabase.from('classes').select('id, name').eq('school_id', schoolId).order('name'),
+        supabase.from('classes').select('id, name').eq('school_id', schoolId).is('archived_at', null).order('name'),
         supabase.from('subjects').select('id, name').eq('school_id', schoolId).order('name'),
         examService.listSittings(schoolId),
       ]);

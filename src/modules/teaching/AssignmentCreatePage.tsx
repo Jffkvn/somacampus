@@ -147,7 +147,7 @@ export const AssignmentCreatePage: React.FC = () => {
         if (pairs.length === 0) {
           if (isLeadership) {
             const [cls, sub] = await Promise.all([
-              supabase.from('classes').select('id, name, stage_level').eq('school_id', schoolId).order('name'),
+              supabase.from('classes').select('id, name, stage_level').eq('school_id', schoolId).is('archived_at', null).order('name'),
               supabase.from('subjects').select('id, name').eq('school_id', schoolId).order('name'),
             ]);
             if (cls.error) throw new Error(cls.error.message);

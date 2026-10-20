@@ -42,7 +42,7 @@ export const FamilySignInsPage: React.FC = () => {
         if (!schoolId) throw new Error('Sign in again to manage sign-ins.');
         let rows: Array<{ id: string; name: string }> = [];
         if (leadership) {
-          const { data, error: e } = await supabase.from('classes').select('id, name').eq('school_id', schoolId).order('name');
+          const { data, error: e } = await supabase.from('classes').select('id, name').eq('school_id', schoolId).is('archived_at', null).order('name');
           if (e) throw new Error(e.message);
           rows = (data ?? []) as Array<{ id: string; name: string }>;
         } else {

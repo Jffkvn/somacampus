@@ -168,7 +168,7 @@ const TimetableManagementPage: React.FC<TimetableDraftPageProps> = ({ initialVie
         const [termsRes, yrRes, clsRes, subRes, empRes, prefList, policyList, pastTtRes, schemesRes, officialSubs] = await Promise.all([
           supabase.from('terms').select('id, name, academic_year_id, academic_years!inner(school_id)').eq('academic_years.school_id', sId).limit(1),
           supabase.from('academic_years').select('id, name').eq('school_id', sId).limit(1),
-          supabase.from('classes').select('id, name').eq('school_id', sId).order('name'),
+          supabase.from('classes').select('id, name').eq('school_id', sId).is('archived_at', null).order('name'),
           supabase.from('subjects').select('id, name').eq('school_id', sId).order('name'),
           supabase.from('employees').select('id, person_id, people(auth_user_id, first_name, last_name)').eq('school_id', sId),
           timetablePolicyService.getSubjectPreferences(sId),

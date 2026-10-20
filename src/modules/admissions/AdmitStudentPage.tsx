@@ -79,6 +79,7 @@ export const AdmitStudentPage: React.FC = () => {
           .from('classes')
           .select('id, name')
           .eq('school_id', effectiveSchoolId)
+          .is('archived_at', null)
           .order('name');
         setAvailableClasses(clsData || []);
 

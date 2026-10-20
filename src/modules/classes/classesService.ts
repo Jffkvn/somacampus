@@ -110,6 +110,7 @@ export const classesService = {
           .from('classes')
           .select('id, school_id, name, stage_level, created_at')
           .eq('school_id', schoolId)
+          .is('archived_at', null)
           .order('name'),
         supabase
           .from('streams')

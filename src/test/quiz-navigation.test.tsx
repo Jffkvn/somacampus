@@ -21,7 +21,7 @@ vi.mock('../modules/auth/identity', () => ({ resolveMyEmployeeId: vi.fn() }));
 vi.mock('../lib/supabase', () => ({ supabase: { from: (table: string) => {
   const data = table === 'classes' ? [{ id: 'class', name: 'Stage 5' }]
     : table === 'subjects' ? [{ id: 'subject', name: 'Science' }] : [];
-  const query: any = { select: () => query, eq: () => query, order: () => query,
+  const query: any = { select: () => query, eq: () => query, is: () => query, order: () => query,
     then: (resolve: any) => Promise.resolve({ data, error: null }).then(resolve) };
   return query;
 } } }));

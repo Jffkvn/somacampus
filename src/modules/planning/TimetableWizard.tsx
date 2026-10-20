@@ -69,7 +69,7 @@ export const TimetableWizard: React.FC<{ schoolId: string }> = ({ schoolId }) =>
       setError(null);
       const [yrRes, clsRes, subRes, empRes, offRes, allocRes] = await Promise.all([
         supabase.from('academic_years').select('id, name').eq('school_id', schoolId).order('is_current', { ascending: false }).limit(1),
-        supabase.from('classes').select('id, name').eq('school_id', schoolId).order('name'),
+        supabase.from('classes').select('id, name').eq('school_id', schoolId).is('archived_at', null).order('name'),
         supabase.from('subjects').select('id, name').eq('school_id', schoolId).order('name'),
         supabase.from('employees').select('id, people(first_name, last_name)').eq('school_id', schoolId),
         timetablePolicyService.getOfficialTeachingSubjects(schoolId),

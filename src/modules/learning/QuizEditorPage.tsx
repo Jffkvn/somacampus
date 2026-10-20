@@ -170,7 +170,7 @@ export const QuizEditorPage: React.FC = () => {
         // Scope classes & subjects based on role
         if (isLeadership) {
           const [clsRes, subRes] = await Promise.all([
-            supabase.from('classes').select('id, name, stage_level').eq('school_id', schoolId).order('name'),
+            supabase.from('classes').select('id, name, stage_level').eq('school_id', schoolId).is('archived_at', null).order('name'),
             supabase.from('subjects').select('id, name').eq('school_id', schoolId).order('name'),
           ]);
           setClasses((clsRes.data ?? []) as ClassOption[]);

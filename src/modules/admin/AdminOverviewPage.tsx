@@ -190,7 +190,8 @@ export const AdminOverviewPage: React.FC = () => {
         supabase
           .from('classes')
           .select('id', { count: 'exact', head: true })
-          .eq('school_id', effectiveSchoolId),
+          .eq('school_id', effectiveSchoolId)
+          .is('archived_at', null),
         supabase
           .from('admission_applications')
           .select('id', { count: 'exact', head: true })

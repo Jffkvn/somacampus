@@ -97,6 +97,7 @@ Rebuild Grace's Cambridge Centre test data so it behaves like a school in the ma
 ## Order of work
 
 1. Clean test school (classes, subjects, teachers, pupils), RAO records removed from the test database.
+   **Done 20 October 2026** with [the clean-up script](../../scripts/test-school/clean-grace-cambridge-centre.sql) and migration `20261020000003_class_archive.sql` (classes can be archived; class lists skip them), both applied to the test database and checked there. Classes were renamed, not replaced, so pupils, quizzes and marks kept their history. Every stream now has a class teacher and every primary subject a teacher. The RAO records are still in the test database, waiting for the owner's go-ahead (they only show inside RAO School, never in Grace's).
 2. Teacher profile: subjects ticked year by year.
 3. Classes → year → stream page: class teacher, pupils, subjects and their teachers; the teacher's profile shows what they are class teacher of and what they teach.
 4. Teacher forms (quizzes, homework, marks, lesson notes, register) read the one list; the timetable builder reads it too and only places lessons.
