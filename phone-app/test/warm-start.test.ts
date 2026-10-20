@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
-const findMyPupil = vi.fn(async () => ({ studentId: 'st1', schoolId: 's1', firstName: 'Amari' }));
-const listLearnerQuizzes = vi.fn(async () => []);
+const { findMyPupil, listLearnerQuizzes } = vi.hoisted(() => ({
+  findMyPupil: vi.fn(async () => ({ studentId: 'st1', schoolId: 's1', firstName: 'Amari' })),
+  listLearnerQuizzes: vi.fn(async () => []),
+}));
 vi.mock('@/modules/learning/pupilService', () => ({ pupilService: { findMyPupil } }));
 vi.mock('@/modules/learning/quizService', () => ({ quizService: { listLearnerQuizzes } }));
 vi.mock('@/modules/parent/parentService', () => ({ parentService: {} }));
