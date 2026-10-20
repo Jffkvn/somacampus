@@ -4,6 +4,8 @@ import { Bell, ChevronRight, KeyRound, LogOut } from 'lucide-react';
 import { useAuth } from '@/lib/authContext';
 import { displayUsername } from '@/lib/signInUsername';
 import { InstallCard } from '../InstallCard';
+import { PopupsSwitch } from '../PopupsCard';
+import { stopPopupsBeforeSignOut } from '../popups';
 import { clearFamilyData, selectChild, useChildren } from '../family';
 import { PageTitle, Panel, Section, childColour } from '../ui';
 
@@ -29,9 +31,11 @@ export const MePage: React.FC = () => {
     .join('');
 
   const [signingOut, setSigningOut] = useState(false);
-  const handleSignOut = () => {
+  const handleSignOut = async () => {
     if (signingOut) return;
     setSigningOut(true);
+    // A shared phone: whoever signs in next must not get this person's pop-ups.
+    await stopPopupsBeforeSignOut();
     clearFamilyData();
     void signOut();
     navigate('/login', { replace: true });
@@ -77,6 +81,7 @@ export const MePage: React.FC = () => {
       )}
 
       <Panel className="divide-y divide-line/60 py-1">
+        <PopupsSwitch />
         <Link to="/notifications/preferences" className="phone-press flex items-center gap-3 py-3">
           <span className="w-9 h-9 rounded-xl bg-[#FDE8DF] text-[#C94A1A] grid place-items-center">
             <Bell className="w-5 h-5" aria-hidden="true" />
@@ -106,7 +111,7 @@ export const MePage: React.FC = () => {
       <InstallCard />
 
       <button
-        onClick={handleSignOut}
+        onClick={() => void handleSignOut()}
         disabled={signingOut}
         className="phone-press w-full min-h-14 rounded-2xl bg-white text-critical-text font-bold flex items-center justify-center gap-2 shadow-[0_1px_2px_rgba(20,50,59,.05),0_10px_30px_rgba(20,50,59,.07)]"
       >

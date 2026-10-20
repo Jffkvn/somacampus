@@ -30,6 +30,43 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+// A phone pop-up from the school (sent by the send-push server function). Short words only.
+self.addEventListener('push', (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { body: event.data ? event.data.text() : '' };
+  }
+  event.waitUntil(
+    self.registration.showNotification(data.title || 'SomaCampus', {
+      body: data.body || 'You have a new notice.',
+      icon: '/icon_192.png',
+      badge: '/icon_192.png',
+      tag: data.tag || undefined,
+      data: { url: data.url || '/' },
+    }),
+  );
+});
+
+// Tapping a pop-up opens SomaCampus (the open window if there is one).
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = new URL((event.notification.data && event.notification.data.url) || '/', self.location.origin).href;
+  event.waitUntil(
+    (async () => {
+      const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      const open = windows.find((w) => w.url.startsWith(self.location.origin));
+      if (open) {
+        await open.focus();
+        if ('navigate' in open) await open.navigate(target).catch(() => undefined);
+        return;
+      }
+      await self.clients.openWindow(target);
+    })(),
+  );
+});
+
 self.addEventListener('message', (event) => {
   if (event.data === 'SKIP_WAITING') self.skipWaiting();
 });

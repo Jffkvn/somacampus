@@ -5,6 +5,7 @@ import { useAuth } from '@/lib/authContext';
 import { splitQuizzes, useLearnerQuizzes, useMyPupil, type LearnerQuiz } from '../family';
 import { ErrorNote, LoadingCards, PageTitle, Panel, Section, dayLabel } from '../ui';
 import { Owl } from '../Owl';
+import { PopupsCard } from '../PopupsCard';
 
 const CARD_COLOURS = ['#F26B3A', '#2E9D6A', '#0F6B6B', '#3E7CB1'];
 
@@ -55,6 +56,7 @@ export const PupilHome: React.FC = () => {
       )}
       {error && <ErrorNote>{error}</ErrorNote>}
       {loading && <LoadingCards count={2} />}
+      <PopupsCard />
 
       {toDo.length > 0 && (
         <Section title="Due soon">

@@ -426,3 +426,9 @@ verify_jwt = true
 [functions.family-accounts]
 enabled = true
 verify_jwt = true
+
+# Phone pop-ups: called by the database with a shared key (x-push-key), and by phones (GET) for
+# the public key, so it does not require a signed-in caller's token. See send-push/index.ts.
+[functions.send-push]
+enabled = true
+verify_jwt = false

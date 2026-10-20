@@ -11,7 +11,7 @@ import { applySchoolTheme, rememberBranding, rememberedBranding } from '../../li
 import { displayUsername } from '../../lib/signInUsername';
 import { useMyTeachingLevel } from '../../lib/useMyTeachingLevel';
 import { canAccessPath } from '../../lib/teacherPrivacy';
-import { OfflineStrip, PageLoadBoundary, PhoneShell, usePhoneLayout } from '@phone/index';
+import { OfflineStrip, PageLoadBoundary, PhoneShell, stopPopupsBeforeSignOut, usePhoneLayout } from '@phone/index';
 
 export const AppShell: React.FC = () => {
   const navigate = useNavigate();
@@ -58,7 +58,8 @@ export const AppShell: React.FC = () => {
     navigate(landing);
   };
 
-  const handleSignOut = () => {
+  const handleSignOut = async () => {
+    await stopPopupsBeforeSignOut();
     void signOut();
     navigate('/login');
   };

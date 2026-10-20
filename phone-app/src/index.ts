@@ -8,4 +8,5 @@ export { OpeningScreen } from './OpeningScreen';
 export { PhoneShell, prefetchFamilyScreens } from './PhoneShell';
 export { PhoneOr } from './PhoneOr';
 export { usePhoneLayout } from './usePhoneLayout';
+export { stopPopupsBeforeSignOut } from './popups';
 export { finishOpening, OPENING_MAX_MS } from './opening';

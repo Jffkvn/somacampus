@@ -15,6 +15,7 @@ import {
 import { useAuth } from '@/lib/authContext';
 import { greetFirstName, toLocalYYYYMMDD } from '@/modules/teacher/scheduleUtils';
 import { InstallCard } from '../InstallCard';
+import { PopupsCard } from '../PopupsCard';
 import { isDueAssignment, splitQuizzes, useChildOverview, useChildren, useLearnerQuizzes, useSchoolNews, useSelectedChild } from '../family';
 import { ChildSwitcher, ErrorNote, LoadingCards, PageTitle, Panel, Ring, Section, dayLabel, firstName, money } from '../ui';
 
@@ -189,6 +190,7 @@ export const ParentHome: React.FC = () => {
         </div>
       </Section>
 
+      <PopupsCard />
       <InstallCard />
     </div>
   );
