@@ -499,19 +499,17 @@ const subjBg={'s-coral':'var(--coral)','s-green':'var(--green)','s-sun':'var(--s
 /* ---------- screens ---------- */
 const V={
 signin(){
-  const r=S.signRole,lab={parent:['Phone number','0772 123456','phone','tel'],pupil:['Admission number','ADM-1043','id','text'],staff:['Email','name@school.ac.ug','mail','email']}[r];
   return `<div style="background:var(--teal);color:#fff;position:relative;overflow:hidden;padding:22px var(--gr) 62px var(--g);text-align:center">
    <span class="arc" style="width:260px;height:260px;left:-120px;top:-110px"></span><span class="arc" style="width:200px;height:200px;right:-90px;top:40px"></span>
    <div id="owlTarget" style="width:112px;height:112px;margin:0 auto;line-height:0" class="bob">${owl(112)}</div>
    <h1 style="font-size:26px;font-weight:800;margin-top:8px;letter-spacing:-.02em">Welcome to SomaCampus</h1>
    <p style="color:rgba(255,255,255,.8);font-size:14px;margin-top:4px">Teach. Manage. Grow.</p></div>
   <form id="signin" novalidate class="stagger" style="background:var(--bg);border-radius:30px 30px 0 0;margin-top:-34px;position:relative;padding:22px var(--gr) 30px var(--g);display:flex;flex-direction:column;gap:12px">
-   <div class="seg" role="tablist" aria-label="I am a">${[['parent','Parent'],['pupil','Pupil'],['staff','Staff']].map(([k,l])=>`<button type="button" role="tab" aria-selected="${r===k}" class="${r===k?'on':''}" data-act="signrole" data-r="${k}">${l}</button>`).join('')}<span class="thumb"></span></div>
-   <label class="field"><span class="fi">${ic(lab[2],20)}</span><input id="u" type="${lab[3]}" placeholder="${lab[1]}" autocomplete="username" aria-label="${lab[0]}"></label>
+   <label class="field"><span class="fi">${ic('user',20)}</span><input id="u" type="text" placeholder="Phone, admission number or email" autocomplete="username" autocapitalize="off" aria-label="Phone number, admission number or email"></label>
    <label class="field"><span class="fi">${ic('lock',20)}</span><input id="pw" type="${S.showPw?'text':'password'}" placeholder="Password" autocomplete="current-password" aria-label="Password"><button type="button" class="fi" data-act="showpw" aria-label="${S.showPw?'Hide':'Show'} password">${ic(S.showPw?'eyeoff':'eye',20)}</button></label>
    <div class="err" id="err" role="alert"></div>
    <button class="btn" type="submit">Sign in ${ic('right',20,2.4)}</button>
-   <p class="sub" style="text-align:center">Forgot your password? The school office can reset it.${r==='pupil'?' Your parent can reset it too.':''}</p>
+   <p class="sub" style="text-align:center">Forgot your password? The school office can reset it. Parents can reset their child's.</p>
    <div style="margin-top:6px"><div class="lab" style="text-align:center">Prototype: try it as</div><div class="rolebtns">${roleBtns()}</div></div>
   </form>`;
 },
@@ -755,9 +753,9 @@ const AFTER={
   const f=el.querySelector('#signin'),u=el.querySelector('#u'),err=el.querySelector('#err'),pw=el.querySelector('#pw');
   [u,pw].forEach(i=>i.addEventListener('input',()=>err.textContent=''));
   f.addEventListener('submit',e=>{e.preventDefault();
-   if(!u.value.trim()){err.textContent={parent:'Enter your phone number.',pupil:'Enter your admission number.',staff:'Enter your email.'}[S.signRole];u.focus();return}
+   if(!u.value.trim()){err.textContent='Enter your phone number, admission number or email.';u.focus();return}
    if(!pw.value){err.textContent='Enter your password.';pw.focus();return}
-   signIn(S.signRole==='staff'?'teacher':S.signRole)});
+   const v=u.value.trim();signIn(v.includes('@')?'teacher':/^\+?[\d\s-]{9,}$/.test(v)?'parent':'pupil')});
  },
  lesson(el){
   const inp=el.querySelector('#photo'),t=el.querySelector('#lt');
@@ -835,7 +833,6 @@ const A={
  close:()=>closeSheet(),
  kid:el=>{const i=+el.dataset.i;if(i===S.child)return;S.child=i;buzz();refresh()},
  as:el=>signIn(el.dataset.r),
- signrole:el=>{S.signRole=el.dataset.r;refresh()},
  showpw:()=>{S.showPw=!S.showPw;const u=$('#u'),p=$('#pw'),uv=u?u.value:'',pv=p?p.value:'';refresh();const n=screens.lastElementChild;n.querySelector('#u').value=uv;n.querySelector('#pw').value=pv},
  offline:()=>{S.offline=!S.offline;island(S.offline?'No signal':'Back online',S.offline?'nosig':'signal');chrome();if(S.role)refresh();if($('#overlay .sheet [data-act="offline"]'))A.demo();if(!S.offline)sendPending()},
  restart:()=>{closeSheet();S=fresh();boot()},

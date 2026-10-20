@@ -121,7 +121,7 @@ The owner tried a clickable prototype on 19 October and agreed the direction bel
 - **The owl is the mascot.** On the opening screen it pops in and flies up to the sign-in page. It blinks, its spark twinkles, it cheers when a pupil gets an answer right and frowns a little when they don't. It also appears on "All done" screens.
 - **Smooth movement:** new screens slide in from the right while the old one eases back; large page titles shrink into a see-through top bar as you scroll; buttons shrink slightly when pressed; panels rise from the bottom and close with a pull down; numbers count up and rings fill when a screen opens. Android phones give a tiny vibration on taps. Everything respects the phone's "reduce motion" setting.
 - **Short confirmations** ("Register sent · 24 present") appear in a small pill at the top of the screen, like the iPhone's Dynamic Island.
-- **Ideas taken from other school apps the owner shared:** colourful subject tiles and a month attendance calendar (School Desk); a friendly mascot and a Parent / Pupil / Staff switch with a school code at sign-in; overview tiles and a "Quick access" grid of icons (TechMinds).
+- **Ideas taken from other school apps the owner shared:** colourful subject tiles and a month attendance calendar (School Desk); a friendly mascot on the opening and sign-in screens; overview tiles and a "Quick access" grid of icons (TechMinds).
 
 ### Same place on every screen
 
@@ -139,7 +139,7 @@ Bottom tabs: **parents** Home, Homework, Fees, Me; **pupils** Home, Marks, Me; *
 
 ### Screens for each user
 
-- **Sign-in:** the owl on teal, then Parent / Pupil / Staff, phone number or admission number or email (the box changes with the choice), password with show/hide, and Sign in. Forgotten password: the office resets it; parents can reset their child's.
+- **Sign-in:** the owl on teal, then **one box for everyone**: "Phone, admission number or email", a password with show/hide, and Sign in. No Parent / Pupil / Staff choice (owner, 20 October): the account decides. A phone number opens the parent's app, an admission number the pupil's, an email the staff member's (the app already reads sign-ins this way). Forgotten password: the office resets it; parents can reset their child's.
 - **Parent:** "Good morning, Grace"; **school news first** (drawn pictures for events such as sports day and visiting day); the child switcher; today's status ("Amari is in school, arrived 7:41") with the term's attendance ring; tiles for homework due, fee balance, latest mark and messaging the class teacher; "Due soon" subject cards with "Start it with Amari"; a Quick access grid (homework, marks, attendance, fees, report card, timetable, calendar, messages); and the "Add SomaCampus to your home screen" card. Inside: an attendance month calendar (present, late, absent), marks with bars, the report card, today's timetable, the school calendar, messages with the class teacher, and fees (balance, charges, payments received with receipt numbers).
 - **Pupil:** the owl greets them in a speech bubble; stars this term; big colourful cards for what is due; the quiz shows one question at a time with large A/B/C answers, then a panel rises with the owl and the reason; confetti and stars at the end.
 - **Teacher:** "Slide to clock in"; a card for the lesson happening now (time used, what is next); quick buttons for register, record lesson, homework and alerts; the morning register (everyone starts present, one tap for P, A or L per pupil, totals at the top, Save at the bottom); the day's lessons on a timeline with "Note needed" where a record is missing; record lesson (how it went, a voice note with a live sound wave, a photo of notes, or typed words); homework with rings showing how many have finished.
@@ -163,6 +163,9 @@ New modules from the other future plans (SchoolPay payments, fee payment promise
 - **Each school keeps its own Supabase and its own hosted copy of the same code.** For local testing, run the same code twice on this computer, each pointing at its own free test database, with test school codes starting `SC-` (for example `SC-0001` and `SC-0002`). That proves two schools stay apart from the start.
 - **Working without signal: the morning register and lesson notes, both.** Quizzes need a connection.
 - **About 10–15 of 50 pilot parents use iPhones** (20–30%). The "Add SomaCampus to your home screen" help matters: pictures in the app, and a demonstration at a parents' meeting.
+- **Vercel's free plan for now.** Each school's copy is its own free Vercel project. Vercel's free plan is meant for non-commercial use, so check its terms again before schools start paying (see Keep in mind).
+- **Two test phones are available:** a low-cost Android phone and an iPhone.
+- **One sign-in box for everyone** (see [Screens for each user](#screens-for-each-user)).
 - **Get the store apps ready before any school asks** (see below), so that if a school asks, we only pay, submit and publish.
 
 ### Testing on phones while building locally
@@ -211,7 +214,7 @@ The phone app has its own folders, but stays one app with one set of features.
 - **The same code everywhere.** Every school's copy must run the same version, and every school database must have the same migrations, checked live per school. A small checklist per release keeps them in step.
 - **Movement must stay light.** Cheap Android phones can stutter on heavy animation. Keep animations short, test on a low-cost Android phone, and follow the phone's "reduce motion" setting.
 - **Offline saving must be honest.** The phone shows what is waiting to send. It never says "Saved" or "Submitted" before the server has accepted it. Quizzes are not done offline.
-- **Vercel's free plan is for non-commercial use.** A paid product needs Vercel Pro (already noted in the [notifications plan](../pupils-parents-and-notifications.md)). A PWA adds no extra cost to that.
+- **Vercel's free plan is for non-commercial use.** The owner is using it while building and testing (20 October). Before schools pay, check Vercel's terms; a paid product may need Vercel Pro (about US$20 a month, see the [notifications plan](../pupils-parents-and-notifications.md)). A PWA adds no extra cost either way.
 - **Store apps cost upkeep, not just fees.** Every Android or iPhone version change can need a new release. Apple's per-school account rule also means paperwork for each school.
 
 ## Questions for the owner
