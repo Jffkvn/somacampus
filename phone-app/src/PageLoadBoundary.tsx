@@ -42,8 +42,8 @@ class PageLoadError extends React.Component<{ children: React.ReactNode }, State
   }
 }
 
-export const PageLoadBoundary: React.FC<{ children: React.ReactNode; resetKey: string }> = ({ children, resetKey }) => (
+export const PageLoadBoundary: React.FC<{ children: React.ReactNode; resetKey: string; fallback?: React.ReactNode }> = ({ children, resetKey, fallback }) => (
   <PageLoadError key={resetKey}>
-    <Suspense fallback={<LoadingState label="Opening..." />}>{children}</Suspense>
+    <Suspense fallback={fallback ?? <LoadingState label="Opening..." />}>{children}</Suspense>
   </PageLoadError>
 );

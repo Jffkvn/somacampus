@@ -2,28 +2,15 @@
  * P2A-1 student quiz taker — deterministic keys only (never AI scores).
  * Draft autosave → submit → score from submit_learning_quiz_attempt.
  */
-import React, { useEffect, useMemo, useState } from 'react';
+import React from 'react';
 import { MathText } from '../../components/ui/MathText';
-import { useUnsavedChangesGuard } from '../../lib/useUnsavedChangesGuard';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { StatusPill } from '../../components/ui/StatusPill';
 import { AlertCircle, CheckCircle2, ListChecks } from 'lucide-react';
-import { quizService, type LearningQuiz, type QuizAttempt } from './quizService';
+import { useQuizAttempt } from './useQuizAttempt';
 import { QuizAnswersReview } from './QuizAnswersReview';
-import {
-  isPassing,
-  remainingSeconds,
-  formatClock,
-  shuffleOrder,
-  type QuizAnswers,
-  type QuizQuestion,
-} from './quizDomain';
-
-interface QuizPack {
-  quiz: LearningQuiz;
-  items: Array<{ question: QuizQuestion; marks: number; sortOrder: number }>;
-}
+import { formatClock } from './quizDomain';
 
 export interface StudentQuizPanelProps {
   schoolId: string;
@@ -48,232 +35,10 @@ export const StudentQuizPanel: React.FC<StudentQuizPanelProps> = ({
   onDirtyChange,
   forChild = false,
 }) => {
-  const [pack, setPack] = useState<QuizPack | null>(null);
-  const [attempt, setAttempt] = useState<QuizAttempt | null>(null);
-  const [answers, setAnswers] = useState<QuizAnswers>({});
-  const [error, setError] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isSaving, setIsSaving] = useState(false);
-  const [result, setResult] = useState<{
-    score: number;
-    maxScore: number;
-    passed: boolean;
-    isPendingRelease?: boolean;
-    releaseDate?: string | null;
-  } | null>(null);
-  const [clockLeft, setClockLeft] = useState<number | null>(null);
-  const [isDirty, setIsDirty] = useState(false);
-
-  useEffect(() => {
-    onDirtyChange?.(isDirty);
-  }, [isDirty, onDirtyChange]);
-
-  useUnsavedChangesGuard(isDirty && !result, 'You have unsaved answers. Discard and leave?');
-
-  useEffect(() => {
-    if (!attempt?.expiresAt || result) return;
-    const tick = () => setClockLeft(remainingSeconds(attempt.expiresAt));
-    tick();
-    const t = window.setInterval(tick, 1000);
-    return () => window.clearInterval(t);
-  }, [attempt?.expiresAt, result]);
-
-  useEffect(() => {
-    (async () => {
-      try {
-        setIsLoading(true);
-        setError(null);
-
-        // 1. Establish attempt: fetch requested attempt ID or latest attempt without passing studentId as attemptId
-        let existing = await quizService.getLearnerQuizAttempt(quizId, attemptId, forChild ? studentId : undefined);
-        if (!existing) {
-          // No attempt exists yet for this learner; start attempt #1
-          existing = await quizService.startOrResumeAttempt({ schoolId, quizId, studentId, forChild });
-        }
-        setAttempt(existing);
-
-        // 2. Fetch quiz and questions pack
-        const p = await quizService.getQuizWithQuestions(quizId);
-        if (!p) {
-          setError('This quiz is not available.');
-          return;
-        }
-        setPack(p);
-
-        // 3. Restore answers: check sessionStorage for draft attempts, then fallback to attempt.answers
-        let initialAnswers = existing.answers ?? {};
-        let hasRestoredCached = false;
-        if (existing.state === 'draft') {
-          try {
-            const cached = sessionStorage.getItem(`quiz_draft_${existing.id}`);
-            if (cached) {
-              const parsed = JSON.parse(cached);
-              if (parsed && typeof parsed === 'object' && Object.keys(parsed).length > 0) {
-                initialAnswers = { ...initialAnswers, ...parsed };
-                hasRestoredCached = true;
-              }
-            }
-          } catch {
-            // ignore parsing error
-          }
-        }
-        setAnswers(initialAnswers);
-        if (hasRestoredCached) {
-          setIsDirty(true);
-          onDirtyChange?.(true);
-        }
-
-        if (existing.state === 'scored') {
-          const isReleased =
-            existing.score != null &&
-            (!p.quiz.releaseResultsAt || new Date(p.quiz.releaseResultsAt).getTime() <= Date.now());
-          setResult({
-            score: isReleased ? (existing.score ?? 0) : -1,
-            maxScore: isReleased ? (existing.maxScore ?? 0) : 0,
-            passed: isReleased ? isPassing(existing.score ?? 0, p.quiz.passMark) : false,
-            isPendingRelease: !isReleased,
-            releaseDate: p.quiz.releaseResultsAt,
-          });
-        }
-      } catch (err: any) {
-        console.error('Quiz load failed:', err);
-        setError(err?.message ?? 'We could not load this quiz. Please try again later.');
-      } finally {
-        setIsLoading(false);
-      }
-    })();
-  }, [schoolId, studentId, quizId, attemptId]);
-
-  const handleRetake = async () => {
-    if (!pack || !attempt) return;
-    const allowRetakes = pack.quiz.allowRetakes !== false;
-    const maxAttempts = pack.quiz.maxAttempts || 1;
-    if (!allowRetakes || attempt.attemptNo >= maxAttempts) {
-      setError('Retakes are not permitted or attempts have been exhausted for this quiz.');
-      return;
-    }
-    try {
-      setIsSaving(true);
-      setError(null);
-      if (attempt?.id) {
-        try {
-          sessionStorage.removeItem(`quiz_draft_${attempt.id}`);
-        } catch {
-          // ignore
-        }
-      }
-      const newAttempt = await quizService.startOrResumeAttempt({ schoolId, quizId, studentId, forChild });
-      setAttempt(newAttempt);
-      setAnswers({});
-      setIsDirty(false);
-      onDirtyChange?.(false);
-      setResult(null);
-    } catch (err: any) {
-      console.error('Quiz retake failed:', err);
-      setError(err?.message ?? 'Could not start new attempt.');
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
-  const displayItems = useMemo(() => {
-    if (!pack) return [];
-    const seed = (attempt?.id ?? pack.quiz.id)
-      .split('')
-      .reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
-    let items = pack.items;
-    if (pack.quiz.shuffleQuestions) items = shuffleOrder(items, seed);
-    return items.map((item) => {
-      if (!pack.quiz.shuffleOptions || !Array.isArray(item.question.options)) return item;
-      const opts = shuffleOrder(item.question.options as any[], seed + item.question.id.length);
-      return { ...item, question: { ...item.question, options: opts } };
-    });
-  }, [pack, attempt?.id]);
-
-  // One question at a time, with Back and Next: easier for a child on a phone.
-  const [current, setCurrent] = useState(0);
-  useEffect(() => { setCurrent(0); }, [attempt?.id]);
-  const isAnswered = (questionId: string) => {
-    const a = answers[questionId];
-    if (!a) return false;
-    return Boolean(a.optionId || a.option_id || typeof a.value === 'boolean' || (a.text ?? '').trim() || (a.pairs ?? []).length);
-  };
-
-  const setAnswer = (questionId: string, patch: QuizAnswers[string]) => {
-    setIsDirty(true);
-    setAnswers((prev) => {
-      const next = { ...prev, [questionId]: { ...prev[questionId], ...patch } };
-      if (attempt?.id) {
-        try {
-          sessionStorage.setItem(`quiz_draft_${attempt.id}`, JSON.stringify(next));
-        } catch {
-          // ignore storage error
-        }
-      }
-      return next;
-    });
-  };
-
-  const saveDraft = async () => {
-    if (!attempt) return;
-    setIsSaving(true);
-    setError(null);
-    try {
-      await quizService.saveDraft(attempt.id, answers);
-      setIsDirty(false);
-      try {
-        sessionStorage.removeItem(`quiz_draft_${attempt.id}`);
-      } catch {
-        // ignore storage error
-      }
-    } catch (err: any) {
-      console.error('Quiz save draft failed:', err);
-      setError(err?.message ?? 'Could not save draft. Your answers remain unsaved on the server.');
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
-  const submit = async () => {
-    if (!attempt || !pack) return;
-    const missing = displayItems.map((item, i) => (isAnswered(item.question.id) ? null : i + 1)).filter((n): n is number => n !== null);
-    if (missing.length && !window.confirm(`You have not answered question${missing.length === 1 ? '' : 's'} ${missing.join(', ')}. Hand in anyway?`)) {
-      setCurrent(missing[0] - 1);
-      return;
-    }
-    setIsSaving(true);
-    setError(null);
-    try {
-      const scored = await quizService.submitAttempt(attempt.id, answers, forChild ? studentId : undefined);
-      setAttempt(scored);
-      setIsDirty(false);
-      try {
-        sessionStorage.removeItem(`quiz_draft_${attempt.id}`);
-      } catch {
-        // ignore storage error
-      }
-      const isReleased =
-        scored.score != null &&
-        (!pack.quiz.releaseResultsAt || new Date(pack.quiz.releaseResultsAt).getTime() <= Date.now());
-      setResult({
-        score: isReleased ? (scored.score ?? 0) : -1,
-        maxScore: isReleased ? (scored.maxScore ?? 0) : 0,
-        passed: isReleased ? isPassing(scored.score ?? 0, pack.quiz.passMark) : false,
-        isPendingRelease: !isReleased,
-        releaseDate: pack.quiz.releaseResultsAt,
-      });
-    } catch (err: any) {
-      console.error('Quiz submit failed:', err);
-      const raw = String(err?.message ?? '');
-      setError(
-        /already submitted|max_attempts|permission/i.test(raw)
-          ? raw
-          : 'Submission failed. Your answers are retained on this device. Please check your connection and retry.',
-      );
-    } finally {
-      setIsSaving(false);
-    }
-  };
+  const {
+    pack, attempt, answers, error, isLoading, isSaving, result, clockLeft,
+    displayItems, current, setCurrent, isAnswered, setAnswer, saveDraft, submit, handleRetake,
+  } = useQuizAttempt({ schoolId, studentId, quizId, attemptId, onDirtyChange, forChild });
 
   if (isLoading) {
     return (

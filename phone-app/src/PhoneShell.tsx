@@ -5,6 +5,7 @@ import type { UserRole } from '@/config/permissions';
 import { NotificationBell } from '@/components/layout/NotificationBell';
 import { OfflineStrip } from './OfflineStrip';
 import { PageLoadBoundary } from './PageLoadBoundary';
+import { LoadingCards } from './ui';
 import './phone.css';
 
 interface Tab {
@@ -31,6 +32,12 @@ export const PHONE_TABS: Partial<Record<UserRole, Tab[]>> = {
   ],
 };
 
+/** Screens downloaded quietly once the app is open, so tapping a tab or a quiz is quick. */
+const PREFETCH: Partial<Record<UserRole, Array<() => Promise<unknown>>>> = {
+  parent: [() => import('./screens/ParentHome'), () => import('./screens/ParentHomework'), () => import('./screens/ParentFees'), () => import('./screens/ParentAttendance'), () => import('./screens/MePage'), () => import('./screens/QuizScreen')],
+  student: [() => import('./screens/PupilScreens'), () => import('./screens/MePage'), () => import('./screens/QuizScreen')],
+};
+
 /** Full-screen pages: no tab bar (a quiz needs the whole screen). */
 const FULL_SCREEN = [/^\/student\/quiz\//, /^\/parent\/quiz\//];
 
@@ -47,6 +54,11 @@ export const PhoneShell: React.FC<{ role: UserRole; schoolName: string | null }>
     window.scrollTo({ top: 0 });
     setScrolled(false);
   }, [pathname]);
+
+  useEffect(() => {
+    const later = window.setTimeout(() => PREFETCH[role]?.forEach((load) => void load().catch(() => undefined)), 1500);
+    return () => window.clearTimeout(later);
+  }, [role]);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -82,7 +94,7 @@ export const PhoneShell: React.FC<{ role: UserRole; schoolName: string | null }>
       </header>
 
       <main className="px-4 pt-1" style={{ paddingBottom: fullScreen ? '2rem' : 'calc(7.5rem + env(safe-area-inset-bottom, 0px))' }}>
-        <PageLoadBoundary resetKey={pathname}>
+        <PageLoadBoundary resetKey={pathname} fallback={<LoadingCards />}>
           <Outlet context={{ currentRole: role }} />
         </PageLoadBoundary>
       </main>

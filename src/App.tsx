@@ -64,6 +64,7 @@ const PhoneParentAttendance = lazyPage(() => import('@phone/screens/ParentAttend
 const PhonePupilHome = lazyPage(() => import('@phone/screens/PupilScreens'), 'PupilHome');
 const PhonePupilMarks = lazyPage(() => import('@phone/screens/PupilScreens'), 'PupilMarks');
 const PhoneMePage = lazyPage(() => import('@phone/screens/MePage'), 'MePage');
+const PhoneQuiz = lazyPage(() => import('@phone/screens/QuizScreen'), 'QuizScreen');
 const ParentHomePage = lazyPage(() => import('./modules/parent/ParentHomePage'), 'ParentHomePage');
 const StudentOnlineHomePage = lazyPage(() => import('./modules/online/StudentOnlineHomePage'), 'StudentOnlineHomePage');
 const StudentQuizPage = lazyPage(() => import('./modules/learning/StudentQuizPage'), 'StudentQuizPage');
@@ -572,7 +573,7 @@ const appRouter = createBrowserRouter(createRoutesFromElements(
             path="parent/quiz/:studentId/:quizId"
             element={
               <RequireAccess path="/parent/home">
-                <ParentChildQuizPage />
+                <PhoneOr phone={<PhoneQuiz forChild />} desktop={<ParentChildQuizPage />} />
               </RequireAccess>
             }
           />
@@ -596,7 +597,7 @@ const appRouter = createBrowserRouter(createRoutesFromElements(
             path="student/quiz/:quizId"
             element={
               <RequireAccess path="/student/home">
-                <StudentQuizPage />
+                <PhoneOr phone={<PhoneQuiz />} desktop={<StudentQuizPage />} />
               </RequireAccess>
             }
           />
