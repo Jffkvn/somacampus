@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { CheckCircle2, Clock, PlayCircle } from 'lucide-react';
 import { LoadingState } from '../../components/ui/LoadingState';
 import { useAuth } from '../../lib/authContext';
-import { supabase } from '../../lib/supabase';
+import { pupilService } from './pupilService';
 import { quizService } from './quizService';
 import { InstallCard } from '@phone/index';
 
@@ -34,13 +34,10 @@ export const PupilHomePage: React.FC = () => {
     (async () => {
       try {
         if (!schoolId || !user?.id) throw new Error('Please sign in again.');
-        const { data, error: e } = await supabase.from('students')
-          .select('id, person:people!inner(first_name, auth_user_id)').eq('person.auth_user_id', user.id).maybeSingle();
-        if (e || !data) throw new Error('Your pupil record was not found. Ask your class teacher.');
-        const person = Array.isArray((data as any).person) ? (data as any).person[0] : (data as any).person;
-        const list = await quizService.listLearnerQuizzes(schoolId, (data as any).id);
+        const me = await pupilService.findMyPupil(user.id);
+        const list = await quizService.listLearnerQuizzes(schoolId, me.studentId);
         if (!active) return;
-        setFirstName(person?.first_name ?? '');
+        setFirstName(me.firstName);
         setItems(list);
       } catch (err) {
         if (active) setError(err instanceof Error ? err.message : 'Your homework could not be loaded. Try again.');

@@ -10,7 +10,7 @@ import { canAccessPath } from './lib/teacherPrivacy';
 import { getRoleLandingRoute } from './config/permissions';
 import { ChangePasswordPage } from './modules/auth/ChangePasswordPage';
 import { mustChangePassword } from './modules/staff/staffAccountService';
-import { OpeningScreen, UpdatePrompt } from '@phone/index';
+import { OpeningScreen, PhoneOr, UpdatePrompt } from '@phone/index';
 
 /**
  * Each page downloads only when someone opens it, so a parent on a phone does not
@@ -56,6 +56,14 @@ const ActivitiesPage = lazyPage(() => import('./modules/activities/ActivitiesPag
 const AnnouncementsPage = lazyPage(() => import('./modules/communication/AnnouncementsPage'), 'AnnouncementsPage');
 const MessagesPage = lazyPage(() => import('./modules/communication/MessagesPage'), 'MessagesPage');
 const NotificationPreferencesPage = lazyPage(() => import('./modules/notifications/NotificationPreferencesPage'), 'NotificationPreferencesPage');
+// Phone app screens (phone-app/src/screens): same data and access rules, phone layout.
+const PhoneParentHome = lazyPage(() => import('@phone/screens/ParentHome'), 'ParentHome');
+const PhoneParentHomework = lazyPage(() => import('@phone/screens/ParentHomework'), 'ParentHomework');
+const PhoneParentFees = lazyPage(() => import('@phone/screens/ParentFees'), 'ParentFees');
+const PhoneParentAttendance = lazyPage(() => import('@phone/screens/ParentAttendance'), 'ParentAttendance');
+const PhonePupilHome = lazyPage(() => import('@phone/screens/PupilScreens'), 'PupilHome');
+const PhonePupilMarks = lazyPage(() => import('@phone/screens/PupilScreens'), 'PupilMarks');
+const PhoneMePage = lazyPage(() => import('@phone/screens/MePage'), 'MePage');
 const ParentHomePage = lazyPage(() => import('./modules/parent/ParentHomePage'), 'ParentHomePage');
 const StudentOnlineHomePage = lazyPage(() => import('./modules/online/StudentOnlineHomePage'), 'StudentOnlineHomePage');
 const StudentQuizPage = lazyPage(() => import('./modules/learning/StudentQuizPage'), 'StudentQuizPage');
@@ -544,7 +552,7 @@ const appRouter = createBrowserRouter(createRoutesFromElements(
             path="parent/home"
             element={
               <RequireAccess path="/parent/home">
-                <ParentHomePage />
+                <PhoneOr phone={<PhoneParentHome />} desktop={<ParentHomePage />} />
               </RequireAccess>
             }
           />
@@ -573,10 +581,16 @@ const appRouter = createBrowserRouter(createRoutesFromElements(
             path="student/today"
             element={
               <RequireAccess path="/student/home">
-                <PupilHomePage />
+                <PhoneOr phone={<PhonePupilHome />} desktop={<PupilHomePage />} />
               </RequireAccess>
             }
           />
+          {/* Phone app screens for families (also open centred on a computer). */}
+          <Route path="parent/homework" element={<RequireAccess path="/parent/homework"><PhoneOr phone={<PhoneParentHomework />} /></RequireAccess>} />
+          <Route path="parent/fees" element={<RequireAccess path="/parent/fees"><PhoneOr phone={<PhoneParentFees />} /></RequireAccess>} />
+          <Route path="parent/attendance" element={<RequireAccess path="/parent/attendance"><PhoneOr phone={<PhoneParentAttendance />} /></RequireAccess>} />
+          <Route path="student/marks" element={<RequireAccess path="/student/marks"><PhoneOr phone={<PhonePupilMarks />} /></RequireAccess>} />
+          <Route path="me" element={<PhoneOr phone={<PhoneMePage />} />} />
           {/* P2A-1 deterministic quiz taker */}
           <Route
             path="student/quiz/:quizId"

@@ -5,4 +5,7 @@ export { UpdatePrompt } from './UpdatePrompt';
 export { InstallCard } from './InstallCard';
 export { PageLoadBoundary } from './PageLoadBoundary';
 export { OpeningScreen } from './OpeningScreen';
+export { PhoneShell } from './PhoneShell';
+export { PhoneOr } from './PhoneOr';
+export { usePhoneLayout } from './usePhoneLayout';
 export { finishOpening, OPENING_MAX_MS } from './opening';
