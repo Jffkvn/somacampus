@@ -58,8 +58,8 @@ All three use the same Supabase database, the same sign-ins and the same access 
 | Pop-ups on iPhone | Only after "Add to Home Screen", on iOS 16.4 or newer, in Safari. Works, but less reliable than Android, and few parents find the step on their own. | Yes, like any app. | Yes. |
 | Poor connections | The app opens offline. It can show what was last loaded and hold registers and lesson notes on the phone until there is a signal. | Same as (a). | Same, with more work. |
 | Camera and voice | Already works. | Works, with native camera plugins if wanted. | Must be rebuilt. |
-| Name and logo | SomaCampus name, owl icon and colours for every school (owner's choice, 19 October). Each school's own hosted copy is installed from that school's web address, which already picks its database. | A per-school store listing, or one shared "SomaCampus" listing that asks for a school code at first sign-in. | Same as (b). |
-| One listing or many | Nothing to list. Each school's hosted copy is its own installable app. | Apple rule 4.2.6: a per-school app must be published from **the school's own Apple developer account** (an organisation account needs a D-U-N-S number). One shared SomaCampus listing avoids that, but then needs the school code. | Same as (b). |
+| Name and logo | SomaCampus name, owl icon and colours for every school (owner's choice, 19 October). Each school's own hosted copy is installed from that school's web address, which already picks its database. | Each school's store app is built from that school's copy. | Same as (b). |
+| One listing or many | Nothing to list. Each school's hosted copy is its own installable app. | Apple rule 4.2.6: a per-school app must be published from **the school's own Apple developer account** (an organisation account needs a D-U-N-S number). | Same as (b). |
 | How updates reach people | On next open, the same as the website today. | Web code: through the website or a live-update service. Native changes: a new store release and review. | A store release, or an Expo update for small changes. |
 
 **A middle step for Android only.** A PWA can also go into the Google Play Store as a thin wrapper (a "Trusted Web Activity", made with Google's Bubblewrap or Microsoft's PWABuilder). It costs US$25 once. The app is still the school's website, so it updates instantly. It needs a small file on the school's site that proves the site and the app belong together. Use it only if a school specifically wants "an app in the Play Store".
@@ -70,7 +70,7 @@ All three use the same Supabase database, the same sign-ins and the same access 
 - Each school's copy has its own web address, with that school's database address built in. The address is what the parent or teacher installs, so the installed app always opens the right school. No school code and no lookup are needed, and no list of schools exists anywhere.
 - Every copy looks the same: SomaCampus name, owl icon and colours. The sign-in slip carries the school's web address and a QR code.
 - Updates: the same code is published to every school's copy. Each copy updates on its own, and each school's database gets the same migrations, checked live per school.
-- The prototype showed a school-code box at sign-in. **The web app does not need it.** A school code is only needed if we ever publish one shared SomaCampus app in the stores, which would then look up the school's database address from the code (see [Store apps](#store-apps-ready-before-a-school-asks)).
+- The prototype showed a school-code box at sign-in. **It is not needed:** each school's copy, web or store, already knows its own database.
 
 ## Recommendation: an installable web app, in four steps
 
@@ -101,6 +101,13 @@ One codebase, one set of features, one database per school. Phones get **phone l
 
 **Step 5. Every other module**
 - Give the rest of the modules their phone layouts, group by group (see [Every module on the phone](#every-module-on-the-phone)).
+
+**Database additions come with the step that needs them,** never ahead of it. Each is small and only adds:
+- Step 1 (installable app, smaller download, offline messages): none.
+- Step 3 (phone pop-ups): a table for each phone that allowed notifications, and "push" added to the notification channels.
+- Step 4 (register and lesson notes without signal): an ID and a "tapped at" time on each saved item, so a resend is saved once and the server can say "already taken by the office".
+- Optional, school news pictures: one extra field on announcements, using the existing file storage.
+Each is applied to the school's live database and checked there before the step counts as done.
 
 **Alongside, published only when a school asks:** Android and iPhone store versions with Capacitor, built and tested on our own phones from the start (see [Store apps, ready before a school asks](#store-apps-ready-before-a-school-asks)). A separate React Native app is not recommended: it splits the work in two, and features would drift apart.
 
@@ -160,7 +167,7 @@ New modules from the other future plans (SchoolPay payments, fee payment promise
 
 - **Build from `main`.** `main` is the real app. The RAO School demo stays on its own branch (`demo/rao-school`) for showcasing and is not built on.
 - **Build and test on this computer first; host later.** No domain is bought yet. (A paid Vercel plan and the app's web address come when it goes live.)
-- **Each school keeps its own Supabase and its own hosted copy of the same code.** For local testing, run the same code twice on this computer, each pointing at its own free test database, with test school codes starting `SC-` (for example `SC-0001` and `SC-0002`). That proves two schools stay apart from the start.
+- **We are building a template for one standalone school** (owner, 20 October). SomaCampus is built and tested for one school. When another school joins, everything is copied from this master: the code, a new Supabase project, its own hosting. There is no link between schools, so nothing in the app looks up or lists schools. For local testing, one copy on this computer and one free test database are enough.
 - **Working without signal: the morning register and lesson notes, both.** Quizzes need a connection.
 - **About 10–15 of 50 pilot parents use iPhones** (20–30%). The "Add SomaCampus to your home screen" help matters: pictures in the app, and a demonstration at a parents' meeting.
 - **Vercel's free plan for now.** Each school's copy is its own free Vercel project. Vercel's free plan is meant for non-commercial use, so check its terms again before schools start paying (see Keep in mind).
@@ -180,7 +187,7 @@ The plan is still: installable web app first. Alongside it, keep store versions 
 - **Android, free for testing:** build the app file (APK) and install it on test phones by allowing "Install unknown apps" for the browser or file manager. No Google account fee is needed for this. Phones will warn that the app is from an unknown source; that is expected for testing.
 - **iPhone, free for testing:** this Mac with Xcode can install the app on our own iPhone using a free Apple ID. Apps installed this way stop opening after 7 days and need reinstalling. Sharing with other testers (TestFlight) and publishing need the paid Apple Developer Program (US$99 a year).
 - **Start the slow paperwork early:** an organisation account on Google Play (US$25 once) and Apple (US$99 a year) both need a free D-U-N-S number for the company, which can take a few weeks. A Google organisation account also skips the "12 testers for 14 days" rule that new personal accounts have.
-- **Which database a store app opens:** a per-school listing is built from that school's copy, so it opens that school's database. One shared SomaCampus listing would instead ask for a school code at first sign-in.
+- **Which database a store app opens:** each school's store app is built from that school's copy, so it opens that school's database. There is no shared SomaCampus listing across schools.
 - **When a school asks:** pay for the account (if not already), submit, and wait for review (Apple usually takes a few days).
 
 ### Working without signal (register and lesson notes only)
@@ -211,7 +218,7 @@ The phone app has its own folders, but stays one app with one set of features.
 - **Shared phones.** A child often uses the parent's phone. The parent's view is not stored on the phone, signing out clears what the app saved, and pop-ups never show marks, fees or teachers' notes. Payroll and pay amounts are never stored on a phone.
 - **Old phones and small storage.** Keep the download small (step 1) and the offline store small. Older browsers (such as Opera Mini or old Android browsers) may not install the app or show pop-ups. The website still works there.
 - **Stale versions.** A service worker can keep an old version running after an update. The "new version ready" prompt and careful caching rules prevent this. Test after every release.
-- **The same code everywhere.** Every school's copy must run the same version, and every school database must have the same migrations, checked live per school. A small checklist per release keeps them in step.
+- **The same code everywhere.** Every school's copy must run the same version, and every school database must have the same migrations, checked live per school. When a new school is copied from the master, it starts on the latest version. A small checklist per release keeps existing schools in step.
 - **Movement must stay light.** Cheap Android phones can stutter on heavy animation. Keep animations short, test on a low-cost Android phone, and follow the phone's "reduce motion" setting.
 - **Offline saving must be honest.** The phone shows what is waiting to send. It never says "Saved" or "Submitted" before the server has accepted it. Quizzes are not done offline.
 - **Vercel's free plan is for non-commercial use.** The owner is using it while building and testing (20 October). Before schools pay, check Vercel's terms; a paid product may need Vercel Pro (about US$20 a month, see the [notifications plan](../pupils-parents-and-notifications.md)). A PWA adds no extra cost either way.
@@ -225,7 +232,7 @@ Agreed on 20 October 2026: see [Owner's decisions](#owners-decisions-20-october-
 
 Still open:
 1. The web address pattern for schools' copies when they go live (for example `gcc.somacampus.app`, or the school's own domain).
-2. If a school wants a store app: its own listing (built from its copy; the school opens its own Apple and Google accounts), or one shared SomaCampus listing that asks for a school code at first sign-in?
+2. If a school wants a store app: published under SomaCampus's developer accounts, or under the school's own (Apple's rule 4.2.6 may require the school's own account for an app made for one school)?
 3. On shared phones, the prototype forgets everything on sign-out (safer, but slower on the next sign-in). Keep that?
 
 ## Sources (read 19 October 2026)
