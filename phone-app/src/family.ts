@@ -9,6 +9,8 @@ import { quizService } from '@/modules/learning/quizService';
 import { pupilService, type MyPupil } from '@/modules/learning/pupilService';
 import { announcementService, type Announcement } from '@/modules/communication/announcementService';
 import type { ParentChildOverview, ParentChildSummary } from '@/types/domain';
+import { SIGNED_IN_EVENT } from '@/lib/authEvents';
+import { PUPIL_EMAIL_DOMAIN } from '@/lib/signInUsername';
 
 export type LearnerQuiz = Awaited<ReturnType<typeof quizService.listLearnerQuizzes>>[number];
 
@@ -73,15 +75,38 @@ export const useChildOverview = (schoolId: string | null, studentId: string | nu
 export const useLearnerQuizzes = (schoolId: string | null, studentId: string | null) =>
   useLoad<LearnerQuiz[]>(
     schoolId && studentId && `quizzes:${schoolId}:${studentId}`,
-    () => quizService.listLearnerQuizzes(schoolId!, studentId!),
+    () => loadQuizzes(schoolId!, studentId!),
     'Homework could not be loaded. Check your signal and try again.',
   );
 
 export const useSchoolNews = (schoolId: string | null) =>
   useLoad<Announcement[]>(schoolId && `news:${schoolId}`, () => announcementService.getAnnouncements(schoolId!), 'School news could not be loaded.');
 
+const loadMyPupil = (userId: string) => cached(`pupil:${userId}`, () => pupilService.findMyPupil(userId));
+const loadQuizzes = (schoolId: string, studentId: string) =>
+  cached(`quizzes:${schoolId}:${studentId}`, () => quizService.listLearnerQuizzes(schoolId, studentId));
+
 export const useMyPupil = (userId: string | null) =>
-  useLoad<MyPupil>(userId && `pupil:${userId}`, () => pupilService.findMyPupil(userId!), 'Your pupil record was not found. Ask your class teacher.');
+  useLoad<MyPupil>(userId && `pupil:${userId}`, () => loadMyPupil(userId!), 'Your pupil record was not found. Ask your class teacher.');
+
+/**
+ * As soon as a pupil's sign-in is accepted, start loading their record and quizzes, while the
+ * app is still checking their role, so their home page is ready sooner. Results land in the
+ * same one-minute store the screens read from.
+ */
+export function warmPupilHome(userId: string, email: string): void {
+  if (!email.endsWith(`@${PUPIL_EMAIL_DOMAIN}`)) return;
+  loadMyPupil(userId)
+    .then((me) => (me.schoolId ? loadQuizzes(me.schoolId, me.studentId) : undefined))
+    .catch(() => undefined);
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener(SIGNED_IN_EVENT, (event) => {
+    const detail = (event as CustomEvent<{ userId: string; email: string }>).detail;
+    if (detail?.userId) warmPupilHome(detail.userId, detail.email);
+  });
+}
 
 /* ---- which child a parent is looking at, shared by all tabs ---- */
 const SELECTED_KEY = 'somacampus.phone.child';

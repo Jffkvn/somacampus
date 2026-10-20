@@ -546,44 +546,39 @@ export const quizService = {
     attempt?: QuizAttempt | null;
   }>> {
     if (isMockEnv()) return [];
-    const { data: quizzes, error } = await supabase
-      .from('learning_quizzes')
-      .select(`
+    // The quiz list, the pupil's attempts and their released marks load at the same time
+    // (one wait instead of two on a phone). Attempts and marks are the pupil's own.
+    const [quizRes, atts, res] = await Promise.all([
+      supabase
+        .from('learning_quizzes')
+        .select(`
         *,
         classes(name),
         subjects(name),
         online_offerings(title),
         items:learning_quiz_items(marks)
       `)
-      .eq('school_id', schoolId)
-      .eq('is_published', true)
-      .order('created_at', { ascending: false });
-    if (error) throw new Error(`quiz.listLearnerQuizzes: ${error.message}`);
-
-    const quizIds = (quizzes ?? []).map((q: any) => q.id);
-    // Attempts and released results only need the quiz list, so they load together.
-    let studentAttempts: any[] = [];
-    let releasedResults: any[] = [];
-    if (quizIds.length > 0) {
-      const [atts, res] = await Promise.all([
-        supabase
-          .from('learning_quiz_attempts')
-          .select('id, quiz_id, student_id, attempt_no, state, answers, expires_at, started_at, submitted_at')
-          .in('quiz_id', quizIds)
-          .eq('student_id', studentId)
-          .order('attempt_no', { ascending: false }),
-        supabase
-          .from('learning_results')
-          .select('id, quiz_id, attempt_id, score, max_score, created_at')
-          .in('quiz_id', quizIds)
-          .eq('student_id', studentId)
-          .order('created_at', { ascending: false }),
-      ]);
-      if (atts.error) throw new Error(`quiz.listLearnerQuizzes(attempts): ${atts.error.message}`);
-      if (res.error) throw new Error(`quiz.listLearnerQuizzes(results): ${res.error.message}`);
-      studentAttempts = atts.data ?? [];
-      releasedResults = res.data ?? [];
-    }
+        .eq('school_id', schoolId)
+        .eq('is_published', true)
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('learning_quiz_attempts')
+        .select('id, quiz_id, student_id, attempt_no, state, answers, expires_at, started_at, submitted_at')
+        .eq('student_id', studentId)
+        .order('attempt_no', { ascending: false }),
+      supabase
+        .from('learning_results')
+        .select('id, quiz_id, attempt_id, score, max_score, created_at')
+        .eq('student_id', studentId)
+        .order('created_at', { ascending: false }),
+    ]);
+    if (quizRes.error) throw new Error(`quiz.listLearnerQuizzes: ${quizRes.error.message}`);
+    if (atts.error) throw new Error(`quiz.listLearnerQuizzes(attempts): ${atts.error.message}`);
+    if (res.error) throw new Error(`quiz.listLearnerQuizzes(results): ${res.error.message}`);
+    const quizzes = quizRes.data;
+    const quizIdSet = new Set((quizzes ?? []).map((q: any) => q.id));
+    const studentAttempts: any[] = (atts.data ?? []).filter((a: any) => quizIdSet.has(a.quiz_id));
+    const releasedResults: any[] = (res.data ?? []).filter((r: any) => quizIdSet.has(r.quiz_id));
     const attemptByQuizId = new Map<string, any>();
     for (const a of studentAttempts) {
       if (!attemptByQuizId.has(a.quiz_id)) {

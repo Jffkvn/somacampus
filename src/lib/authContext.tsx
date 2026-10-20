@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
+import { SIGNED_IN_EVENT } from './authEvents';
 import { UserRole, getRoleLandingRoute } from '../config/permissions';
 
 interface AuthUserContextType {
@@ -55,6 +56,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const identityRequest = useRef<{ userId: string; promise: Promise<UserRole> } | null>(null);
   const resolveIdentity = (u: User): Promise<UserRole> => {
     if (identityRequest.current?.userId !== u.id) {
+      // Let the app start loading the person's home page now, alongside the role lookup.
+      window.dispatchEvent(new CustomEvent(SIGNED_IN_EVENT, { detail: { userId: u.id, email: u.email ?? '' } }));
       const promise = applyServerIdentity(u);
       identityRequest.current = { userId: u.id, promise };
       promise.catch(() => {

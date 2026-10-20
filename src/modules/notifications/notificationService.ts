@@ -165,11 +165,14 @@ function toPreferenceView(row: any): NotificationPreference {
  * another person's id).
  */
 export async function resolveMyPersonId(): Promise<string> {
+  // Who is signed in, read from this device (no extra trip to the server; the database
+  // still checks every read against the real sign-in).
   const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser();
-  if (userError) throw userError;
+    data: { session },
+    error: sessionError,
+  } = await supabase.auth.getSession();
+  if (sessionError) throw sessionError;
+  const user = session?.user;
   if (!user) throw new Error('Not signed in.');
   const { data, error } = await supabase
     .from('people')
