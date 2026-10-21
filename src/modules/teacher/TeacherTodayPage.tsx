@@ -1,3 +1,4 @@
+import { resolveMyStaffIdentity } from '../auth/staffIdentity';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { teacherService } from './teacherService';
@@ -61,7 +62,10 @@ export const TeacherTodayPage: React.FC = () => {
       return;
     }
     try {
-      const result = await teacherService.getTeacherToday(user.email, toLocalYYYYMMDD(), schoolId);
+      const staff = await resolveMyStaffIdentity(schoolId, user.id);
+      if (!staff) throw new Error('No staff record is linked to this account. Ask the school office to check it.');
+      if (sequence !== pageSequence.current) return;
+      const result = await teacherService.getTeacherToday(staff.id, toLocalYYYYMMDD(), schoolId, staff);
       if (sequence !== pageSequence.current) return;
       loadedFor.current = { schoolId, email: user.email };
       setData(result);
@@ -73,7 +77,7 @@ export const TeacherTodayPage: React.FC = () => {
     } finally {
       if (sequence === pageSequence.current) setIsLoading(false);
     }
-  }, [user?.email, schoolId]);
+  }, [user?.id, user?.email, schoolId]);
 
   useEffect(() => {
     void loadData();

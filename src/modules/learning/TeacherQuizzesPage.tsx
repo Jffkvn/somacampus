@@ -83,6 +83,7 @@ export const TeacherQuizzesPage: React.FC<{ embedded?: boolean }> = ({ embedded 
       let employeeId: string | null = null;
       if (!isLeadership) {
         employeeId = await resolveMyEmployeeId(schoolId);
+        if (!employeeId) throw new Error('No staff record is linked to your sign-in. Ask the school office.');
       }
       const data = await quizService.listTeacherQuizzes(schoolId, employeeId);
       setQuizzes(data);

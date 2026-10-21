@@ -73,4 +73,51 @@ The `people` read rules are `people_self_or_family` (`id = ANY (my_family_person
 
 ## Results
 
-_Codex: fill in before (Part A) and after._
+Measured **before runtime changes** on 21 October, from this Mac using a production bundle, desktop teacher and phone-sized pupil browser, three fresh browser contexts per account. `.env` is the test database, explicitly confirmed by the owner; only URL + anon key are used, with real test-account sign-ins. No service-role access, data writes, migration application, or artificial latency. These are local network measurements, not a claim about the network route/location of an actual school phone.
+
+| Journey | Before samples (ms) | Before median | After median |
+|---|---|---:|---:|
+| Teacher sign-in → usable Today | 3361, 3369, 3351 | 3,361 ms | 2,357 ms |
+| Homework → Online quizzes | 3209, 2707, 3159 | 3,159 ms | 1,684 ms |
+| Pupil opening an existing quiz attempt | 1876, 1361, 1350 | 1,361 ms | 888 ms |
+
+**Baseline is diagnostic, not a clean pass:** all three teacher quiz-list visits returned HTTP 400 for `online_offerings.instructor_employee_id` (absent from the schema), which the service silently ignored. All three requested journeys were timed. Pupil measurements open an **existing attempt**: starting a new attempt would write data and is blocked. Today is usable when the real greeting and clock-in control appear; secondary homework summaries may still be loading.
+
+Request chains confirmed by source and browser trace:
+
+- Today: password sign-in → role RPC → email/person lookup → employment lookup → four independent day reads → enrolment counts → register-session read. Teaching-level menu resolution separately repeats auth/user → person → employment → teaching level. Identity and role resolution can overlap; the day reads already overlap, but counts and register sessions can overlap too.
+- Online quizzes: auth/user → person → employment → allocations + offerings → quizzes with nested summaries. The quiz list is independent of the allocation/offering reads and can start alongside them once the employee is known. The paper-homework read also starts when opening Homework.
+- Pupil quiz: pupil identity (usually home-cached on the phone) → attempt RPC + quiz header in parallel → quiz items after the header. Items can start alongside the header. No 6–7 s existing-attempt regression reproduced in these samples (1.35–1.88 s); first-attempt creation is outside read-only measurement.
+
+Part B is **file-only and unverified on PostgreSQL** until the owner rehearses/applies it; all before/after browser measurements here use the same existing database policies. Full per-request traces are saved under `docs/verification/teacher-speed/` (filters/tokens/bodies omitted); ignored raw captures stay in `.local-archive/teacher-speed/`.
+
+
+### After Part C (database unchanged)
+
+Three fresh-context samples, using the same test database and production-build method:
+
+| Journey | After samples (ms) | Target | Result |
+|---|---|---|---|
+| Teacher sign-in → usable Today | 5945, 2337, 2357 | <2,000 ms | Still above target |
+| Homework → Online quizzes | 1214, 1684, 1692 | <1,500 ms | Still above target |
+| Pupil opening an existing quiz attempt | 888, 1373, 853 | <2,000 ms | Median meets target |
+
+The teacher Today median improved about **30%**, quizzes **47%**, and pupil opening **35%**. These do **not** close the two teacher timing targets. The first after sample took 5.945 s to Today; cold sign-in/role/network latency remains variable. Do not omit that sample or describe the medians as a guarantee for school phones.
+
+The completed after run reports **zero observed API errors, console errors or page errors**, including background reads settled outside the timed interval (bounded 5 s). These are **read-only usability/performance measurements (SMOKE_ONLY for persistence)**, not proof of writes, full-school readiness or first-attempt creation. Baseline traces include the known HTTP 400. The initial diagnostic after run (2.848 s / 1.647 s / 0.846 s medians) was replaced by the final run after adding the background-error check; the app code did not change between those runs.
+
+Implemented:
+
+- Own staff identity starts alongside the server role RPC, from an authenticated joined read, and is reused by Today, the teaching-level menu and quiz listing. School selection still comes only from `resolve_my_app_roles`. The auth callback stays synchronous; actual Supabase work runs afterwards.
+- `ROLE_KNOWN_EVENT` now includes the server school. Teachers preload Today at that point; prefetch and the page share the same in-flight read. Account changes, logout and existing attendance/clock-in mutations clear it. Late results cannot repopulate the cache after clearing.
+- Today's four independent reads remain parallel. Enrolment counts and the batched register read now overlap, retaining exact class/stream/date/school filters and historical enrolment windows. Duplicate register rows still fail closed.
+- Teacher quizzes, allocations and the **real** online assignment/session relationships load together. The obsolete instructor column request is removed; context errors now throw. Class/subject pair filtering remains, and the server's existing RLS remains authoritative.
+- The learner quiz header and safe question fields load together with the already-parallel attempt RPC. Answer keys are still excluded. The hook's start/resume, hand-in, retake, saved-answer and release rules are unchanged.
+
+### Owner rehearsal / remaining proof
+
+`supabase/tests/teacher_reads_speed.sql` must be run with psql against a **pre-05** test database by the owner; it includes migration 05 inside BEGIN/ROLLBACK. It requires all six seed roles, compares exact visible IDs on people, allocations, timetable entries and timetable headers, compares allocation-write school sets, denies anonymous execution of the new helpers, and prints before/after EXPLAIN ANALYZE plans. Missing actors/data or changed IDs raise an exception. It neither creates school data nor commits the migration.
+
+The implementing agent **has not run that proof, applied any migration, or used a database password/service-role key**. Unchanged role access and the <10 ms database-table targets remain **unproven until that rehearsal succeeds**. After the owner applies the migration, rerun the browser script to assess the <2 s Today and <1.5 s Homework targets. SQL plans will show whether there is further DB cost to address; do not assume a network/authentication delay disappears with this migration.
+
+Validation and commit details will be recorded in the accompanying verification record.

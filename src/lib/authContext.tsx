@@ -1,7 +1,8 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
-import { ROLE_KNOWN_EVENT, SIGNED_IN_EVENT } from './authEvents';
+import { AUTH_CLEARED_EVENT, ROLE_KNOWN_EVENT, SIGNED_IN_EVENT } from './authEvents';
+import { clearStaffIdentity, loadMyStaffRecords } from '../modules/auth/staffIdentity';
 import { UserRole, getRoleLandingRoute } from '../config/permissions';
 
 interface AuthUserContextType {
@@ -54,11 +55,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   // The role lookup runs once per signed-in person, however many sign-in events fire
   // (start-up, sign-in and token refreshes used to repeat it).
   const identityRequest = useRef<{ userId: string; promise: Promise<UserRole> } | null>(null);
+  const identityVersion = useRef(0);
+  const clearIdentity = () => {
+    ++identityVersion.current;
+    identityRequest.current = null;
+    clearStaffIdentity();
+    window.dispatchEvent(new Event(AUTH_CLEARED_EVENT));
+  };
   const resolveIdentity = (u: User): Promise<UserRole> => {
     if (identityRequest.current?.userId !== u.id) {
+      clearIdentity();
+      const version = identityVersion.current;
       // Let the app start loading the person's home page now, alongside the role lookup.
       window.dispatchEvent(new CustomEvent(SIGNED_IN_EVENT, { detail: { userId: u.id, email: u.email ?? '' } }));
-      const promise = applyServerIdentity(u);
+      // Own employment and institutional role do not depend on one another.
+      // This preload grants nothing; only the role RPC may choose a school/role.
+      void loadMyStaffRecords(u.id).catch(() => undefined);
+      const promise = applyServerIdentity(u, version);
       identityRequest.current = { userId: u.id, promise };
       promise.catch(() => {
         if (identityRequest.current?.promise === promise) identityRequest.current = null;
@@ -86,7 +99,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setSession(session);
       setUser(session?.user ?? null);
       if (!session?.user) {
-        identityRequest.current = null;
+        clearIdentity();
+        setSchoolId(null);
+        setRole(FALLBACK_ROLE);
         setIsLoading(false);
         return;
       }
@@ -94,7 +109,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // lock while the handler runs, so a call made here waits for that lock and stalls
       // sign-in and sign-out. Run it just after instead.
       const signedIn = session.user;
+      const version = identityVersion.current;
       window.setTimeout(() => {
+        if (version !== identityVersion.current && identityRequest.current?.userId !== signedIn.id) return;
         void resolveIdentity(signedIn).finally(() => setIsLoading(false));
       }, 0);
     });
@@ -109,7 +126,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
    * user_metadata.role is display-only and MUST NOT elevate UI gates.
    * On RPC failure or empty rows: fail closed to teacher, schoolId null.
    */
-  const applyServerIdentity = async (u: User): Promise<UserRole> => {
+  const applyServerIdentity = async (u: User, version: number): Promise<UserRole> => {
     const meta = u.user_metadata || {};
     if (meta.full_name) {
       setFullName(String(meta.full_name));
@@ -120,6 +137,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     const { data, error } = await supabase.rpc('resolve_my_app_roles');
+    if (version !== identityVersion.current) return FALLBACK_ROLE;
     if (error || !Array.isArray(data) || data.length === 0) {
       if (!readDevRoleOverride()) {
         setRole(FALLBACK_ROLE);
@@ -135,7 +153,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const override = readDevRoleOverride();
     setRole(override ?? serverRole);
     setSchoolId(serverSchool);
-    window.dispatchEvent(new CustomEvent(ROLE_KNOWN_EVENT, { detail: { userId: u.id, role: serverRole } }));
+    window.dispatchEvent(new CustomEvent(ROLE_KNOWN_EVENT, { detail: { userId: u.id, role: serverRole, schoolId: serverSchool } }));
     return override ?? serverRole;
   };
 
@@ -165,7 +183,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
    */
   const signOut = async () => {
     clearDevRoleOverride();
-    identityRequest.current = null;
+    clearIdentity();
     setUser(null);
     setSession(null);
     setSchoolId(null);

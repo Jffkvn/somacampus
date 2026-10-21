@@ -4,10 +4,11 @@ import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import type { TeacherTodayViewModel } from '../types/domain';
 
 const mock = vi.hoisted(() => ({
-  auth: { user: { email: 'teacher@example.test' }, schoolId: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' as string | null },
+  auth: { user: { id: 'teacher-user', email: 'teacher@example.test' }, schoolId: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' as string | null },
   today: vi.fn(), roster: vi.fn(), save: vi.fn(), clock: vi.fn(), cockpit: vi.fn(),
 }));
 vi.mock('../lib/authContext', () => ({ useAuth: () => mock.auth }));
+vi.mock('../modules/auth/staffIdentity', () => ({ resolveMyStaffIdentity: vi.fn(async (schoolId: string) => ({ id: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', schoolId, firstName: 'Sarah', lastName: '', teachingLevel: 'primary' })) }));
 vi.mock('../lib/useSchoolIdentity', () => ({ useSchoolIdentity: () => ({ schoolId: mock.auth.schoolId, name: 'Pilot School', status: 'verified', error: null }) }));
 vi.mock('../modules/teacher/teacherService', () => ({ teacherService: { getTeacherToday: mock.today, getClassStudents: mock.roster, recordDailyAttendance: mock.save, clockIn: mock.clock } }));
 vi.mock('../modules/learning/learningCockpitService', () => ({ learningCockpitService: { getTeacherCockpit: mock.cockpit } }));

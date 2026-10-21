@@ -1,5 +1,9 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ROLE_KNOWN_EVENT } from '../lib/authEvents';
+
+const staff = vi.hoisted(() => ({ load: vi.fn(async () => []), clear: vi.fn() }));
+vi.mock('../modules/auth/staffIdentity', () => ({ loadMyStaffRecords: staff.load, clearStaffIdentity: staff.clear }));
 
 const user = { id: 'u1', email: 'adm-1043@pupils.somacampus.invalid', user_metadata: { full_name: 'Amari Okello' } };
 const session = { user, access_token: 't' };
@@ -36,6 +40,8 @@ describe('signing in and out stays quick', () => {
     rpc.mockClear();
     signOut.mockClear();
     authListener = null;
+    staff.load.mockClear();
+    staff.clear.mockClear();
   });
 
   it('looks up the role once, even when several sign-in events arrive', async () => {
@@ -53,11 +59,13 @@ describe('signing in and out stays quick', () => {
     render(<AuthProvider><Probe /></AuthProvider>);
     await waitFor(() => expect(screen.getByText('student:in')).toBeInTheDocument());
     rpc.mockClear();
+    const staffCalls = staff.load.mock.calls.length;
     act(() => {
       authListener?.('SIGNED_IN', { ...session, user: { ...user, id: 'u2' } });
     });
     // Nothing during the event itself; the lookup runs just after.
     expect(rpc).not.toHaveBeenCalled();
+    expect(staff.load).toHaveBeenCalledTimes(staffCalls);
     await waitFor(() => expect(rpc).toHaveBeenCalledTimes(1));
   });
 
@@ -70,5 +78,26 @@ describe('signing in and out stays quick', () => {
     expect(screen.getByText('teacher:out')).toBeInTheDocument();
     expect(signOut).toHaveBeenCalledWith({ scope: 'local' });
     finishSignOut();
+  });
+
+  it('starts own staff identity while the role is pending, and ignores a late role after logout', async () => {
+    let finishRole!: (value: any) => void;
+    rpc.mockImplementationOnce(() => new Promise((resolve) => { finishRole = resolve; }));
+    const known = vi.fn();
+    window.addEventListener(ROLE_KNOWN_EVENT, known);
+    try {
+      render(<AuthProvider><Probe /></AuthProvider>);
+      await waitFor(() => expect(staff.load).toHaveBeenCalledWith(user.id));
+      expect(rpc).toHaveBeenCalledTimes(1);
+      await act(async () => { void api!.signOut(); });
+      await act(async () => { finishRole({ data: [{ school_id: 's1', role_id: 'student' }], error: null }); });
+      expect(screen.getByText('teacher:out')).toBeInTheDocument();
+      expect(api!.schoolId).toBeNull();
+      expect(known).not.toHaveBeenCalled();
+      expect(staff.clear).toHaveBeenCalled();
+      finishSignOut();
+    } finally {
+      window.removeEventListener(ROLE_KNOWN_EVENT, known);
+    }
   });
 });
