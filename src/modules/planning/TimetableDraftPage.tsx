@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Calendar,
   Play,
@@ -12,7 +13,6 @@ import {
   History,
   UserCheck,
   Users,
-  X,
   ChevronRight,
   LayoutGrid,
   Columns,
@@ -40,7 +40,6 @@ import type {
   SchoolTimetablePolicy,
   TimetableStatus,
   TeachingAllocation,
-  TeacherOfficialSubject,
 } from '@/types/domain';
 
 interface HistoricalTimetableOption {
@@ -77,40 +76,20 @@ const TimetableManagementPage: React.FC<TimetableDraftPageProps> = ({ initialVie
 
   const [schoolId, setSchoolId] = useState<string>(effectiveSchoolId);
   const [termId, setTermId] = useState<string>('');
-  const [academicYearId, setAcademicYearId] = useState<string>('');
   const [currentEmployeeId, setCurrentEmployeeId] = useState<string>('');
 
   // Academic dependencies
   const [classes, setClasses] = useState<Array<{ id: string; name: string }>>([]);
   const [subjects, setSubjects] = useState<Array<{ id: string; name: string }>>([]);
   const [teachers, setTeachers] = useState<Array<{ id: string; name: string }>>([]);
-  const [officialSubjects, setOfficialSubjects] = useState<TeacherOfficialSubject[]>([]);
   const [allocations, setAllocations] = useState<TeachingAllocation[]>([]);
   const [policies, setPolicies] = useState<SchoolTimetablePolicy[]>([]);
   const [preferences, setPreferences] = useState<TimetableSubjectPreference[]>([]);
   const [schemesOfWork, setSchemesOfWork] = useState<any[]>([]);
 
-  // Step 1: Allocation Actions & State
-  const [showManualModal, setShowManualModal] = useState(false);
+  // Step 1: who teaches what is read from the class pages
   const [guidedMode, setGuidedMode] = useState(true);
-  const [manualClassId, setManualClassId] = useState('');
-  const [manualSubjectId, setManualSubjectId] = useState('');
-  const [manualTeacherId, setManualTeacherId] = useState('');
-  const [manualPeriods, setManualPeriods] = useState<number>(4);
-  const [manualSaving, setManualSaving] = useState(false);
-  const [allocationError, setAllocationError] = useState<string | null>(null);
-
-  // AI draft state
-  const [isGeneratingAi, setIsGeneratingAi] = useState(false);
-  const [aiDraftSummary, setAiDraftSummary] = useState<{
-    proposedCount: number;
-    unassignedCount: number;
-    unassignedList: Array<{ className: string; subjectName: string; reason: string }>;
-  } | null>(null);
-
-  // Allocation Approval state
-  const [isApprovingAllocations, setIsApprovingAllocations] = useState(false);
-  const [allocationApprovalMsg, setAllocationApprovalMsg] = useState<string | null>(null);
+  const [allocationError] = useState<string | null>(null);
 
   // Step 2: Solver state
   const [isSolving, setIsSolving] = useState(false);
@@ -165,7 +144,7 @@ const TimetableManagementPage: React.FC<TimetableDraftPageProps> = ({ initialVie
         }
         const sId = effectiveSchoolId;
         setSchoolId(sId);
-        const [termsRes, yrRes, clsRes, subRes, empRes, prefList, policyList, pastTtRes, schemesRes, officialSubs] = await Promise.all([
+        const [termsRes, yrRes, clsRes, subRes, empRes, prefList, policyList, pastTtRes, schemesRes] = await Promise.all([
           supabase.from('terms').select('id, name, academic_year_id, academic_years!inner(school_id)').eq('academic_years.school_id', sId).limit(1),
           supabase.from('academic_years').select('id, name').eq('school_id', sId).limit(1),
           supabase.from('classes').select('id, name').eq('school_id', sId).is('archived_at', null).order('name'),
@@ -175,7 +154,6 @@ const TimetableManagementPage: React.FC<TimetableDraftPageProps> = ({ initialVie
           timetablePolicyService.getPolicies(sId),
           supabase.from('timetables').select('id, name, updated_at, terms(name)').eq('school_id', sId).order('updated_at', { ascending: false }),
           supabase.from('schemes_of_work').select('id, class_id, subject_id, created_by_employee_id, medium_term_plans(estimated_periods, week_start, week_end)').eq('school_id', sId),
-          timetablePolicyService.getOfficialTeachingSubjects(sId),
         ]);
         if (cancelled) return;
         for (const response of [termsRes, yrRes, clsRes, subRes, empRes, pastTtRes, schemesRes]) {
@@ -184,13 +162,11 @@ const TimetableManagementPage: React.FC<TimetableDraftPageProps> = ({ initialVie
         const term = termsRes.data?.[0];
         const aYearId = term?.academic_year_id ?? yrRes.data?.[0]?.id ?? '';
         setTermId(term?.id ?? '');
-        setAcademicYearId(aYearId);
         setClasses(clsRes.data ?? []);
         setSubjects(subRes.data ?? []);
         setPreferences(prefList);
         setPolicies(policyList);
         setSchemesOfWork(schemesRes.data ?? []);
-        setOfficialSubjects(officialSubs);
 
         const employeeRows = (empRes.data ?? []).map((e: any) => ({
           ...e, person: Array.isArray(e.people) ? e.people[0] : e.people,
@@ -288,185 +264,6 @@ const TimetableManagementPage: React.FC<TimetableDraftPageProps> = ({ initialVie
     }
   };
 
-  // Step 1: Workflow A (Human Planning Meeting Decision)
-  const handleOpenManualModal = () => {
-    setManualClassId(classes[0]?.id ?? '');
-    const firstSub = subjects[0]?.id ?? '';
-    setManualSubjectId(firstSub);
-
-    // Filter teachers who have this subject as official
-    const qualified = officialSubjects.filter((os) => os.subjectId === firstSub);
-    setManualTeacherId(qualified[0]?.teacherId ?? '');
-
-    // Derive periods from scheme if available
-    derivePeriodsFromScheme(classes[0]?.id, firstSub);
-    setAllocationError(null);
-    setShowManualModal(true);
-  };
-
-  const derivePeriodsFromScheme = (clsId?: string, subId?: string) => {
-    if (!clsId || !subId) return;
-    const scheme = schemesOfWork.find((s) => s.class_id === clsId && s.subject_id === subId);
-    if (scheme) {
-      const mtps = scheme.medium_term_plans ?? [];
-      if (mtps.length > 0) {
-        const totalPeriods = mtps.reduce((acc: number, m: any) => acc + (m.estimated_periods || 0), 0);
-        const maxWeek = Math.max(...mtps.map((m: any) => m.week_end || 10));
-        if (totalPeriods > 0 && maxWeek > 0) {
-          setManualPeriods(Math.max(1, Math.min(10, Math.ceil(totalPeriods / maxWeek))));
-          return;
-        }
-      }
-    }
-    setManualPeriods(4);
-  };
-
-  const handleManualSubjectChange = (newSubId: string) => {
-    setManualSubjectId(newSubId);
-    const qualified = officialSubjects.filter((os) => os.subjectId === newSubId);
-    setManualTeacherId(qualified[0]?.teacherId ?? '');
-    derivePeriodsFromScheme(manualClassId, newSubId);
-  };
-
-  const handleSaveManualAllocation = async () => {
-    const missing: string[] = [];
-    if (!schoolId) missing.push('school (sign in again)');
-    if (!academicYearId)
-      missing.push('academic year (none found for this school — set one up first)');
-    if (!manualClassId) missing.push('class');
-    if (!manualSubjectId) missing.push('subject');
-    if (!manualTeacherId) missing.push('a qualified teacher (appoint one under Timetable Policies first)');
-    if (missing.length > 0) {
-      setAllocationError(`Cannot save yet — missing: ${missing.join('; ')}.`);
-      return;
-    }
-
-    try {
-      setManualSaving(true);
-      setAllocationError(null);
-
-      const saved = await timetablePolicyService.saveTeachingAllocation({
-        schoolId,
-        academicYearId,
-        classId: manualClassId,
-        subjectId: manualSubjectId,
-        teacherId: manualTeacherId,
-        periodsPerWeek: manualPeriods,
-        status: 'reviewed', // Leadership entered this in meeting
-        allocationSource: 'human',
-        proposalReason: 'Management annual planning meeting allocation.',
-      });
-
-      // Update local allocations list
-      setAllocations((prev) => {
-        const idx = prev.findIndex(
-          (a) => a.classId === manualClassId && a.subjectId === manualSubjectId,
-        );
-        if (idx >= 0) {
-          const copy = [...prev];
-          copy[idx] = saved;
-          return copy;
-        }
-        return [...prev, saved];
-      });
-
-      setShowManualModal(false);
-    } catch (err: any) {
-      console.error('Failed to save manual allocation:', err);
-      setAllocationError(err.message || 'Failed to save teaching allocation');
-    } finally {
-      setManualSaving(false);
-    }
-  };
-
-  // Step 1: Workflow B (AI-Assisted Draft Proposal)
-  const handleGenerateAiDraft = async () => {
-    if (!schoolId || !academicYearId) {
-      setAllocationError('School ID or Academic Year ID is missing.');
-      return;
-    }
-
-    try {
-      setIsGeneratingAi(true);
-      setAllocationError(null);
-      setAllocationApprovalMsg(null);
-
-      const result = timetablePolicyService.generateTeachingPlanDraftWithAi({
-        schoolId,
-        academicYearId,
-        classes,
-        subjects,
-        teachers,
-        officialSubjects,
-        schemesOfWork,
-        policies,
-      });
-
-      // Save generated drafts
-      const savedList: TeachingAllocation[] = [];
-      for (const draft of result.draftAllocations) {
-        try {
-          const saved = await timetablePolicyService.saveTeachingAllocation(draft);
-          savedList.push(saved);
-        } catch (saveErr) {
-          console.warn('Could not save draft allocation:', saveErr);
-        }
-      }
-
-      // Refresh list
-      const refreshed = await timetablePolicyService.getTeachingAllocations(schoolId, academicYearId);
-      setAllocations(refreshed);
-
-      setAiDraftSummary({
-        proposedCount: result.draftAllocations.length,
-        unassignedCount: result.unassigned.length,
-        unassignedList: result.unassigned,
-      });
-    } catch (err: any) {
-      console.error('AI Draft generation failed:', err);
-      setAllocationError(err.message || 'Failed to generate AI teaching draft');
-    } finally {
-      setIsGeneratingAi(false);
-    }
-  };
-
-  // Step 1: Approve Allocations (Authoritative Transition)
-  const handleApproveAllAllocations = async () => {
-    const unapproved = allocations.filter((a) => a.status !== 'approved');
-    if (unapproved.length === 0) {
-      setAllocationApprovalMsg('All existing allocations are already approved.');
-      return;
-    }
-
-    try {
-      setIsApprovingAllocations(true);
-      setAllocationError(null);
-
-      const res = await timetablePolicyService.approveTeachingAllocationsAtomic(
-        unapproved.map((a) => a.id),
-        currentEmployeeId,
-      );
-
-      setAllocations((prev) =>
-        prev.map((a) => ({
-          ...a,
-          status: 'approved' as const,
-          approvedBy: currentEmployeeId,
-          approvedAt: new Date().toISOString(),
-        })),
-      );
-
-      setAllocationApprovalMsg(
-        `Successfully approved ${res.approvedCount} teaching allocations. Synchronized staff projections.`,
-      );
-    } catch (err: any) {
-      console.error('Failed to approve allocations:', err);
-      setAllocationError(err.message || 'Failed to approve allocations');
-    } finally {
-      setIsApprovingAllocations(false);
-    }
-  };
-
   // Step 2: Solver Execution
   const handleRunSolver = () => {
     setIsSolving(true);
@@ -479,76 +276,43 @@ const TimetableManagementPage: React.FC<TimetableDraftPageProps> = ({ initialVie
     const missingAllocations: string[] = [];
     const missingQuotas: string[] = [];
 
-    classes.forEach((cls) => {
-      subjects.forEach((sub) => {
-        // Find allocation for this class and subject
-        const alloc = allocations.find(
-          (a) => a.classId === cls.id && a.subjectId === sub.id,
-        );
+    // One requirement per line of who teaches what (chosen on the class pages), stream by stream.
+    const today = new Date().toISOString().slice(0, 10);
+    const classNameById = new Map(classes.map((c) => [c.id, c.name]));
+    for (const alloc of allocations) {
+      if (alloc.status !== 'approved') continue;
+      if ((alloc.effectiveFrom && alloc.effectiveFrom > today) || (alloc.effectiveTo && alloc.effectiveTo < today)) continue;
+      if (!classNameById.has(alloc.classId)) continue;
+      const where = `${classNameById.get(alloc.classId)}${alloc.streamName ? ` ${alloc.streamName}` : ''}`;
 
-        if (!alloc) {
-          missingAllocations.push(`${cls.name} — ${sub.name} (Unassigned)`);
-          reqs.push({
-            classId: cls.id,
-            className: cls.name,
-            subjectId: sub.id,
-            subjectName: sub.name,
-            teacherId: '',
-            teacherName: 'UNASSIGNED',
-            periodsPerWeek: 0,
-            isAllocated: false,
-          });
-          return;
+      // Lessons a week: from the term plan when it has estimates, otherwise the line's own number.
+      let periods = alloc.periodsPerWeek;
+      const scheme = schemesOfWork.find((s) => s.class_id === alloc.classId && s.subject_id === alloc.subjectId);
+      const mtps = scheme?.medium_term_plans ?? [];
+      if (mtps.length > 0) {
+        const totalPeriods = mtps.reduce((acc: number, m: any) => acc + (m.estimated_periods || 0), 0);
+        const maxWeek = Math.max(...mtps.map((m: any) => m.week_end || 10));
+        if (totalPeriods > 0 && maxWeek > 0) {
+          periods = Math.max(1, Math.min(10, Math.ceil(totalPeriods / maxWeek)));
         }
+      }
+      if (!periods || periods <= 0) missingQuotas.push(`${where} — ${alloc.subjectName ?? 'Subject'}`);
 
-        if (alloc.status !== 'approved') {
-          missingAllocations.push(`${cls.name} — ${sub.name} (Status: ${alloc.status})`);
-          reqs.push({
-            classId: cls.id,
-            className: cls.name,
-            subjectId: sub.id,
-            subjectName: sub.name,
-            teacherId: alloc.teacherId,
-            teacherName: alloc.teacherName ?? 'Teacher',
-            periodsPerWeek: alloc.periodsPerWeek,
-            isAllocated: false,
-          });
-          return;
-        }
-
-        // Derive periods per week strictly (Scheme of Work / MTP or approved allocation)
-        let periods = alloc.periodsPerWeek;
-        const scheme = schemesOfWork.find(
-          (s) => s.class_id === cls.id && s.subject_id === sub.id,
-        );
-
-        if (scheme) {
-          const mtps = scheme.medium_term_plans ?? [];
-          if (mtps.length > 0) {
-            const totalPeriods = mtps.reduce((acc: number, m: any) => acc + (m.estimated_periods || 0), 0);
-            const maxWeek = Math.max(...mtps.map((m: any) => m.week_end || 10));
-            if (totalPeriods > 0 && maxWeek > 0) {
-              periods = Math.max(1, Math.min(10, Math.ceil(totalPeriods / maxWeek)));
-            }
-          }
-        }
-
-        if (!periods || periods <= 0) {
-          missingQuotas.push(`${cls.name} — ${sub.name}`);
-        }
-
-        reqs.push({
-          classId: cls.id,
-          className: cls.name,
-          subjectId: sub.id,
-          subjectName: sub.name,
-          teacherId: alloc.teacherId,
-          teacherName: alloc.teacherName ?? 'Teacher',
-          periodsPerWeek: periods || 0,
-          isAllocated: true,
-        });
+      reqs.push({
+        classId: alloc.classId,
+        className: where,
+        streamId: alloc.streamId ?? undefined,
+        subjectId: alloc.subjectId,
+        subjectName: alloc.subjectName ?? 'Subject',
+        teacherId: alloc.teacherId,
+        teacherName: alloc.teacherName ?? 'Teacher',
+        periodsPerWeek: periods || 0,
+        isAllocated: true,
       });
-    });
+    }
+    if (reqs.length === 0) {
+      missingAllocations.push('No one has been given a class to teach yet. Choose teachers on the class pages (Classes → year → stream).');
+    }
 
     // Check if solver preconditions are violated
     if (missingAllocations.length > 0 || missingQuotas.length > 0) {
@@ -748,7 +512,7 @@ const TimetableManagementPage: React.FC<TimetableDraftPageProps> = ({ initialVie
             </span>
           </div>
           <p className="text-sm text-slate-500">
-            Assign teachers to classes and subjects, build the week, then publish the timetable.
+            Teachers are chosen on the class pages. Here you build the week from that list, then publish it.
           </p>
           <div className="mt-3 flex items-center gap-2">
             <button
@@ -770,21 +534,21 @@ const TimetableManagementPage: React.FC<TimetableDraftPageProps> = ({ initialVie
             <div className="p-3 bg-white border border-slate-200 rounded-xl">
               <p className="font-bold text-slate-900">Step 1 — Who teaches what</p>
               <p className="text-slate-500 mt-0.5">
-                In Teaching Allocations below, match each class + subject to a teacher, then approve.
-                The solver cannot run until every pair is approved.
+                Chosen on each class's page (Classes → year → stream). The list below follows it;
+                streams and subjects with no teacher yet are left off the timetable.
               </p>
             </div>
             <div className="p-3 bg-white border border-slate-200 rounded-xl">
               <p className="font-bold text-slate-900">Step 2 — Build the week</p>
               <p className="text-slate-500 mt-0.5">
-                The solver places approved pairs into periods, respecting workload limits and subject
+                The solver places each stream's lessons into periods, respecting workload limits and subject
                 time windows. Nothing is final until you publish.
               </p>
             </div>
             <div className="p-3 bg-white border border-slate-200 rounded-xl">
               <p className="font-bold text-slate-900">Step 3 — Master Schedule</p>
               <p className="text-slate-500 mt-0.5">
-                Publishing freezes the week teachers and classes follow. Republish after any allocation change.
+                Publishing freezes the week teachers and classes follow. Republish after a teacher changes on a class page.
               </p>
             </div>
           </div>
@@ -1045,36 +809,11 @@ const TimetableManagementPage: React.FC<TimetableDraftPageProps> = ({ initialVie
             </div>
           </div>
 
-          {/* Action Toolbar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-50 p-4 border border-slate-200 rounded-xl">
-            <div className="flex items-center gap-2 text-xs">
-              <span className="font-bold text-slate-800">Planning Actions:</span>
-              <span className="text-slate-500">Choose human allocation or generate AI proposals</span>
-            </div>
-            <div className="flex flex-wrap items-center gap-3">
-              <Button variant="outline" size="sm" onClick={handleOpenManualModal}>
-                <Users className="w-3.5 h-3.5 mr-1 text-slate-700" />
-                Enter Our Decisions
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={handleGenerateAiDraft}
-                disabled={isGeneratingAi}
-              >
-                <Sparkles className="w-3.5 h-3.5 mr-1 text-indigo-600" />
-                {isGeneratingAi ? 'Analyzing Workloads...' : 'Create Teaching Plan with AI'}
-              </Button>
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={handleApproveAllAllocations}
-                disabled={isApprovingAllocations || pendingCount === 0}
-              >
-                <Check className="w-3.5 h-3.5 mr-1" />
-                {isApprovingAllocations ? 'Approving...' : `Approve All Allocations (${pendingCount})`}
-              </Button>
-            </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-50 p-4 border border-slate-200 rounded-xl text-xs">
+            <span className="text-slate-600">
+              Who teaches what is chosen on each class's page. This list follows it; the timetable is built from it.
+            </span>
+            <Link to="/classes" className="font-semibold text-primary hover:underline">Open Classes</Link>
           </div>
 
           {allocationError && (
@@ -1082,45 +821,6 @@ const TimetableManagementPage: React.FC<TimetableDraftPageProps> = ({ initialVie
               <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
               {allocationError}
             </div>
-          )}
-
-          {allocationApprovalMsg && (
-            <div className="p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl text-xs font-bold text-emerald-800 flex items-center gap-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-              {allocationApprovalMsg}
-            </div>
-          )}
-
-          {/* AI Generation Report (if any unassigned) */}
-          {aiDraftSummary && (
-            <Card className="border-indigo-100 bg-indigo-50/20">
-              <CardHeader className="pb-2">
-                <CardTitle className="text-xs font-bold text-indigo-950 uppercase tracking-wider flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-indigo-600" />
-                  AI Teaching Plan Draft Report
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3 text-xs">
-                <p className="text-indigo-900">
-                  Proposed <strong>{aiDraftSummary.proposedCount}</strong> qualified teaching allocations based on official teaching subjects and Phase 6 Schemes of Work.
-                </p>
-                {aiDraftSummary.unassignedCount > 0 && (
-                  <div className="space-y-1.5 pt-2 border-t border-indigo-100">
-                    <span className="font-bold text-rose-800 block">
-                      {aiDraftSummary.unassignedCount} Requirements Could Not Be Assigned:
-                    </span>
-                    <div className="space-y-1 max-h-36 overflow-y-auto">
-                      {aiDraftSummary.unassignedList.map((item, idx) => (
-                        <div key={idx} className="p-2 bg-white rounded border border-rose-200 text-[11px]">
-                          <span className="font-bold text-slate-800">{item.className} — {item.subjectName}: </span>
-                          <span className="text-rose-700">{item.reason}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
           )}
 
           {/* Allocations Table */}
@@ -1158,13 +858,13 @@ const TimetableManagementPage: React.FC<TimetableDraftPageProps> = ({ initialVie
                     {allocations.length === 0 ? (
                       <tr>
                         <td colSpan={6} className="p-8 text-center text-slate-400 italic">
-                          No teaching allocations created yet. Click "Enter Our Decisions" or "Create Teaching Plan with AI" above.
+                          No one has been given a class to teach yet. Choose teachers on the class pages (Classes → year → stream).
                         </td>
                       </tr>
                     ) : (
                       allocations.map((a) => (
                         <tr key={a.id} className="hover:bg-slate-50/50">
-                          <td className="p-3 font-bold text-slate-900">{a.className}</td>
+                          <td className="p-3 font-bold text-slate-900">{a.className}{a.streamName ? ` ${a.streamName}` : ''}</td>
                           <td className="p-3 font-semibold text-slate-800">{a.subjectName}</td>
                           <td className="p-3">
                             <span className="font-bold text-slate-900">{a.teacherName}</span>
@@ -1480,139 +1180,6 @@ const TimetableManagementPage: React.FC<TimetableDraftPageProps> = ({ initialVie
         </>
       )}
 
-      {/* ========================================================================= */}
-      {/* MANUAL ALLOCATION MODAL (WORKFLOW A: PLANNING MEETING DECISION)           */}
-      {/* ========================================================================= */}
-      {showManualModal && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-5 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                <Users className="w-5 h-5 text-primary" />
-                Record Teaching Allocation
-              </h3>
-              <button
-                type="button"
-                onClick={() => setShowManualModal(false)}
-                className="text-slate-400 hover:text-slate-600"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {allocationError && (
-              <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-800 font-semibold flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
-                {allocationError}
-              </div>
-            )}
-
-            <div className="space-y-4 text-xs">
-              {/* Class */}
-              <div className="space-y-1">
-                <label className="font-bold text-slate-700">Class / Year Group</label>
-                <select
-                  className="w-full p-2 border border-slate-300 rounded-lg bg-white"
-                  value={manualClassId}
-                  onChange={(e) => {
-                    setManualClassId(e.target.value);
-                    derivePeriodsFromScheme(e.target.value, manualSubjectId);
-                  }}
-                >
-                  {classes.map((cls) => (
-                    <option key={cls.id} value={cls.id}>
-                      {cls.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Subject */}
-              <div className="space-y-1">
-                <label className="font-bold text-slate-700">Subject</label>
-                <select
-                  className="w-full p-2 border border-slate-300 rounded-lg bg-white"
-                  value={manualSubjectId}
-                  onChange={(e) => handleManualSubjectChange(e.target.value)}
-                >
-                  {subjects.map((sub) => (
-                    <option key={sub.id} value={sub.id}>
-                      {sub.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Qualified Teacher */}
-              <div className="space-y-1">
-                <label className="font-bold text-slate-700 flex items-center justify-between">
-                  <span>Appointed Teacher</span>
-                  <span className="text-[10px] text-amber-700 font-normal">
-                    *Filtered to official qualified staff
-                  </span>
-                </label>
-                {(() => {
-                  const qualified = officialSubjects.filter((os) => os.subjectId === manualSubjectId);
-                  if (qualified.length === 0) {
-                    return (
-                      <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-[11px] text-amber-900">
-                        No teachers currently have this subject in their Official Teaching Subjects. Visit Timetable Policies to appoint qualified staff first.
-                      </div>
-                    );
-                  }
-                  return (
-                    <select
-                      className="w-full p-2 border border-slate-300 rounded-lg bg-white font-medium"
-                      value={manualTeacherId}
-                      onChange={(e) => setManualTeacherId(e.target.value)}
-                    >
-                      <option value="">Select qualified teacher...</option>
-                      {qualified.map((q) => {
-                        const tObj = teachers.find((t) => t.id === q.teacherId);
-                        return (
-                          <option key={q.teacherId} value={q.teacherId}>
-                            {tObj?.name ?? 'Teacher'} (Official Qualification)
-                          </option>
-                        );
-                      })}
-                    </select>
-                  );
-                })()}
-              </div>
-
-              {/* Periods Per Week */}
-              <div className="space-y-1">
-                <label className="font-bold text-slate-700">Periods Per Week</label>
-                <input
-                  type="number"
-                  min={1}
-                  max={12}
-                  value={manualPeriods}
-                  onChange={(e) => setManualPeriods(Number(e.target.value))}
-                  className="w-full p-2 border border-slate-300 rounded-lg bg-white"
-                />
-                <p className="text-[10px] text-slate-400">
-                  Defaulted from Phase 6 Schemes of Work Medium Term Plans where available.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
-              <Button variant="ghost" size="sm" onClick={() => setShowManualModal(false)}>
-                Cancel
-              </Button>
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={handleSaveManualAllocation}
-                disabled={manualSaving || !manualTeacherId}
-              >
-                {manualSaving ? 'Saving...' : 'Save Allocation'}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

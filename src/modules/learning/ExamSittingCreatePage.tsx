@@ -12,6 +12,7 @@ import { AlertCircle, ClipboardList, Plus } from 'lucide-react';
 import { examService } from './examService';
 import type { ExamDelivery, ExamSitting } from './examDomain';
 import { supabase } from '../../lib/supabase';
+import { useAuth } from '../../lib/authContext';
 
 const inputClass =
   'w-full px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50';
@@ -47,6 +48,10 @@ export const ExamSittingCreatePage: React.FC<ExamSittingCreatePageProps> = ({ sc
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const paperId = params.get('paperId');
+  const { role } = useAuth();
+  const isLeadership = role === 'admin' || role === 'principal';
+  // Teachers set exams only for the classes and subjects they teach.
+  const [myPairs, setMyPairs] = useState<Array<{ classId: string; subjectId: string }> | null>(null);
 
   const [papers, setPapers] = useState<PaperOption[]>([]);
   const [classes, setClasses] = useState<ClassOption[]>([]);
@@ -81,8 +86,15 @@ export const ExamSittingCreatePage: React.FC<ExamSittingCreatePageProps> = ({ sc
       if (pap.error) throw new Error(`papers: ${pap.error.message}`);
       if (cls.error) throw new Error(`classes: ${cls.error.message}`);
       if (sub.error) throw new Error(`subjects: ${sub.error.message}`);
+      let pairs: Array<{ classId: string; subjectId: string }> | null = null;
+      if (!isLeadership) {
+        const mine = await supabase.rpc('my_teaching', { p_school_id: schoolId });
+        if (mine.error) throw new Error(`your classes: ${mine.error.message}`);
+        pairs = ((mine.data ?? []) as any[]).map((r) => ({ classId: String(r.class_id), subjectId: String(r.subject_id) }));
+      }
+      setMyPairs(pairs);
       setPapers((pap.data ?? []) as unknown as PaperOption[]);
-      setClasses((cls.data ?? []) as ClassOption[]);
+      setClasses(((cls.data ?? []) as ClassOption[]).filter((c) => !pairs || pairs.some((p) => p.classId === c.id)));
       setSubjects((sub.data ?? []) as SubjectOption[]);
       setSittings(sit);
 
@@ -101,9 +113,13 @@ export const ExamSittingCreatePage: React.FC<ExamSittingCreatePageProps> = ({ sc
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [schoolId, paperId]);
+  }, [schoolId, paperId, isLeadership]);
 
   const create = async () => {
+    if (myPairs && (!classId || !subjectId)) {
+      setError('Choose the class and subject this exam is for.');
+      return;
+    }
     setIsSaving(true);
     try {
       const sitting = await examService.createSitting({
@@ -119,7 +135,10 @@ export const ExamSittingCreatePage: React.FC<ExamSittingCreatePageProps> = ({ sc
       });
       navigate(`/assessments/exams/${sitting.id}`);
     } catch (err: any) {
-      setError(err?.message ?? 'Could not create sitting');
+      const message: string = err?.message ?? '';
+      setError(/row-level security|permission/i.test(message)
+        ? 'You can only set exams for the classes and subjects you teach.'
+        : message || 'Could not create sitting');
     } finally {
       setIsSaving(false);
     }
@@ -178,7 +197,7 @@ export const ExamSittingCreatePage: React.FC<ExamSittingCreatePageProps> = ({ sc
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1">Class (candidates)</label>
               <select className={inputClass} value={classId} onChange={(e) => setClassId(e.target.value)}>
-                <option value="">— optional —</option>
+                <option value="">{myPairs ? '— choose your class —' : '— optional —'}</option>
                 {classes.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
@@ -189,8 +208,10 @@ export const ExamSittingCreatePage: React.FC<ExamSittingCreatePageProps> = ({ sc
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1">Subject</label>
               <select className={inputClass} value={subjectId} onChange={(e) => setSubjectId(e.target.value)}>
-                <option value="">— optional —</option>
-                {subjects.map((s) => (
+                <option value="">{myPairs ? '— choose your subject —' : '— optional —'}</option>
+                {subjects
+                  .filter((s) => !myPairs || myPairs.some((p) => p.classId === classId && p.subjectId === s.id))
+                  .map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name}
                   </option>

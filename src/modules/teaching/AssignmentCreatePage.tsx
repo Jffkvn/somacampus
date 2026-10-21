@@ -48,7 +48,7 @@ export const AssignmentCreatePage: React.FC = () => {
   );
   const prefillTopic = searchParams.get('topic') || '';
   const hasTeachingContext = Boolean(prefillClassId && prefillSubjectId);
-  type AllocPair = { classId: string; subjectId: string; className: string; subjectName: string; stageLevel?: string | null };
+  type AllocPair = { classId: string; streamId?: string | null; subjectId: string; className: string; subjectName: string; stageLevel?: string | null };
   const [allocPairs, setAllocPairs] = useState<AllocPair[]>([]);
   const [usingSchoolWide, setUsingSchoolWide] = useState(false);
   const [classLoadError, setClassLoadError] = useState<string | null>(null);
@@ -119,9 +119,9 @@ export const AssignmentCreatePage: React.FC = () => {
         const today = new Date().toISOString().slice(0, 10);
         let query = supabase
           .from('teaching_allocations')
-          .select('class_id, subject_id, status, teacher_id, effective_from, effective_to, classes(id, name, stage_level), subjects(id, name)')
+          .select('class_id, stream_id, subject_id, status, teacher_id, effective_from, effective_to, classes(id, name, stage_level), subjects(id, name)')
           .eq('school_id', schoolId)
-          .in('status', ['approved', 'active'])
+          .eq('status', 'approved')
           .or(`effective_from.is.null,effective_from.lte.${today}`)
           .or(`effective_to.is.null,effective_to.gte.${today}`);
         if (!isLeadership && myTeacherId) {
@@ -136,6 +136,7 @@ export const AssignmentCreatePage: React.FC = () => {
           if (row.class_id && row.subject_id) {
             pairs.push({
               classId: String(row.class_id),
+              streamId: row.stream_id ? String(row.stream_id) : null,
               subjectId: String(row.subject_id),
               className: String(c?.name ?? row.class_id),
               subjectName: String(s?.name ?? row.subject_id),
@@ -191,7 +192,32 @@ export const AssignmentCreatePage: React.FC = () => {
   // RLS-scoped lookup by id, then honest generic labels (never demo names).
   const [classDisplayName, setClassDisplayName] = useState(searchParams.get('className') || '');
   const [subjectDisplayName, setSubjectDisplayName] = useState(searchParams.get('subjectName') || '');
-  const streamDisplayName = searchParams.get('streamName') || '';
+  // Streams of the chosen class; teachers see only the streams they teach this subject in.
+  const [classStreams, setClassStreams] = useState<Array<{ id: string; name: string }>>([]);
+  useEffect(() => {
+    let active = true;
+    if (!prefillClassId) { setClassStreams([]); return; }
+    supabase.from('streams').select('id, name').eq('class_id', prefillClassId).order('name')
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error) setClassLoadError(`The streams of this class could not be loaded: ${error.message}`);
+        else setClassStreams((data ?? []) as Array<{ id: string; name: string }>);
+      });
+    return () => { active = false; };
+  }, [prefillClassId]);
+  const streamChoice = React.useMemo(() => {
+    if (isLeadership) return { streams: classStreams, wholeClass: true };
+    const mine = allocPairs.filter((p) => p.classId === prefillClassId && p.subjectId === prefillSubjectId);
+    if (mine.some((p) => !p.streamId)) return { streams: classStreams, wholeClass: true };
+    const taught = new Set(mine.map((p) => p.streamId));
+    const visible = classStreams.filter((st) => taught.has(st.id));
+    return { streams: visible, wholeClass: classStreams.length > 0 && visible.length === classStreams.length };
+  }, [isLeadership, allocPairs, prefillClassId, prefillSubjectId, classStreams]);
+  useEffect(() => {
+    if (!prefillSubjectId || streamChoice.wholeClass) return;
+    if (!streamChoice.streams.some((st) => st.id === prefillStreamId)) setPrefillStreamId(streamChoice.streams[0]?.id ?? '');
+  }, [prefillSubjectId, streamChoice, prefillStreamId]);
+  const streamDisplayName = classStreams.find((st) => st.id === prefillStreamId)?.name || searchParams.get('streamName') || '';
   useEffect(() => {
     let cancelled = false;
     if (!schoolId) {
@@ -536,6 +562,19 @@ export const AssignmentCreatePage: React.FC = () => {
               <option key={s.id} value={s.id}>{s.name}</option>
             ))}
           </select>
+          {classStreams.length > 0 && (
+            <select
+              className="w-full text-sm border border-slate-200 rounded-lg p-2 bg-white sm:col-span-2"
+              value={prefillStreamId}
+              onChange={(e) => setPrefillStreamId(e.target.value)}
+              aria-label="Stream"
+            >
+              {streamChoice.wholeClass && <option value="">Whole class</option>}
+              {streamChoice.streams.map((st) => (
+                <option key={st.id} value={st.id}>{st.name}</option>
+              ))}
+            </select>
+          )}
         </div>
         {classLoadError && (
           <p className="text-rose-700">

@@ -9,19 +9,30 @@ import { WeekGrid } from './WeekGrid';
 import { Card, CardContent } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
 import { LoadingState } from '../../components/ui/LoadingState';
-import { CheckCircle2, AlertCircle, ArrowRight, ArrowLeft, Wand2 } from 'lucide-react';
+import { CheckCircle2, AlertCircle, ArrowRight, ArrowLeft } from 'lucide-react';
 
 type Step = 0 | 1 | 2 | 3;
 
+/** One line of who teaches what, from the class pages: a stream (or class) and subject with its teacher. */
 interface RowState {
   classId: string;
   className: string;
+  streamId: string | null;
+  streamName: string | null;
   subjectId: string;
   subjectName: string;
   teacherId: string;
   periods: number;
-  allocationId?: string;
+  savedPeriods: number;
+  allocationId: string;
   status?: string;
+}
+
+/** A stream and subject nobody teaches yet (in a class that has teaching set up). */
+interface GapState {
+  classId: string;
+  streamId: string | null;
+  label: string;
 }
 
 /**
@@ -49,6 +60,7 @@ export const TimetableWizard: React.FC<{ schoolId: string }> = ({ schoolId }) =>
   const [teachers, setTeachers] = useState<Array<{ id: string; name: string }>>([]);
   const [officialSubs, setOfficialSubs] = useState<Array<{ teacherId: string; subjectId: string }>>([]);
   const [rows, setRows] = useState<RowState[]>([]);
+  const [gaps, setGaps] = useState<GapState[]>([]);
   const [isSaving, setIsSaving] = useState(false);
   const [currentEmployeeId, setCurrentEmployeeId] = useState('');
 
@@ -67,13 +79,14 @@ export const TimetableWizard: React.FC<{ schoolId: string }> = ({ schoolId }) =>
     try {
       setIsLoading(true);
       setError(null);
-      const [yrRes, clsRes, subRes, empRes, offRes, allocRes] = await Promise.all([
+      const [yrRes, clsRes, subRes, empRes, offRes, allocRes, streamRes] = await Promise.all([
         supabase.from('academic_years').select('id, name').eq('school_id', schoolId).order('is_current', { ascending: false }).limit(1),
         supabase.from('classes').select('id, name').eq('school_id', schoolId).is('archived_at', null).order('name'),
         supabase.from('subjects').select('id, name').eq('school_id', schoolId).order('name'),
         supabase.from('employees').select('id, people(first_name, last_name)').eq('school_id', schoolId),
         timetablePolicyService.getOfficialTeachingSubjects(schoolId),
         timetablePolicyService.getTeachingAllocations(schoolId),
+        supabase.from('streams').select('id, class_id, name').order('name'),
       ]);
       const yid = (yrRes.data?.[0] as any)?.id ?? '';
       setYearId(yid);
@@ -99,25 +112,51 @@ export const TimetableWizard: React.FC<{ schoolId: string }> = ({ schoolId }) =>
       const me = ((empRes.data ?? []) as any[]).find((e) => e.people?.auth_user_id === user?.id);
       setCurrentEmployeeId(me?.id ?? tList[0]?.id ?? '');
 
-      // Staffing rows: every class x subject
-      const allocs = (allocRes ?? []) as TeachingAllocation[];
-      const next: RowState[] = [];
-      for (const c of (clsRes.data ?? []) as any[]) {
-        for (const s of (subRes.data ?? []) as any[]) {
-          const a = allocs.find((x: any) => x.classId === c.id && x.subjectId === s.id);
-          next.push({
-            classId: c.id,
-            className: c.name,
-            subjectId: s.id,
-            subjectName: s.name,
-            teacherId: (a as any)?.teacherId ?? '',
-            periods: (a as any)?.periodsPerWeek ?? 4,
-            allocationId: (a as any)?.id,
-            status: (a as any)?.status,
-          });
+      // Who teaches what comes from the class pages: approved, in date, one line per stream and subject.
+      const today = new Date().toISOString().slice(0, 10);
+      const live = ((allocRes ?? []) as TeachingAllocation[]).filter(
+        (a) => a.status === 'approved' && (!a.effectiveFrom || a.effectiveFrom <= today) && (!a.effectiveTo || a.effectiveTo >= today),
+      );
+      const classById = new Map(((clsRes.data ?? []) as any[]).map((c) => [c.id as string, c.name as string]));
+      const next: RowState[] = live
+        .filter((a) => classById.has(a.classId))
+        .map((a) => ({
+          classId: a.classId,
+          className: classById.get(a.classId) ?? a.className ?? 'Class',
+          streamId: a.streamId ?? null,
+          streamName: a.streamName ?? null,
+          subjectId: a.subjectId,
+          subjectName: a.subjectName ?? 'Subject',
+          teacherId: a.teacherId,
+          periods: a.periodsPerWeek,
+          savedPeriods: a.periodsPerWeek,
+          allocationId: a.id,
+          status: a.status,
+        }))
+        .sort((x, y) =>
+          `${x.className} ${x.streamName ?? ''} ${x.subjectName}`.localeCompare(`${y.className} ${y.streamName ?? ''} ${y.subjectName}`, undefined, { numeric: true }),
+        );
+      setRows(next);
+
+      // Streams and subjects with nobody yet, in classes that already have teaching set up.
+      const streamsByClass = new Map<string, Array<{ id: string; name: string }>>();
+      for (const st of (streamRes.data ?? []) as any[]) {
+        if (!classById.has(st.class_id)) continue;
+        streamsByClass.set(st.class_id, [...(streamsByClass.get(st.class_id) ?? []), { id: st.id, name: st.name }]);
+      }
+      const taught = new Set(next.map((r) => `${r.classId}|${r.streamId ?? ''}|${r.subjectId}`));
+      const missing: GapState[] = [];
+      for (const classId of new Set(next.map((r) => r.classId))) {
+        const groups = streamsByClass.get(classId) ?? [{ id: '', name: '' }];
+        for (const g of groups) {
+          for (const sub of (subRes.data ?? []) as any[]) {
+            if (!taught.has(`${classId}|${g.id}|${sub.id}`)) {
+              missing.push({ classId, streamId: g.id || null, label: `${classById.get(classId)}${g.name ? ` ${g.name}` : ''}: ${sub.name}` });
+            }
+          }
         }
       }
-      setRows(next);
+      setGaps(missing);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load timetable setup.');
     } finally {
@@ -131,82 +170,30 @@ export const TimetableWizard: React.FC<{ schoolId: string }> = ({ schoolId }) =>
   }, [load]);
 
   const foundationDone = yearId !== '' && terms.length > 0 && classes.length > 0 && subjects.length > 0;
-  const staffingDone =
-    rows.length > 0 && rows.every((r) => r.teacherId && r.status === 'approved');
+  const staffingDone = rows.length > 0 && rows.every((r) => r.teacherId && r.status === 'approved' && r.periods > 0);
 
   const qualifiedFor = (subjectId: string) => {
     const ids = new Set(officialSubs.filter((o) => o.subjectId === subjectId).map((o) => o.teacherId));
     return teachers.filter((t) => ids.has(t.id));
   };
 
-  const autoFill = () => {
-    setRows((prev) =>
-      prev.map((r) => {
-        if (r.teacherId) return r;
-        const q = officialSubs.filter((o) => o.subjectId === r.subjectId);
-        return q.length > 0 ? { ...r, teacherId: q[0].teacherId } : r;
-      })
-    );
-  };
-
+  // Teachers are chosen on the class pages; here only the lessons a week are set.
   const saveAll = async () => {
-    const missing = rows.filter((r) => !r.teacherId || !r.periods || r.periods <= 0);
-    if (missing.length > 0) {
-      setError(
-        `${missing.length} row(s) still need a teacher and weekly periods. Pick a teacher for each highlighted row, or use Auto-fill.`
-      );
-      return;
-    }
-    if (!yearId) {
-      setError('No academic year found for this school — complete Step 1 first.');
+    const bad = rows.filter((r) => !r.periods || r.periods <= 0 || r.periods > 12);
+    if (bad.length > 0) {
+      setError(`Give each line between 1 and 12 lessons a week (${bad.length} to fix).`);
       return;
     }
     try {
       setIsSaving(true);
       setError(null);
-      const savedRows = [...rows];
-      for (const r of savedRows) {
-        const saved = await timetablePolicyService.saveTeachingAllocation({
-          schoolId,
-          academicYearId: yearId,
-          classId: r.classId,
-          subjectId: r.subjectId,
-          teacherId: r.teacherId,
-          periodsPerWeek: r.periods,
-          status: 'reviewed',
-          allocationSource: 'human',
-          proposalReason: 'Timetable wizard staffing step.',
-        });
-        r.allocationId = (saved as any).id ?? (saved as any)?.id;
-        r.status = 'reviewed';
+      for (const r of rows.filter((x) => x.periods !== x.savedPeriods)) {
+        await timetablePolicyService.setAllocationPeriods(r.allocationId, r.periods);
       }
-      const ids = savedRows.map((r) => r.allocationId).filter(Boolean) as string[];
-      if (ids.length > 0 && currentEmployeeId) {
-        await timetablePolicyService.approveTeachingAllocationsAtomic(ids, currentEmployeeId);
-      }
-      // Reload authoritative state (ids + approved status come from the DB,
-      // never from local mutation) and verify every row before advancing.
       await load();
-      const verify = await timetablePolicyService.getTeachingAllocations(schoolId);
-      const byKey = new Map(
-        ((verify ?? []) as any[]).map((a) => [`${a.classId}|${a.subjectId}`, a])
-      );
-      const lacking = rows
-        .filter((r) => {
-          const m = byKey.get(`${r.classId}|${r.subjectId}`);
-          return !(m && m.status === 'approved' && m.id);
-        })
-        .map((r) => `${r.className} — ${r.subjectName}`);
-      if (lacking.length > 0) {
-        setError(
-          `Saved, but these rows did not come back approved — resolve before generating: ${lacking.join('; ')}.`
-        );
-        setIsSaving(false);
-        return;
-      }
       setStep(2);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save staffing.');
+      setError(err instanceof Error ? err.message : 'Could not save the lessons a week.');
     } finally {
       setIsSaving(false);
     }
@@ -219,28 +206,27 @@ export const TimetableWizard: React.FC<{ schoolId: string }> = ({ schoolId }) =>
       setGenSummary(null);
       // Refresh authoritative state first: never generate from stale rows.
       const fresh = await timetablePolicyService.getTeachingAllocations(schoolId);
-      const byKey = new Map(
-        ((fresh ?? []) as any[]).map((a) => [`${a.classId}|${a.subjectId}`, a])
-      );
+      const byId = new Map(((fresh ?? []) as any[]).map((a) => [a.id, a]));
       const synced = rows.map((r) => {
-        const m = byKey.get(`${r.classId}|${r.subjectId}`);
-        return m ? { ...r, allocationId: m.id, status: m.status } : r;
+        const m = byId.get(r.allocationId);
+        return m ? { ...r, status: m.status, teacherId: m.teacherId } : { ...r, status: 'archived' };
       });
       setRows(synced);
       const approved = synced.filter((r) => r.status === 'approved' && r.allocationId);
       if (approved.length < synced.length) {
         const lacking = synced
           .filter((r) => !(r.status === 'approved' && r.allocationId))
-          .map((r) => `${r.className} — ${r.subjectName}`)
+          .map((r) => `${r.className}${r.streamName ? ` ${r.streamName}` : ''} — ${r.subjectName}`)
           .join('; ');
-        setError(`Not ready to generate — these rows are not approved yet: ${lacking}. Fix them in Step 2 first.`);
+        setError(`Who teaches these changed since this page opened: ${lacking}. Go back to Step 2 to reload.`);
         setIsSolving(false);
         return;
       }
       const result = timetableSolverService.solveTimetable({
         requirements: approved.map((r) => ({
           classId: r.classId,
-          className: r.className,
+          className: r.streamName ? `${r.className} ${r.streamName}` : r.className,
+          streamId: r.streamId ?? undefined,
           subjectId: r.subjectId,
           subjectName: r.subjectName,
           teacherId: r.teacherId,
@@ -391,7 +377,6 @@ export const TimetableWizard: React.FC<{ schoolId: string }> = ({ schoolId }) =>
     }
   };
 
-  const missingRows = useMemo(() => rows.filter((r) => !r.teacherId), [rows]);
 
   const bellPeriods = useMemo(() => {
     const seen = new Set<number>();
@@ -489,64 +474,56 @@ export const TimetableWizard: React.FC<{ schoolId: string }> = ({ schoolId }) =>
       {step === 1 && (
         <Card>
           <CardContent className="space-y-4">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h3 className="font-bold text-slate-900">Step 2 — Who teaches what</h3>
-                <p className="text-xs text-slate-500">
-                  Pick a qualified teacher and weekly periods for every class + subject row.
-                  Only officially appointed teachers appear in each dropdown.
-                </p>
-              </div>
-              <Button variant="secondary" size="sm" onClick={autoFill}>
-                <Wand2 className="w-4 h-4 mr-1" /> Auto-fill from qualified staff
-              </Button>
-            </div>
-            {missingRows.length > 0 && (
-              <p className="text-xs font-semibold text-amber-700">
-                {missingRows.length} row(s) still need a teacher — highlighted below.
+            <div>
+              <h3 className="font-bold text-slate-900">Step 2 — Who teaches what</h3>
+              <p className="text-xs text-slate-500">
+                Teachers are chosen on each class's page (Classes → year → stream). Here you only set how many lessons a week each gets.
               </p>
+            </div>
+            {rows.length === 0 && (
+              <p className="text-sm text-amber-800">
+                No one has been given a class to teach yet. <Link to="/classes" className="underline font-semibold">Open Classes</Link> and choose the teachers first.
+              </p>
+            )}
+            {gaps.length > 0 && (
+              <details className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                <summary className="font-semibold cursor-pointer">
+                  {gaps.length} stream{gaps.length === 1 ? '' : 's'} and subject{gaps.length === 1 ? '' : 's'} have no teacher yet, so they will not be on the timetable
+                </summary>
+                <ul className="mt-2 space-y-1">
+                  {gaps.map((g) => (
+                    <li key={g.label}>
+                      <Link to={g.streamId ? `/classes/${g.classId}/streams/${g.streamId}` : `/classes/${g.classId}`} className="underline">{g.label}</Link>
+                    </li>
+                  ))}
+                </ul>
+              </details>
             )}
             <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden">
               {rows.map((r) => {
-                const qualified = qualifiedFor(r.subjectId);
-                const missing = !r.teacherId;
+                const where = `${r.className}${r.streamName ? ` ${r.streamName}` : ''}`;
                 return (
-                  <div key={`${r.classId}-${r.subjectId}`} className={`p-3 flex flex-col sm:flex-row sm:items-center gap-2 ${missing ? 'bg-amber-50/60' : 'bg-white'}`}>
+                  <div key={r.allocationId} className="p-3 flex flex-col sm:flex-row sm:items-center gap-2 bg-white">
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-bold text-slate-900">{r.className} — {r.subjectName}</p>
-                      {r.status === 'approved' && <p className="text-[11px] text-emerald-700 font-semibold">Approved</p>}
-                    </div>
-                    {qualified.length === 0 ? (
-                      <p className="text-[11px] text-amber-800">
-                        No appointed teacher for {r.subjectName}.{' '}
-                        <Link to="/planning/policies" className="underline font-semibold">Appoint one</Link>
+                      <p className="text-sm font-bold text-slate-900">{where} — {r.subjectName}</p>
+                      <p className="text-xs text-slate-500">
+                        <Link to={`/staff/${r.teacherId}`} className="hover:text-primary">{teachers.find((t) => t.id === r.teacherId)?.name ?? 'Teacher'}</Link>
                       </p>
-                    ) : (
-                      <select
-                        value={r.teacherId}
+                    </div>
+                    <label className="flex items-center gap-2 text-xs text-slate-600">
+                      <input
+                        type="number"
+                        min={1}
+                        max={12}
+                        value={r.periods}
                         onChange={(e) =>
-                          setRows((prev) => prev.map((x) => (x === r ? { ...x, teacherId: e.target.value, status: undefined } : x)))
+                          setRows((prev) => prev.map((x) => (x.allocationId === r.allocationId ? { ...x, periods: Number(e.target.value) } : x)))
                         }
-                        className="text-xs border border-slate-200 rounded-lg px-2 py-1.5 bg-white"
-                        aria-label={`Teacher for ${r.className} ${r.subjectName}`}
-                      >
-                        <option value="">Select teacher…</option>
-                        {qualified.map((t) => (
-                          <option key={t.id} value={t.id}>{t.name}</option>
-                        ))}
-                      </select>
-                    )}
-                    <input
-                      type="number"
-                      min={1}
-                      max={12}
-                      value={r.periods}
-                      onChange={(e) =>
-                        setRows((prev) => prev.map((x) => (x === r ? { ...x, periods: Number(e.target.value) } : x)))
-                      }
-                      className="w-16 text-xs border border-slate-200 rounded-lg px-2 py-1.5"
-                      aria-label={`Periods per week for ${r.className} ${r.subjectName}`}
-                    />
+                        className="w-16 text-xs border border-slate-200 rounded-lg px-2 py-1.5"
+                        aria-label={`Lessons a week for ${where} ${r.subjectName}`}
+                      />
+                      a week
+                    </label>
                   </div>
                 );
               })}
@@ -556,7 +533,7 @@ export const TimetableWizard: React.FC<{ schoolId: string }> = ({ schoolId }) =>
                 <ArrowLeft className="w-4 h-4 mr-1" /> Back
               </Button>
               <Button variant="primary" disabled={isSaving} onClick={saveAll}>
-                {isSaving ? 'Saving…' : 'Save & approve all'}
+                {isSaving ? 'Saving…' : 'Save and continue'}
               </Button>
             </div>
           </CardContent>
