@@ -67,7 +67,7 @@ describe('teacher class sizes from dated student_enrolments', () => {
     day_of_week: 4,
     start_time: '08:00:00',
     end_time: '09:00:00',
-    timetables: { is_active: true, status: 'published', school_id: SCHOOL_ID },
+    timetables: { is_active: true, status: 'published', school_id: SCHOOL_ID, terms: { start_date: '2019-01-01', end_date: '2030-12-31' } },
     subjects: { id: 'subj-math', name: 'Mathematics' },
     classes: { id: CLASS_ID, name: 'Stage 5' },
     streams: { id: STREAM_ID, name: 'Blue' },

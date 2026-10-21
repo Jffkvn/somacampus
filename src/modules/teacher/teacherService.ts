@@ -1,3 +1,4 @@
+import { addDays, findUnrecordedLessons, LATE_RECORDING_DAYS } from './unrecordedLessonsService';
 import { supabase } from '../../lib/supabase';
 import type { StaffIdentity } from '../auth/staffIdentity';
 import { fanOutAttendanceRecord } from '../notifications/notificationFanout';
@@ -63,40 +64,43 @@ async function readTeacherToday(teacherEmailOrId: string, date: string, schoolId
 
     const results = await Promise.all([
       supabase.from('class_teachers').select('id, class_id, stream_id, teacher_id, effective_from, effective_to, classes!inner(id, name, school_id), streams(id, name)').eq('teacher_id', employeeId).eq('classes.school_id', resolvedSchool).lte('effective_from', date),
-      supabase.from('timetable_entries').select('id, timetable_id, class_id, stream_id, subject_id, teacher_id, room_name, day_of_week, start_time, end_time, timetables!inner(is_active, status, school_id, terms!inner(start_date, end_date, academic_years!inner(school_id))), subjects(id,name), classes(id,name), streams(id,name), teacher:employees!timetable_entries_teacher_id_fkey(id, people(first_name,last_name))').eq('timetables.is_active', true).eq('timetables.status', 'published').eq('timetables.school_id', resolvedSchool).lte('timetables.terms.start_date', date).gte('timetables.terms.end_date', date).eq('timetables.terms.academic_years.school_id', resolvedSchool).eq('day_of_week', toDayOfWeek(date)).eq('teacher_id', employeeId).order('start_time'),
+      supabase.from('timetable_entries').select('id, timetable_id, class_id, stream_id, subject_id, teacher_id, room_name, day_of_week, start_time, end_time, created_at, timetables!inner(is_active, status, school_id, terms!inner(start_date, end_date, academic_years!inner(school_id))), subjects(id,name), classes(id,name), streams(id,name), teacher:employees!timetable_entries_teacher_id_fkey(id, people(first_name,last_name))').eq('timetables.is_active', true).eq('timetables.status', 'published').eq('timetables.school_id', resolvedSchool).eq('timetables.terms.academic_years.school_id', resolvedSchool).eq('teacher_id', employeeId).order('start_time'),
       supabase.from('teacher_attendance').select('clock_in, verification_status').eq('employee_id', employeeId).eq('school_id', resolvedSchool).eq('date', date).maybeSingle(),
       // The lesson's own day, not when it was saved: a late record of last week's lesson must not tick today's.
-      supabase.from('lessons').select('timetable_entry_id').eq('teacher_id', employeeId).eq('school_id', resolvedSchool).eq('lesson_date', date),
+      supabase.from('lessons').select('timetable_entry_id, lesson_date').eq('teacher_id', employeeId).eq('school_id', resolvedSchool).gte('lesson_date', addDays(date, -LATE_RECORDING_DAYS)).lte('lesson_date', date),
+      supabase.from('student_attendance_sessions')
+        .select('id, class_id, stream_id, recorded_by_teacher_id, recorded_at, total_students, present_count, absent_count, late_count, excused_count, recorder:employees!student_attendance_sessions_recorded_by_teacher_id_fkey(people(first_name,last_name))')
+        .eq('school_id', resolvedSchool).eq('date', date),
     ]);
     for (let i = 0; i < results.length; i++) {
       const result = results[i];
-      if (result.error) throw new Error(`${['Class assignments', 'Published timetable', 'Staff attendance', 'Lesson records'][i]} could not be loaded: ${result.error.message}`);
+      if (result.error) throw new Error(`${['Class assignments', 'Published timetable', 'Staff attendance', 'Lesson records', 'Morning register status'][i]} could not be loaded: ${result.error.message}`);
     }
     const ctRows = ((results[0].data ?? []) as any[]).filter(ct => !ct.effective_to || String(ct.effective_to).slice(0, 10) > date);
-    const timetableRows = (results[1].data ?? []) as any[];
+    const allTimetableRows = (results[1].data ?? []) as any[];
+    const one = (value: any) => Array.isArray(value) ? value[0] : value;
+    const timetableRows = allTimetableRows.filter(row => {
+      const term = one(one(row.timetables)?.terms);
+      return Number(row.day_of_week) === toDayOfWeek(date) && term?.start_date && term?.end_date
+        && term.start_date <= date && term.end_date >= date;
+    });
     const classIds = [...new Set([...ctRows.map(c => String(c.class_id)), ...timetableRows.map(t => String(t.class_id))])];
-    // Counts and register status depend on the assignments, not each other.
-    // Keep the exact class/stream pairs the previous per-class reads requested.
-    const [enrolmentResult, sessionResult] = await Promise.all([
-      classIds.length ? supabase.from('student_enrolments')
-        .select('student_id, class_id, stream_id, start_date, end_date')
-        .eq('school_id', resolvedSchool).in('class_id', classIds) : null,
-      ctRows.length ? supabase.from('student_attendance_sessions')
-        .select('id, class_id, stream_id, recorded_by_teacher_id, recorded_at, total_students, present_count, absent_count, late_count, excused_count, recorder:employees!student_attendance_sessions_recorded_by_teacher_id_fkey(people(first_name,last_name))')
-        .eq('school_id', resolvedSchool).eq('date', date)
-        .or(ctRows.map(ct => `and(class_id.eq.${ct.class_id},stream_id.${ct.stream_id ? `eq.${ct.stream_id}` : 'is.null'})`).join(',')) : null,
-    ]);
+    // Class ids are now known. Register status already ran in the first batch;
+    // RLS limits that read and only the selected teacher's exact pairs are used.
+    const enrolmentResult = classIds.length ? await supabase.from('student_enrolments')
+      .select('student_id, class_id, stream_id, start_date, end_date')
+      .eq('school_id', resolvedSchool).in('class_id', classIds) : null;
     if (enrolmentResult?.error) throw new Error(`Class roster counts could not be loaded: ${enrolmentResult.error.message}`);
-    if (sessionResult?.error) throw new Error(`Morning register status could not be loaded: ${sessionResult.error.message}`);
     const enrolments = ((enrolmentResult?.data ?? []) as any[]).filter(e => (!e.start_date || String(e.start_date).slice(0, 10) <= date) && (!e.end_date || String(e.end_date).slice(0, 10) >= date));
     const sessions = new Map<string, any>();
-    for (const session of (sessionResult?.data ?? []) as any[]) {
+    const ownPairs = new Set(ctRows.map(ct => `${ct.class_id}:${ct.stream_id ?? ''}`));
+    for (const session of (results[4].data ?? []) as any[]) {
       const key = `${session.class_id}:${session.stream_id ?? ''}`;
+      if (!ownPairs.has(key)) continue;
       if (sessions.has(key)) throw new Error('More than one morning register exists for this class and date.');
       sessions.set(key, session);
     }
     const countClass = (classId: string, streamId?: string | null) => new Set(enrolments.filter(e => e.class_id === classId && (streamId == null || e.stream_id === streamId)).map(e => e.student_id)).size;
-    const one = (value: any) => Array.isArray(value) ? value[0] : value;
     const responsibilities = ctRows.map(ct => {
       const cls = one(ct.classes); const stream = one(ct.streams);
       const session = sessions.get(`${ct.class_id}:${ct.stream_id ?? ''}`);
@@ -112,7 +116,7 @@ async function readTeacherToday(teacherEmailOrId: string, date: string, schoolId
     const activeIndex = selectActiveEntry(schedule, nowTime, date === toLocalYYYYMMDD(now));
     const clockRow = results[2].data;
     const clockAt = toHHMM(clockRow?.clock_in);
-    const value: TeacherTodayViewModel = { teacherId: employeeId, teacherName: teacherName || 'Teacher', date, dayLabel: new Date(`${date}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), clockInStatus: clockAt ? { isClockedIn: true, clockedInAt: clockAt, verificationMethod: toVerif(clockRow?.verification_status) } : { isClockedIn: false }, classResponsibilities: responsibilities, schedule, activeClassIndex: activeIndex, activeTimetableEntry: activeIndex < 0 ? undefined : schedule[activeIndex], completedLessonIds: [...new Set(((results[3].data ?? []) as any[]).map(l => l.timetable_entry_id).filter(Boolean))] as string[], dailyEvents: [] };
+    const value: TeacherTodayViewModel = { teacherId: employeeId, teacherName: teacherName || 'Teacher', date, dayLabel: new Date(`${date}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), clockInStatus: clockAt ? { isClockedIn: true, clockedInAt: clockAt, verificationMethod: toVerif(clockRow?.verification_status) } : { isClockedIn: false }, classResponsibilities: responsibilities, schedule, activeClassIndex: activeIndex, activeTimetableEntry: activeIndex < 0 ? undefined : schedule[activeIndex], unrecordedLessons: findUnrecordedLessons(allTimetableRows, results[3].data ?? [], date), completedLessonIds: [...new Set(((results[3].data ?? []) as any[]).filter(l => l.lesson_date === date).map(l => l.timetable_entry_id).filter(Boolean))] as string[], dailyEvents: [] };
     return value;
 }
 

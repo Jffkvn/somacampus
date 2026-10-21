@@ -1,3 +1,4 @@
+import { loadedLearnerQuiz } from './learnerQuizCache';
 /**
  * Doing one quiz: load the attempt and questions, keep answers (also on the phone if the page
  * reloads), save and finish later, hand in, try again. Shared by the computer quiz panel and the
@@ -59,6 +60,7 @@ export function useQuizAttempt({ schoolId, studentId, quizId, attemptId, onDirty
   }, [attempt?.expiresAt, result]);
 
   useEffect(() => {
+    let active = true;
     (async () => {
       try {
         setIsLoading(true);
@@ -69,10 +71,15 @@ export function useQuizAttempt({ schoolId, studentId, quizId, attemptId, onDirty
           (async () => {
             // Requested attempt, or the latest one; start attempt #1 when there is none yet.
             const found = await quizService.getLearnerQuizAttempt(quizId, attemptId, forChild ? studentId : undefined);
+            if (!active) return null;
             return found ?? (await quizService.startOrResumeAttempt({ schoolId, quizId, studentId, forChild }));
           })(),
-          quizService.getQuizWithQuestions(quizId),
+          quizService.getQuizWithQuestions(quizId, (() => {
+            const cachedQuiz = loadedLearnerQuiz(schoolId, studentId, quizId);
+            return cachedQuiz ? { schoolId, cachedQuiz } : undefined;
+          })()),
         ]);
+        if (!active || !existing) return;
         setAttempt(existing);
         if (!p) {
           setError('This quiz is not available.');
@@ -116,13 +123,15 @@ export function useQuizAttempt({ schoolId, studentId, quizId, attemptId, onDirty
           });
         }
       } catch (err: any) {
+        if (!active) return;
         console.error('Quiz load failed:', err);
         setError(err?.message ?? 'We could not load this quiz. Please try again later.');
       } finally {
-        setIsLoading(false);
+        if (active) setIsLoading(false);
       }
     })();
-  }, [schoolId, studentId, quizId, attemptId]);
+    return () => { active = false; };
+  }, [schoolId, studentId, quizId, attemptId, forChild]);
 
   const handleRetake = async () => {
     if (!pack || !attempt) return;

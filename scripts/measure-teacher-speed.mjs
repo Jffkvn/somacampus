@@ -16,6 +16,8 @@ import { chromium } from 'playwright';
 const args = process.argv.slice(2);
 const option = (name, fallback) => args.includes(name) ? args[args.indexOf(name) + 1] : fallback;
 const label = option('--label', 'before');
+const series = option('--series', '');
+if (series && !/^[a-z0-9-]+$/.test(series)) throw new Error('--series must contain lowercase letters, numbers or hyphens');
 if (!['before', 'after'].includes(label)) throw new Error('--label must be before or after');
 const runs = Number(option('--runs', '3'));
 if (!Number.isInteger(runs) || runs < 1 || runs > 5) throw new Error('--runs must be 1–5');
@@ -48,7 +50,7 @@ const readRpcs = new Set([
   'resolve_my_app_roles', 'get_learner_quiz_attempt',
   'get_my_quiz_review',
 ]);
-const report = { label, envFile, databaseHost: new URL(databaseUrl).hostname,
+const report = { label, series, envFile, databaseHost: new URL(databaseUrl).hostname,
   mode: 'production bundle; desktop teacher / phone pupil; fresh context per sample; no latency emulation',
   databaseMigrationApplied: false, runs: [], errors: [] };
 let browser;
@@ -111,7 +113,7 @@ async function session(device) {
     if (item) errors.push(`Request failed: ${item.entry.endpoint}`);
   });
   const page = await context.newPage();
-  page.setDefaultTimeout(15_000);
+  page.setDefaultTimeout(30_000); // Bounded: retain slow real samples instead of truncating at 15 seconds.
   page.on('pageerror', (e) => errors.push(`Page error: ${e.name}`));
   // Don't save console bodies: auth/DB errors can contain private values.
   page.on('console', (m) => { if (m.type() === 'error') errors.push('Browser console error'); });
@@ -148,6 +150,8 @@ try {
       await t.page.getByRole('heading', { name: /Good (morning|afternoon|evening),/ }).waitFor();
       await t.page.getByRole('button', { name: /Clock in/ }).or(t.page.getByText(/^Clocked in/)).first().waitFor();
       result.timingsMs.teacherToday = Math.round(performance.now() - at);
+      // Attribute the secondary home reads to sign-in, outside the timed interval.
+      await t.settle();
       // Navigate via client router so auth/session and route caches are realistic.
       await t.page.getByText('Teaching', { exact: true }).first().click();
       const homeworkAt = t.start('teacher-homework-quizzes');
@@ -156,6 +160,8 @@ try {
       await t.page.getByPlaceholder('Search by title, class or subject').waitFor();
       if (await t.page.getByRole('button', { name: /Retry/ }).count()) throw new Error('Quiz list displayed an error');
       result.timingsMs.teacherQuizzes = Math.round(performance.now() - homeworkAt);
+    } catch (error) {
+      result.errors.push(`Teacher journey incomplete: ${error.message}`);
     } finally {
       await t.settle();
       result.requests.push(...t.trace); result.errors.push(...t.errors);
@@ -166,6 +172,7 @@ try {
       await p.signIn(pupil);
       await p.page.waitForURL('**/student/today');
       await p.page.getByRole('navigation', { name: 'Main', exact: true }).getByRole('link', { name: 'Home', exact: true }).waitFor();
+      await p.settle();
       p.start('pupil-existing-attempt-discovery');
       const ids = await p.page.evaluate(async ({ databaseUrl, anonKey }) => {
         const key = Object.keys(localStorage).find((k) => /^sb-.*-auth-token$/.test(k));
@@ -191,6 +198,8 @@ try {
       // Result/review or an actual question must be present, not a generic page title.
       await p.page.getByRole('button', { name: /^(Next|Hand in|Try again)$/ }).or(p.page.getByText(/out of|handed in|finished|Your mark|Well done|Keep going/i)).first().waitFor();
       result.timingsMs.pupilQuiz = Math.round(performance.now() - quizAt);
+    } catch (error) {
+      result.errors.push(`Pupil journey incomplete: ${error.message}`);
     } finally {
       await p.settle();
       result.requests.push(...p.trace); result.errors.push(...p.errors);
@@ -207,13 +216,13 @@ try {
 } finally {
   await browser?.close();
   await new Promise((done) => server ? server.httpServer.close(done) : done());
-  const directory = '.local-archive/teacher-speed';
+  const directory = `.local-archive/teacher-speed${series ? `/${series}` : ''}`;
   await mkdir(directory, { recursive: true });
   await writeFile(`${directory}/${label}.json`, `${JSON.stringify(report, null, 2)}\n`);
-  const safeDirectory = 'docs/verification/teacher-speed';
+  const safeDirectory = `docs/verification/teacher-speed${series ? `/${series}` : ''}`;
   await mkdir(safeDirectory, { recursive: true });
   const lines = [`# Teacher speed: ${label}`, '', `Measured ${new Date().toISOString()}.`, '',
-    report.mode, '', `Environment: ${envFile}; anonymous key + test-account sessions. Database migration NOT applied.`, '',
+    report.mode, '', `Environment: ${envFile}; anonymous key + test-account sessions. No database changes by this run.`, '',
     'Opening a quiz means resuming/viewing an existing attempt. First-attempt creation is a write and is blocked.', '',
     '| Sample | Sign-in → usable Today (ms) | Homework → Online quizzes (ms) | Pupil quiz (ms) | Errors |',
     '|---|---:|---:|---:|---:|', ...report.runs.map((r) => `| ${r.sample} | ${r.timingsMs.teacherToday ?? '—'} | ${r.timingsMs.teacherQuizzes ?? '—'} | ${r.timingsMs.pupilQuiz ?? '—'} | ${r.errors.length} |`), '',

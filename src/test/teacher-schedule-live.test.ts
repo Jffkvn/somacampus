@@ -65,7 +65,7 @@ describe('teacher live schedule branch (Task 3 follow-up, supabase mocked)', () 
     builder.eq = (...args: unknown[]) => { filters.push({ table, method: 'eq', args }); return builder; };
     builder.order = () => builder;
     builder.limit = () => builder;
-    builder.lte = () => builder;
+    builder.lte = (...args: unknown[]) => { filters.push({ table, method: 'lte', args }); return builder; };
     builder.in = () => builder;
     for (const method of ['gte', 'lt']) builder[method] = (...args: unknown[]) => { filters.push({ table, method, args }); return builder; };
     builder.is = () => builder;
@@ -86,7 +86,7 @@ describe('teacher live schedule branch (Task 3 follow-up, supabase mocked)', () 
       day_of_week: 4,
       start_time: '08:00:00',
       end_time: '09:00:00',
-      timetables: { is_active: true, status: 'published', school_id: SCHOOL_ID },
+      timetables: { is_active: true, status: 'published', school_id: SCHOOL_ID, terms: { start_date: '2019-01-01', end_date: '2030-12-31' } },
       subjects: { id: 'subj-math', name: 'Mathematics' },
       classes: { id: CLASS_ID, name: 'Stage 5' },
       streams: null,
@@ -104,7 +104,7 @@ describe('teacher live schedule branch (Task 3 follow-up, supabase mocked)', () 
       day_of_week: 4,
       start_time: '10:00:00',
       end_time: '11:00:00',
-      timetables: { is_active: true, status: 'published', school_id: SCHOOL_ID },
+      timetables: { is_active: true, status: 'published', school_id: SCHOOL_ID, terms: { start_date: '2019-01-01', end_date: '2030-12-31' } },
       // subjects/classes/people as array form
       subjects: [{ id: 'subj-eng', name: 'English' }],
       classes: [{ id: CLASS_ID, name: 'Stage 5' }],
@@ -171,11 +171,11 @@ describe('teacher live schedule branch (Task 3 follow-up, supabase mocked)', () 
     expect(vm.activeTimetableEntry?.id).toBe('tte-live-002');
   });
 
-  it('uses schedule[0] for a past Thursday while retaining the selected weekday query', async () => {
+  it('uses schedule[0] for a past Thursday after filtering the shared weekly rows', async () => {
     const vm = await teacherService.getTeacherToday(TEACHER_UUID, '2020-01-02', SCHOOL_ID);
     expect(vm.schedule).toHaveLength(2);
     expect(vm.activeTimetableEntry?.id).toBe('tte-live-001');
-    expect(filters).toContainEqual({ table: 'timetable_entries', method: 'eq', args: ['day_of_week', 4] });
+    expect(vm.schedule.every(e => e.dayOfWeek === 4)).toBe(true);
   });
 
   it('serves an honest empty schedule on empty rows (no fixture fallback)', async () => {
@@ -206,11 +206,12 @@ describe('teacher live schedule branch (Task 3 follow-up, supabase mocked)', () 
   it('queries only the selected school, published own timetable and selected-day lesson records', async () => {
     const date = '2026-09-03';
     await teacherService.getTeacherToday(TEACHER_UUID, date, SCHOOL_ID);
-    for (const [column, value] of [['timetables.school_id', SCHOOL_ID], ['timetables.status', 'published'], ['teacher_id', TEACHER_UUID], ['day_of_week', 4]]) {
+    for (const [column, value] of [['timetables.school_id', SCHOOL_ID], ['timetables.status', 'published'], ['teacher_id', TEACHER_UUID]]) {
       expect(filters).toContainEqual({ table: 'timetable_entries', method: 'eq', args: [column, value] });
     }
     // The lesson's own day, not when it was saved (late records must not tick today's lesson).
-    expect(filters.some((f) => f.table === 'lessons' && f.method === 'eq' && f.args[0] === 'lesson_date')).toBe(true);
+    expect(filters).toContainEqual({ table: 'lessons', method: 'gte', args: ['lesson_date', '2026-08-27'] });
+    expect(filters).toContainEqual({ table: 'lessons', method: 'lte', args: ['lesson_date', date] });
     expect(filters.some((f) => f.table === 'lessons' && f.args[0] === 'submitted_at')).toBe(false);
     expect(filters).toContainEqual({ table: 'lessons', method: 'eq', args: ['school_id', SCHOOL_ID] });
   });

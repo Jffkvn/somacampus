@@ -1,3 +1,4 @@
+import { clearSchoolIdentityReads } from '../lib/schoolIdentityRead';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, fireEvent, act } from '@testing-library/react';
 import { MemoryRouter, Routes, Route, useNavigate } from 'react-router-dom';
@@ -67,6 +68,7 @@ describe('R2/R5 Integration: FeeProfilePage verified school identity and print g
   const originalPrint = window.print;
 
   beforeEach(() => {
+    clearSchoolIdentityReads(); // Each test represents a fresh authenticated session.
     vi.clearAllMocks();
     window.print = vi.fn();
     mockAuthState.schoolId = 'school-1';

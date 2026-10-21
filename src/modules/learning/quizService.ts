@@ -1,3 +1,4 @@
+import { learnerQuizGeneration, rememberLearnerQuizzes } from './learnerQuizCache';
 /**
  * P2A-1 quiz service — bank, quizzes, attempts.
  * Submit scores via submit_learning_quiz_attempt RPC (deterministic keys).
@@ -377,7 +378,7 @@ export const quizService = {
    */
   async getQuizWithQuestions(
     quizId: string,
-    opts: { includeAnswerKey?: boolean } = {},
+    opts: { includeAnswerKey?: boolean; schoolId?: string; cachedQuiz?: LearningQuiz } = {},
   ): Promise<{
     quiz: LearningQuiz;
     items: Array<{ question: QuizQuestion; marks: number; sortOrder: number }>;
@@ -388,8 +389,10 @@ export const quizService = {
       return this.getStaffQuizDetails(quizId);
     }
 
+    const knownQuiz = opts.cachedQuiz?.id === quizId && opts.schoolId && opts.cachedQuiz.schoolId === opts.schoolId ? opts.cachedQuiz : undefined;
     const [quizResult, itemResult] = await Promise.all([
-      supabase.from('learning_quizzes').select('*').eq('id', quizId).maybeSingle(),
+      knownQuiz ? Promise.resolve({ data: knownQuiz, error: null })
+        : supabase.from('learning_quizzes').select('*').eq('id', quizId).maybeSingle(),
       supabase.from('learning_quiz_items')
         .select('question_id, marks, sort_order, question:learning_quiz_questions(id, question_type, prompt, options, default_marks)')
         .eq('quiz_id', quizId).order('sort_order', { ascending: true }),
@@ -401,7 +404,7 @@ export const quizService = {
     if (itemErr) throw new Error(`quiz.getQuiz(items): ${itemErr.message}`);
 
     return {
-      quiz: mapQuiz(quizRow),
+      quiz: knownQuiz ?? mapQuiz(quizRow),
       items: ((itemRows ?? []) as any[])
         .filter((r) => r.question)
         .map((r) => ({
@@ -532,6 +535,7 @@ export const quizService = {
     attempt?: QuizAttempt | null;
   }>> {
     if (isMockEnv()) return [];
+    const version = learnerQuizGeneration();
     // The quiz list, the pupil's attempts and their released marks load at the same time
     // (one wait instead of two on a phone). Attempts and marks are the pupil's own.
     const [quizRes, atts, res] = await Promise.all([
@@ -585,7 +589,7 @@ export const quizService = {
       }
     }
 
-    return (quizzes ?? []).map((r: any) => {
+    const list = (quizzes ?? []).map((r: any) => {
       const q = mapQuiz(r);
       const className = Array.isArray(r.classes) ? r.classes[0]?.name : r.classes?.name;
       const subjectName = Array.isArray(r.subjects) ? r.subjects[0]?.name : r.subjects?.name;
@@ -623,6 +627,8 @@ export const quizService = {
         attempt: rawAttempt,
       };
     });
+    rememberLearnerQuizzes(schoolId, studentId, list.map(item => item.quiz), version);
+    return list;
   },
 
   /** Publish an existing quiz via server validation RPC. */

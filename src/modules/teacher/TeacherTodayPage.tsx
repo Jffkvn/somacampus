@@ -8,7 +8,7 @@ import { Button } from '../../components/ui/Button';
 import { Card, CardContent } from '../../components/ui/Card';
 import { StatusPill } from '../../components/ui/StatusPill';
 import { LoadingState } from '../../components/ui/LoadingState';
-import { learningCockpitService } from '../learning/learningCockpitService';
+import { loadTeacherHomework } from './teacherPrefetch';
 import type { TeacherLearningCockpit } from '../learning/learningCockpitDomain';
 import { TeacherMarkingCockpitPanels } from '../learning/TeacherMarkingCockpit';
 import { UnrecordedLessonsCard } from './UnrecordedLessonsCard';
@@ -65,13 +65,15 @@ export const TeacherTodayPage: React.FC = () => {
       const staff = await resolveMyStaffIdentity(schoolId, user.id);
       if (!staff) throw new Error('No staff record is linked to this account. Ask the school office to check it.');
       if (sequence !== pageSequence.current) return;
-      const result = await teacherService.getTeacherToday(staff.id, toLocalYYYYMMDD(), schoolId, staff);
+      const date = toLocalYYYYMMDD();
+      // Summaries do not wait for attendance or roster counts to finish.
+      void loadTeacherHomework(staff.id, schoolId, date)
+        .then(value => { if (sequence === pageSequence.current) setLearning(value); })
+        .catch(err => { if (sequence === pageSequence.current) setLearningError(err instanceof Error ? err.message : 'Homework summaries could not be loaded.'); });
+      const result = await teacherService.getTeacherToday(staff.id, date, schoolId, staff);
       if (sequence !== pageSequence.current) return;
       loadedFor.current = { schoolId, email: user.email };
       setData(result);
-      learningCockpitService.getTeacherCockpit(result.teacherId, schoolId)
-        .then(value => { if (sequence === pageSequence.current) setLearning(value); })
-        .catch(err => { if (sequence === pageSequence.current) setLearningError(err instanceof Error ? err.message : 'Homework summaries could not be loaded.'); });
     } catch (err) {
       if (sequence === pageSequence.current) setLoadError(err instanceof Error ? err.message : 'Your teaching day could not be loaded.');
     } finally {
@@ -185,9 +187,9 @@ export const TeacherTodayPage: React.FC = () => {
 
     <div className="flex flex-wrap gap-2" aria-label="Teaching shortcuts">{[{ label: 'Homework', path: '/teaching/assignments' }, { label: 'Create worksheet', path: '/teaching/worksheets' }, { label: 'Resources', path: '/teaching/resources' }, { label: 'My HR & payslips', path: '/people/hr/leave' }].map(action => <Button key={action.path} variant="outline" className="min-h-11" onClick={() => navigate(action.path)}>{action.label}</Button>)}</div>
 
-    {schoolId && <UnrecordedLessonsCard schoolId={schoolId} teacherId={data.teacherId} today={data.date} />}
+    {schoolId && <UnrecordedLessonsCard schoolId={schoolId} teacherId={data.teacherId} today={data.date} loaded={data.unrecordedLessons} />}
     {learning && <TeacherMarkingCockpitPanels cockpit={learning} />}
-    {learningError && <Card><CardContent className="p-4"><p role="alert" className="text-sm text-critical-text">Homework summaries could not be loaded: {learningError}</p><Button variant="outline" className="mt-3" onClick={async () => { if (!schoolId || !hasCurrentIdentity()) return; const seq = pageSequence.current; try { const value = await learningCockpitService.getTeacherCockpit(data.teacherId, schoolId); if (seq === pageSequence.current) { setLearning(value); setLearningError(null); } } catch (err) { if (seq === pageSequence.current) setLearningError(err instanceof Error ? err.message : 'Please try again.'); } }}>Retry homework summaries</Button></CardContent></Card>}
+    {learningError && <Card><CardContent className="p-4"><p role="alert" className="text-sm text-critical-text">Homework summaries could not be loaded: {learningError}</p><Button variant="outline" className="mt-3" onClick={async () => { if (!schoolId || !hasCurrentIdentity()) return; const seq = pageSequence.current; try { const value = await loadTeacherHomework(data.teacherId, schoolId, data.date); if (seq === pageSequence.current) { setLearning(value); setLearningError(null); } } catch (err) { if (seq === pageSequence.current) setLearningError(err instanceof Error ? err.message : 'Please try again.'); } }}>Retry homework summaries</Button></CardContent></Card>}
 
 
 

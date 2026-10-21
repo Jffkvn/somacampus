@@ -230,7 +230,7 @@ describe('lesson completion wiring (Phase 2 Task 3)', () => {
     tableResponses.timetable_entries = { data: [], error: null };
     tableResponses.class_teachers = { data: [], error: null };
     tableResponses.teacher_attendance = { data: null, error: null };
-    tableResponses.lessons = { data: [{ timetable_entry_id: 'X' }], error: null };
+    tableResponses.lessons = { data: [{ timetable_entry_id: 'X', lesson_date: '2026-09-03' }], error: null };
     const vm = await teacherService.getTeacherToday(
       '99999999-9999-9999-9999-999999999991',
       '2026-09-03',

@@ -93,7 +93,6 @@ describe('Today reads', () => {
     expect(data.classResponsibilities[0].studentCount).toBe(1);
     expect(filters).toContainEqual(['student_attendance_sessions', 'eq', ['school_id', SCHOOL]]);
     expect(filters).toContainEqual(['student_attendance_sessions', 'eq', ['date', '2026-10-21']]);
-    expect(filters).toContainEqual(['student_attendance_sessions', 'or', ['and(class_id.eq.class,stream_id.is.null)']]);
   });
 
   it('shares an in-flight Today read, without sharing another school or date', async () => {
@@ -131,6 +130,8 @@ describe('Today reads', () => {
     replies.student_attendance_sessions = { data: [
       { id: 'blue-register', class_id: 'class', stream_id: 'blue', total_students: 40 },
       { id: 'whole-register', class_id: 'class', stream_id: null, total_students: 160 },
+      { id: 'unrelated', class_id: 'another-class', stream_id: null },
+      { id: 'unrelated-duplicate', class_id: 'another-class', stream_id: null },
     ], error: null };
     replies.teacher_attendance = { data: null, error: null };
     const day = await teacherService.getTeacherToday(EMPLOYEE, '2026-10-25', SCHOOL);

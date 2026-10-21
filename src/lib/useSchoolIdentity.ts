@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from 'react';
-import { supabase } from './supabase';
+import { readSchoolIdentity } from './schoolIdentityRead';
 import { useAuth } from './authContext';
 import { readBranding, type SchoolBranding } from './schoolTheme';
 
@@ -36,7 +36,7 @@ export interface SchoolIdentity {
  * 4. Zero in-memory test cheats or pilot authority bypasses.
  */
 export function useSchoolIdentity(explicitSchoolId?: string | null): SchoolIdentity {
-  const { schoolId: authSchoolId } = useAuth();
+  const { schoolId: authSchoolId, user } = useAuth();
   const targetSchoolId = explicitSchoolId !== undefined ? explicitSchoolId : authSchoolId;
 
   const [state, setState] = useState<SchoolIdentity>({
@@ -85,11 +85,7 @@ export function useSchoolIdentity(explicitSchoolId?: string | null): SchoolIdent
 
     async function fetchSchool() {
       try {
-        const { data, error } = await supabase
-          .from('schools')
-          .select('id, name, code, settings, logo_url')
-          .eq('id', targetSchoolId)
-          .maybeSingle();
+        const { data, error } = await readSchoolIdentity(targetSchoolId!, user?.id);
 
         if (isCancelled || currentRequestId !== requestIdRef.current) {
           return; // Drop stale response
@@ -156,7 +152,7 @@ export function useSchoolIdentity(explicitSchoolId?: string | null): SchoolIdent
     return () => {
       isCancelled = true;
     };
-  }, [targetSchoolId]);
+  }, [targetSchoolId, user?.id]);
 
   return state;
 }

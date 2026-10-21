@@ -79,6 +79,7 @@ export interface TeacherTodayViewModel {
   schedule: TimetableEntry[];
   activeClassIndex?: number;
   activeTimetableEntry?: TimetableEntry;
+  unrecordedLessons?: Array<{ entryId: string; classId: string; className: string; subjectName: string; date: string; startTime: string }>;
   completedLessonIds: string[];
   dailyEvents: Array<{
     id: string;

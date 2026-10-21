@@ -132,3 +132,37 @@ Migrations `05` and `06` are already applied and proven; do not push or apply mi
 4. Leave the early staff-record lookup at sign-in as it is (it now costs about 2 ms for pupils and parents).
 
 Done means: teacher sign-in to a usable Today under 2 s (median of three runs with `scripts/measure-teacher-speed.mjs`); no duplicate requests in the traces for sign-in and opening a quiz. Write before/after numbers here.
+
+
+### Part 2 Results
+
+Baseline recorded before app changes on `perf/teacher-speed-2`, based on `27121cb`. Three fresh-context production-build samples, same test database, `.env` URL/anon key and real teacher/pupil sessions only. The owner reports 05/06 already applied; no database changes were made by this task. Background Today reads and pupil-home reads settle outside timed intervals, so traces attribute sign-in/background work correctly. Part 1 evidence is retained separately.
+
+| Journey | Before samples (ms) | Before median | After median |
+|---|---|---:|---:|
+| Teacher sign-in → usable Today | 4913, 5899, 2354 | 4,913 ms | 3,355 ms |
+| Homework → Online quizzes | 1274, 2675, 1681 | 1,681 ms | 1,673 ms |
+| Pupil opening an existing attempt | 864, 868, 871 | 868 ms | 853 ms |
+
+Baseline is **diagnostic**: sample 1 had an HTTP 401 on the existing early staff-record preload; the subsequent page lookup succeeded and Today rendered. Samples 2 and 3 had no observed API errors. All errors are retained, not treated as passes. The early staff-record lookup remains outside Part 2's changes, as requested.
+
+Per-request trace: `docs/verification/teacher-speed/part2/before.md`. Raw diagnostic capture is ignored in `.local-archive/teacher-speed/part2/before.json`. The pupil benchmark opens an existing attempt; first-attempt creation remains blocked as a write.
+
+
+#### Part 2 after measurements and remaining limit
+
+| Journey | After samples (ms) | Median | Target |
+|---|---|---:|---|
+| Teacher sign-in → usable Today | 3888, 3355, 3351 | 3,355 ms | **Still above 2,000 ms** |
+| Homework → Online quizzes | 1677, 1669, 1673 | 1,673 ms | Still above the original 1,500 ms target |
+| Pupil opening an existing attempt | 853, 858, 847 | 853 ms | Below 2,000 ms |
+
+The final fixed three-sample run completed with **zero observed HTTP/API, console or page errors**. Today has 13 requests in every after sample, versus 19 in normal baseline samples (20 in the baseline sample with a failed staff preload and retry). School identity, timetable entries and lesson records each load once; the homework summary embeds roster/uploads/names in its assignment read. Pupil opening has 3 requests instead of 4: attempt RPC + safe questions in parallel, then the scored review RPC; no second quiz-header read. A fresh/expired/deep link still reads its header when needed.
+
+Today median is lower in this comparison, but **Part 2's under-two-second completion criterion is not met**. Quizzes and pupil timings are close to baseline; these small differences are not evidence of a substantial speed improvement. Do not describe the whole task as performance-closed. Remaining Today work includes password login → staff/role resolution → the day batch → dependent enrolment counts; individual HTTP durations vary, and these traces cannot separate database execution time from transport delay. The early staff lookup was intentionally left unchanged.
+
+Three earlier after attempts did not complete: pupil authentication stalled, Today exceeded its 15-second wait, and safe quiz questions stalled. Their traces are retained in `docs/verification/teacher-speed/part2/after-incomplete-*.md`, not erased or included as successful samples. The harness now retains individual journey failures and continues the fixed sample set without retries; its page wait is bounded at 30 seconds. The start/end definitions are unchanged and all baseline completed journeys fit the earlier 15-second bound. This is a diagnostic comparison, not a school-network guarantee.
+
+No database changes or migration files were needed. `npm run verify:all` passed: **1,423 passed, 26 existing skips**; typecheck and all static trust checks passed. The production benchmark built successfully; existing phone-chunk/large-chunk warnings remain. The final measurement run and both trace sets are read-only (**SMOKE_ONLY for persistence**).
+
+See [Part 2 handoff](../verification/teacher-speed/part2/2026-10-21-handoff.md), [before requests](../verification/teacher-speed/part2/before.md), and [after requests](../verification/teacher-speed/part2/after.md). Work is committed locally on `perf/teacher-speed-2`; no push.
