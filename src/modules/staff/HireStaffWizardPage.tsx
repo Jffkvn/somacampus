@@ -15,7 +15,8 @@ import {
   BookOpen,
   DollarSign,
 } from 'lucide-react';
-import type { HireStaffPayload } from '../../types/domain';
+import type { HireStaffPayload, TeachingYear } from '../../types/domain';
+import { SubjectYearGrid, setToTicks, tickSummary } from './SubjectYearGrid';
 
 const PILOT_SCHOOL_ID = '22222222-2222-2222-2222-222222222222';
 
@@ -74,20 +75,27 @@ export const HireStaffWizardPage: React.FC<HireStaffWizardPageProps> = ({
   const [currency, setCurrency] = useState('UGX');
   const [paymentMethod, setPaymentMethod] = useState<HireStaffPayload['paymentMethod']>('bank_transfer');
 
-  // Step 3: Teaching Subjects
+  // Step 3: Teaching subjects, ticked year by year
   const [availableSubjects, setAvailableSubjects] = useState<Array<{ id: string; name: string; code: string }>>([]);
-  const [selectedSubjectIds, setSelectedSubjectIds] = useState<string[]>([]);
+  const [teachingYears, setTeachingYears] = useState<TeachingYear[]>([]);
+  const [subjectTicks, setSubjectTicks] = useState<Set<string>>(new Set());
   const [isLoadingSubjects, setIsLoadingSubjects] = useState(false);
+  const [subjectsError, setSubjectsError] = useState<string | null>(null);
 
   useEffect(() => {
     async function loadSubjects() {
       try {
         setIsLoadingSubjects(true);
-        const subs = await staffService.getSchoolSubjects(activeSchoolId);
+        setSubjectsError(null);
+        const [subs, years] = await Promise.all([
+          staffService.getSchoolSubjects(activeSchoolId),
+          staffService.getTeachingYears(activeSchoolId),
+        ]);
         setAvailableSubjects(subs);
+        setTeachingYears(years);
       } catch (err) {
         console.error('Failed to load school subjects', err);
-        setAvailableSubjects([]);
+        setSubjectsError('Subjects and years could not be loaded. You can add them later on the teacher\'s profile.');
       } finally {
         setIsLoadingSubjects(false);
       }
@@ -100,11 +108,7 @@ export const HireStaffWizardPage: React.FC<HireStaffWizardPageProps> = ({
   const personalValid = firstName.trim() !== '' && lastName.trim() !== '';
   const employmentValid = jobRole.trim() !== '' && department.trim() !== '';
 
-  const toggleSubject = (id: string) => {
-    setSelectedSubjectIds((prev) =>
-      prev.includes(id) ? prev.filter((sId) => sId !== id) : [...prev, id]
-    );
-  };
+  const tickedSummary = tickSummary(availableSubjects, teachingYears, subjectTicks);
 
   const goNext = () => {
     setFormError(null);
@@ -162,7 +166,7 @@ export const HireStaffWizardPage: React.FC<HireStaffWizardPageProps> = ({
         contractType,
         qualification: qualification.trim() || null,
         employeeNumber: employeeNumber.trim() || null,
-        subjectIds: isTeacher ? selectedSubjectIds : undefined,
+        subjectYears: isTeacher ? setToTicks(subjectTicks) : undefined,
         baseSalary: baseSalary.trim() ? Number(baseSalary.replace(/,/g, '')) : null,
         currency: currency.trim() || 'UGX',
         paymentMethod: paymentMethod || 'bank_transfer',
@@ -558,65 +562,35 @@ export const HireStaffWizardPage: React.FC<HireStaffWizardPageProps> = ({
         </Card>
       )}
 
-      {/* STEP 3: Official Subjects (if Teaching Staff) */}
+      {/* STEP 3: What the teacher can teach, year by year (teaching staff only) */}
       {step === 'Subjects' && (
         <Card>
           <CardHeader>
             <CardTitle className="text-lg flex items-center gap-2">
               <BookOpen className="w-5 h-5 text-primary" />
-              <span>Official Subject Appointments</span>
+              <span>Subjects and years</span>
             </CardTitle>
             <CardDescription>
-              Select the curriculum subjects this teacher is officially trained, qualified, and appointed to teach
+              Tick each subject for each year this teacher can teach. Classes and streams are given later on the class page.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             {isLoadingSubjects ? (
-              <p className="text-sm text-slate-500">Loading curriculum subjects...</p>
-            ) : availableSubjects.length === 0 ? (
-              <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs">
-                No active subjects found for this school. Official subjects can also be appointed later from the staff dossier.
-              </div>
+              <p className="text-sm text-slate-500">Loading subjects and years…</p>
+            ) : subjectsError ? (
+              <p role="alert" className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs">{subjectsError}</p>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {availableSubjects.map((sub) => {
-                  const isChecked = selectedSubjectIds.includes(sub.id);
-                  return (
-                    <div
-                      key={sub.id}
-                      onClick={() => toggleSubject(sub.id)}
-                      className={`p-3.5 rounded-xl border cursor-pointer transition-all flex items-center justify-between ${
-                        isChecked
-                          ? 'bg-surface-tint border-primary ring-1 ring-primary/30'
-                          : 'bg-white border-slate-200 hover:border-slate-300'
-                      }`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <div
-                          className={`w-5 h-5 rounded-md flex items-center justify-center text-xs font-bold transition-colors ${
-                            isChecked
-                              ? 'bg-primary text-white'
-                              : 'border border-slate-300 bg-white'
-                          }`}
-                        >
-                          {isChecked && <CheckCircle2 className="w-4 h-4" />}
-                        </div>
-                        <div>
-                          <span className="text-sm font-bold text-slate-900">{sub.name}</span>
-                          {sub.code && (
-                            <span className="ml-2 px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-mono text-slate-600">
-                              {sub.code}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+              <SubjectYearGrid
+                subjects={availableSubjects}
+                years={teachingYears}
+                ticks={subjectTicks}
+                editable
+                onChange={setSubjectTicks}
+                teacherName={`${firstName} ${lastName}`.trim()}
+              />
             )}
             <p className="text-xs text-slate-400">
-              Selected: {selectedSubjectIds.length} official subject(s)
+              {tickedSummary.length === 0 ? 'Nothing ticked yet. You can also tick these later on the profile.' : `${tickedSummary.length} subject(s) ticked`}
             </p>
           </CardContent>
         </Card>
@@ -671,28 +645,23 @@ export const HireStaffWizardPage: React.FC<HireStaffWizardPageProps> = ({
               </div>
             </div>
 
-            {/* Subjects appointed */}
+            {/* Subjects and years */}
             {isTeacher && (
               <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
                 <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                  Appointed Subjects ({selectedSubjectIds.length})
+                  Can teach
                 </span>
-                {selectedSubjectIds.length > 0 ? (
-                  <div className="flex flex-wrap gap-1.5 pt-1">
-                    {selectedSubjectIds.map((id) => {
-                      const sub = availableSubjects.find((s) => s.id === id);
-                      return (
-                        <span
-                          key={id}
-                          className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-bold border border-emerald-200"
-                        >
-                          {sub?.name || id}
-                        </span>
-                      );
-                    })}
-                  </div>
+                {tickedSummary.length > 0 ? (
+                  <ul className="space-y-1 pt-1 text-sm">
+                    {tickedSummary.map((row) => (
+                      <li key={row.subject}>
+                        <span className="font-bold text-slate-900">{row.subject}:</span>{' '}
+                        <span className="text-slate-700">{row.years.join(', ')}</span>
+                      </li>
+                    ))}
+                  </ul>
                 ) : (
-                  <p className="text-xs text-slate-400 italic">No initial subjects selected.</p>
+                  <p className="text-xs text-slate-400 italic">No subjects and years ticked yet.</p>
                 )}
               </div>
             )}
