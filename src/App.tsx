@@ -4,6 +4,7 @@ import { AppShell } from './components/layout/AppShell';
 import { ModulePlaceholder } from './components/ui/ModulePlaceholder';
 import { LoginPage } from './modules/auth/LoginPage';
 import { AuthProvider, useAuth } from './lib/authContext';
+import './modules/teacher/teacherPrefetch';
 import { supabase } from './lib/supabase';
 import { LoadingState } from './components/ui/LoadingState';
 import { canAccessPath } from './lib/teacherPrivacy';

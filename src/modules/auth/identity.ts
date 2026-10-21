@@ -11,51 +11,14 @@
  * client-side counterpart for callers that must pass an explicit employee_id
  * (payroll self-service, leave, advances).
  */
-import { supabase } from '../../lib/supabase';
+import { resolveMyStaffIdentity } from './staffIdentity';
 
 export async function resolveMyEmployeeId(schoolId: string): Promise<string | null> {
   if (!schoolId) throw new Error('resolveMyEmployeeId requires a schoolId.');
-
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser();
-  if (userError) throw userError;
-  if (!user) return null;
-
-  const { data: person, error: personError } = await supabase
-    .from('people')
-    .select('id')
-    .eq('auth_user_id', user.id)
-    .maybeSingle();
-  if (personError) throw personError;
-  if (!person) return null;
-
-  // School-qualified: at most one row per (school, person) employment.
-  const { data: employment, error: empError } = await supabase
-    .from('employees')
-    .select('id')
-    .eq('person_id', (person as any).id)
-    .eq('school_id', schoolId)
-    .limit(1)
-    .maybeSingle();
-  if (empError) throw empError;
-  return (employment as any)?.id ?? null;
+  return (await resolveMyStaffIdentity(schoolId))?.id ?? null;
 }
 
-/**
- * The teaching level set by the school office at hire: kindergarten or primary.
- * It only decides which menus a teacher is shown; access is decided elsewhere.
- */
+/** School-owned display setting; never used as a server authorization grant. */
 export async function resolveMyTeachingLevel(schoolId: string): Promise<'kindergarten' | 'primary' | null> {
-  const employeeId = await resolveMyEmployeeId(schoolId);
-  if (!employeeId) return null;
-  const { data, error } = await supabase
-    .from('employees')
-    .select('teaching_level')
-    .eq('id', employeeId)
-    .maybeSingle();
-  if (error) throw error;
-  const level = (data as any)?.teaching_level;
-  return level === 'kindergarten' || level === 'primary' ? level : null;
+  return (await resolveMyStaffIdentity(schoolId))?.teachingLevel ?? null;
 }

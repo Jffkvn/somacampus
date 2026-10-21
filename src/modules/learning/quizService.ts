@@ -388,19 +388,16 @@ export const quizService = {
       return this.getStaffQuizDetails(quizId);
     }
 
-    const { data: quizRow, error } = await supabase
-      .from('learning_quizzes')
-      .select('*')
-      .eq('id', quizId)
-      .maybeSingle();
+    const [quizResult, itemResult] = await Promise.all([
+      supabase.from('learning_quizzes').select('*').eq('id', quizId).maybeSingle(),
+      supabase.from('learning_quiz_items')
+        .select('question_id, marks, sort_order, question:learning_quiz_questions(id, question_type, prompt, options, default_marks)')
+        .eq('quiz_id', quizId).order('sort_order', { ascending: true }),
+    ]);
+    const { data: quizRow, error } = quizResult;
     if (error) throw new Error(`quiz.getQuiz: ${error.message}`);
     if (!quizRow) return null;
-
-    const { data: itemRows, error: itemErr } = await supabase
-      .from('learning_quiz_items')
-      .select(`question_id, marks, sort_order, question:learning_quiz_questions(id, question_type, prompt, options, default_marks)`)
-      .eq('quiz_id', quizId)
-      .order('sort_order', { ascending: true });
+    const { data: itemRows, error: itemErr } = itemResult;
     if (itemErr) throw new Error(`quiz.getQuiz(items): ${itemErr.message}`);
 
     return {
@@ -446,50 +443,39 @@ export const quizService = {
   async listTeacherQuizzes(schoolId: string, employeeId?: string | null): Promise<LearningQuiz[]> {
     if (isMockEnv()) return [];
 
-    let allocatedClassSubjectPairs: Set<string> | null = null;
-    let allocatedOfferingIds: Set<string> | null = null;
-
-    if (employeeId) {
-      const today = new Date().toISOString().slice(0, 10);
-      const [allocRes, offRes] = await Promise.all([
-        supabase
-          .from('teaching_allocations')
-          .select('class_id, subject_id')
-          .eq('school_id', schoolId)
-          .eq('teacher_id', employeeId)
+    const today = new Date().toISOString().slice(0, 10);
+    // These reads need the school/employee, not each other's results. All remain
+    // authenticated RLS reads; the client filter is not an authorization grant.
+    const [quizResult, scope] = await Promise.all([
+      supabase.from('learning_quizzes')
+        .select(`*, classes(name), subjects(name), online_offerings(title),
+          items:learning_quiz_items(marks), attempts:learning_quiz_attempts(id, state)`)
+        .eq('school_id', schoolId).order('created_at', { ascending: false }),
+      employeeId ? Promise.all([
+        supabase.from('teaching_allocations').select('class_id, subject_id')
+          .eq('school_id', schoolId).eq('teacher_id', employeeId)
           .in('status', ['active', 'approved'])
           .or(`effective_from.is.null,effective_from.lte.${today}`)
           .or(`effective_to.is.null,effective_to.gte.${today}`),
-        supabase
-          .from('online_offerings')
-          .select('id')
-          .eq('school_id', schoolId)
-          .eq('instructor_employee_id', employeeId),
-      ]);
-
-      if (!allocRes.error && allocRes.data) {
-        allocatedClassSubjectPairs = new Set(
-          allocRes.data.map((a: any) => `${a.class_id}::${a.subject_id}`),
-        );
-      }
-      if (!offRes.error && offRes.data) {
-        allocatedOfferingIds = new Set(offRes.data.map((o: any) => o.id));
-      }
-    }
-
-    const { data, error } = await supabase
-      .from('learning_quizzes')
-      .select(`
-        *,
-        classes(name),
-        subjects(name),
-        online_offerings(title),
-        items:learning_quiz_items(marks),
-        attempts:learning_quiz_attempts(id, state)
-      `)
-      .eq('school_id', schoolId)
-      .order('created_at', { ascending: false });
+        // online_offerings has no instructor_employee_id. Use the same two
+        // relationships as is_teacher_authorized_for_quiz_context on the server.
+        supabase.from('online_teaching_assignments')
+          .select('offering_id, engagement:online_teacher_engagements!inner(employee_id, status)')
+          .eq('school_id', schoolId).eq('engagement.employee_id', employeeId)
+          .eq('status', 'active').eq('engagement.status', 'active'),
+        supabase.from('online_sessions').select('offering_id')
+          .eq('school_id', schoolId).eq('teacher_id', employeeId),
+      ]) : null,
+    ]);
+    const { data, error } = quizResult;
     if (error) throw new Error(`quiz.listTeacherQuizzes: ${error.message}`);
+    for (const result of scope ?? []) {
+      if (result.error) throw new Error(`quiz.listTeacherQuizzes(context): ${result.error.message}`);
+    }
+    const allocatedClassSubjectPairs = scope
+      ? new Set((scope[0].data ?? []).map((a: any) => `${a.class_id}::${a.subject_id}`)) : null;
+    const allocatedOfferingIds = scope
+      ? new Set([...(scope[1].data ?? []), ...(scope[2].data ?? [])].map((o: any) => o.offering_id).filter(Boolean)) : null;
 
     let rows = (data ?? []) as any[];
     if (allocatedClassSubjectPairs) {
