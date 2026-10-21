@@ -79,6 +79,7 @@ const ExamSittingCreatePage = lazyPage(() => import('./modules/learning/ExamSitt
 const IssuedReportPage = lazyPage(() => import('./modules/learning/IssuedReportPage'), 'IssuedReportPage');
 const ExamPaperBuilderPage = lazyPage(() => import('./modules/learning/ExamPaperBuilderPage'), 'ExamPaperBuilderPage');
 const QuizEditorPage = lazyPage(() => import('./modules/learning/QuizEditorPage'), 'QuizEditorPage');
+const QuizResultsPage = lazyPage(() => import('./modules/learning/QuizResultsPage'), 'QuizResultsPage');
 const ResultsSlipDocument = lazyPage(() => import('./modules/learning/ResultsSlipDocument'), 'ResultsSlipDocument');
 const SchoolCalendarPage = lazyPage(() => import('./modules/calendar/SchoolCalendarPage'), 'SchoolCalendarPage');
 const WorksheetsPage = lazyPage(() => import('./modules/teaching/WorksheetsPage'), 'WorksheetsPage');
@@ -449,6 +450,14 @@ const appRouter = createBrowserRouter(createRoutesFromElements(
             element={
               <RequireAccess path="/teaching/quizzes">
                 <QuizEditorPage />
+              </RequireAccess>
+            }
+          />
+          <Route
+            path="teaching/quizzes/:quizId/results"
+            element={
+              <RequireAccess path="/teaching/quizzes">
+                <QuizResultsPage />
               </RequireAccess>
             }
           />

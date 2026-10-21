@@ -12,6 +12,7 @@ import { loadTeacherHomework } from './teacherPrefetch';
 import type { TeacherLearningCockpit } from '../learning/learningCockpitDomain';
 import { TeacherMarkingCockpitPanels } from '../learning/TeacherMarkingCockpit';
 import { UnrecordedLessonsCard } from './UnrecordedLessonsCard';
+import { HandInSummaryCard } from './HandInSummaryCard';
 import { Clock, CheckCircle2, ArrowRight, BookOpen, MapPin, ClipboardCheck, AlertCircle } from 'lucide-react';
 import { useAuth } from '../../lib/authContext';
 import { useSchoolIdentity } from '../../lib/useSchoolIdentity';
@@ -163,6 +164,7 @@ export const TeacherTodayPage: React.FC = () => {
       <div className="space-y-2">{data.clockInStatus.isClockedIn ? <div className="rounded-xl border border-success/20 bg-success-tint px-4 py-3 text-sm text-success-text flex items-center gap-2"><CheckCircle2 className="w-5 h-5" /><span>Clocked in{data.clockInStatus.clockedInAt ? ` at ${data.clockInStatus.clockedInAt}` : ''}{data.clockInStatus.verificationMethod === 'flagged' ? ' · Office review pending' : ''}</span></div> : <Button variant="outline" isLoading={isClockingIn} onClick={handleClockIn} leftIcon={<Clock className="w-4 h-4" />}>Clock in</Button>}{clockError && <p role="alert" className="text-sm text-critical-text max-w-sm">{clockError}</p>}</div>
     </header>
     <InstallCard />
+    {schoolId && <HandInSummaryCard schoolId={schoolId} teacherId={data.teacherId} />}
 
     {active ? <Card className="border-primary/25 bg-surface-tint/30 overflow-hidden">
       <CardContent className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-5">

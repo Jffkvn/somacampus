@@ -63,6 +63,8 @@ export interface LearningQuiz {
   releaseResultsAt: string | null;
   /** Hand-in date: online quizzes are homework. */
   dueDate: string | null;
+  /** Hand-in time on the due day ("06:30"); null = end of the day. */
+  dueTime?: string | null;
   /** When pupils see the right answers and explanations. */
   revealAnswers: 'after_finish' | 'after_due';
   /** Drafted with AI: a teacher must tick that they checked it before it is published. */
@@ -72,6 +74,8 @@ export interface LearningQuiz {
   questionCount?: number;
   contextLabel?: string;
   submissionCount?: number;
+  /** Pupils the quiz is for (active in its class, or its stream). */
+  expectedCount?: number;
 }
 
 
@@ -127,6 +131,7 @@ function mapQuiz(r: any): LearningQuiz {
     allowRetakes: r.allow_retakes !== false,
     releaseResultsAt: r.release_results_at ?? null,
     dueDate: r.due_date ?? null,
+    dueTime: r.due_time ? String(r.due_time).slice(0, 5) : null,
     revealAnswers: r.reveal_answers === 'after_due' ? 'after_due' : 'after_finish',
     aiDrafted: Boolean(r.ai_drafted),
     aiCheckedAt: r.ai_checked_at ?? null,
@@ -449,9 +454,9 @@ export const quizService = {
     const today = new Date().toISOString().slice(0, 10);
     // These reads need the school/employee, not each other's results. All remain
     // authenticated RLS reads; the client filter is not an authorization grant.
-    const [quizResult, scope] = await Promise.all([
+    const [quizResult, scope, enrolResult] = await Promise.all([
       supabase.from('learning_quizzes')
-        .select(`*, classes(name), subjects(name), online_offerings(title),
+        .select(`*, classes(name), streams(name), subjects(name), online_offerings(title),
           items:learning_quiz_items(marks), attempts:learning_quiz_attempts(id, state)`)
         .eq('school_id', schoolId).order('created_at', { ascending: false }),
       employeeId ? Promise.all([
@@ -469,12 +474,17 @@ export const quizService = {
         supabase.from('online_sessions').select('offering_id')
           .eq('school_id', schoolId).eq('teacher_id', employeeId),
       ]) : null,
+      // Who each quiz is for, so the list can say "17 of 20 done".
+      supabase.from('student_enrolments').select('class_id, stream_id')
+        .eq('school_id', schoolId).eq('status', 'active'),
     ]);
     const { data, error } = quizResult;
     if (error) throw new Error(`quiz.listTeacherQuizzes: ${error.message}`);
     for (const result of scope ?? []) {
       if (result.error) throw new Error(`quiz.listTeacherQuizzes(context): ${result.error.message}`);
     }
+    if (enrolResult.error) throw new Error(`quiz.listTeacherQuizzes(pupils): ${enrolResult.error.message}`);
+    const enrolments = (enrolResult.data ?? []) as Array<{ class_id: string; stream_id: string | null }>;
     const allocatedClassSubjectPairs = scope
       ? new Set((scope[0].data ?? []).map((a: any) => `${a.class_id}::${a.subject_id}`)) : null;
     const allocatedOfferingIds = scope
@@ -500,9 +510,11 @@ export const quizService = {
       const className = Array.isArray(r.classes) ? r.classes[0]?.name : r.classes?.name;
       const subjectName = Array.isArray(r.subjects) ? r.subjects[0]?.name : r.subjects?.name;
       const offeringName = Array.isArray(r.online_offerings) ? r.online_offerings[0]?.title : r.online_offerings?.title;
+      const streamName = Array.isArray(r.streams) ? r.streams[0]?.name : r.streams?.name;
+      const place = [className, streamName].filter(Boolean).join(' ');
       let contextLabel = 'General';
       if (className && subjectName) {
-        contextLabel = `${className} • ${subjectName}`;
+        contextLabel = `${place} • ${subjectName}`;
       } else if (className) {
         contextLabel = className;
       } else if (offeringName) {
@@ -519,6 +531,9 @@ export const quizService = {
         totalMarks,
         questionCount,
         submissionCount: scoredAttempts,
+        expectedCount: r.class_id
+          ? enrolments.filter((e) => e.class_id === r.class_id && (!r.stream_id || e.stream_id === r.stream_id)).length
+          : undefined,
       };
     });
   },
@@ -636,10 +651,11 @@ export const quizService = {
    * Hand-in date, when pupils see the answers, and the AI check (a teacher of the class and
    * subject, or leadership). An AI-drafted quiz cannot be published until aiChecked is true.
    */
-  async setHomeworkSettings(quizId: string, s: { dueDate: string | null; revealAnswers: 'after_finish' | 'after_due'; aiDrafted: boolean; aiChecked: boolean | null }): Promise<void> {
+  async setHomeworkSettings(quizId: string, s: { dueDate: string | null; dueTime?: string | null; revealAnswers: 'after_finish' | 'after_due'; aiDrafted: boolean; aiChecked: boolean | null }): Promise<void> {
     if (isMockEnv()) return;
     const { error } = await supabase.rpc('set_learning_quiz_homework_settings', {
       p_quiz_id: quizId, p_due_date: s.dueDate, p_reveal_answers: s.revealAnswers, p_ai_drafted: s.aiDrafted, p_ai_checked: s.aiChecked,
+      p_due_time: s.dueDate && s.dueTime ? s.dueTime : null,
     });
     if (error) throw new Error(`The quiz settings could not be saved: ${error.message}`);
   },
