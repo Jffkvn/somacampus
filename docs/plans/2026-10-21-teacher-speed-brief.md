@@ -121,3 +121,14 @@ Implemented:
 The implementing agent **has not run that proof, applied any migration, or used a database password/service-role key**. Unchanged role access and the <10 ms database-table targets remain **unproven until that rehearsal succeeds**. After the owner applies the migration, rerun the browser script to assess the <2 s Today and <1.5 s Homework targets. SQL plans will show whether there is further DB cost to address; do not assume a network/authentication delay disappears with this migration.
 
 Validation and commit details will be recorded in the accompanying verification record.
+
+## Part 2 (added 21 October 2026, from an outside review of the request traces)
+
+Migrations `05` and `06` are already applied and proven; do not push or apply migrations. Branch from `feat/phone-app-step1`: `perf/teacher-speed-2`. Same limits as above (`.env` VITE_ keys only, read-only measuring, `verify:all` must pass, commit but do not push).
+
+1. **Teacher Today waits twice, then loads five more.** In `teacherService.getTeacherToday`, batch 2 (`student_enrolments`, `student_attendance_sessions`) waits for batch 1 (`class_teachers`, `timetable_entries`, `teacher_attendance`, `lessons`). Fetch the registers by school and date in batch 1, or use one read-only "teacher today" database call (migration file only; Claude applies it). The five reads fired after Today shows (`assignments`, a second `timetable_entries`, `student_submissions`, `learning_submissions`, a second `lessons` for unrecorded lessons) should share data already loaded or run in one batch.
+2. **School details fetched twice at sign-in.** `GET /schools?select=id,name,code,settings,logo_url` comes from both `useVerifiedSchool` and the branding loader; share one request (one in-flight promise, cleared at sign-out).
+3. **Quiz fetched twice when a pupil opens it.** Pass the quiz row already loaded into `getQuizWithQuestions` instead of reading `learning_quizzes` again.
+4. Leave the early staff-record lookup at sign-in as it is (it now costs about 2 ms for pupils and parents).
+
+Done means: teacher sign-in to a usable Today under 2 s (median of three runs with `scripts/measure-teacher-speed.mjs`); no duplicate requests in the traces for sign-in and opening a quiz. Write before/after numbers here.
