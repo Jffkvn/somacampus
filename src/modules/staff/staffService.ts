@@ -12,6 +12,7 @@
  * - uploadStaffDocument: Private staff documentation in staff_docs bucket.
  */
 import { supabase } from '../../lib/supabase';
+import { orderSchoolYears } from '../../lib/schoolYears';
 import type { UserRole } from '../../config/permissions';
 import type {
   StaffMemberSummary,
@@ -35,24 +36,10 @@ export function assertLeadershipRole(role?: UserRole): void {
   }
 }
 
-/** School order for years: KG and other early years first, then Year 1 upwards, then anything else. */
+/** School order for years: KG first, then Year 1 upwards. */
 export function orderTeachingYears(years: TeachingYear[]): TeachingYear[] {
-  const rank = (y: TeachingYear): [number, number] => {
-    const text = `${y.stageLevel ?? ''} ${y.name}`.toLowerCase();
-    if (/\b(kg|kindergarten|nursery|reception|baby|middle|top class|early years)\b/.test(text)) {
-      const n = text.match(/\d+/);
-      return [0, n ? Number(n[0]) : 0];
-    }
-    const year = text.match(/(?:year|stage|grade|primary|p\.?)\s*(\d{1,2})/);
-    return year ? [1, Number(year[1])] : [2, 0];
-  };
-  return [...years].sort((a, b) => {
-    const [ga, na] = rank(a);
-    const [gb, nb] = rank(b);
-    return ga - gb || na - nb || a.name.localeCompare(b.name);
-  });
+  return orderSchoolYears(years);
 }
-
 
 export const staffService = {
   /**
@@ -200,6 +187,26 @@ export const staffService = {
         officialSubjects: subjects,
       };
     });
+
+    // Class teachers today, for the badge in the staff list. A failed read only hides the badge.
+    const today = new Date().toISOString().slice(0, 10);
+    const { data: ctRows, error: ctError } = await supabase
+      .from('class_teachers')
+      .select('teacher_id, class_id, stream_id, class:classes(name), stream:streams(name)')
+      .eq('school_id', schoolId)
+      .lte('effective_from', today)
+      .or(`effective_to.is.null,effective_to.gt.${today}`);
+    if (!ctError) {
+      for (const summary of summaries) {
+        summary.classTeacherOf = (ctRows ?? [])
+          .filter((r: any) => r.teacher_id === summary.id)
+          .map((r: any) => {
+            const cls = Array.isArray(r.class) ? r.class[0] : r.class;
+            const str = Array.isArray(r.stream) ? r.stream[0] : r.stream;
+            return { classId: r.class_id, streamId: r.stream_id ?? null, label: [cls?.name, str?.name].filter(Boolean).join(' ') };
+          });
+      }
+    }
 
     if (options.search && options.search.trim()) {
       const q = options.search.trim().toLowerCase();
@@ -507,6 +514,24 @@ export const staffService = {
       effectiveTo: row.effective_to,
     }));
 
+    // Class teacher of (today): one stream or class, normally.
+    const today = new Date().toISOString().slice(0, 10);
+    const { data: ctData } = await supabase
+      .from('class_teachers')
+      .select('class_id, stream_id, class:classes(name), stream:streams(name)')
+      .eq('teacher_id', employeeId)
+      .lte('effective_from', today)
+      .or(`effective_to.is.null,effective_to.gt.${today}`);
+    const classTeacherOf: StaffDossier['classTeacherOf'] = (ctData || []).map((row: any) => {
+      const cls = Array.isArray(row.class) ? row.class[0] : row.class;
+      const str = Array.isArray(row.stream) ? row.stream[0] : row.stream;
+      return {
+        classId: row.class_id,
+        streamId: row.stream_id ?? null,
+        label: [cls?.name, str?.name].filter(Boolean).join(' '),
+      };
+    });
+
     // Query leave entitlements & types
     let leaveBalances: StaffDossier['leaveBalances'] = [];
     try {
@@ -657,6 +682,7 @@ export const staffService = {
       },
       officialSubjects,
       activeAllocations,
+      classTeacherOf,
       leaveBalances,
       payrollSummary,
       documents,

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, useSearchParams, Link } from 'react-router-dom';
 import {
   AlertCircle,
   ArrowLeft,
@@ -39,7 +39,8 @@ export const BulkAttendanceRegisterPage: React.FC = () => {
   const [availableClasses, setAvailableClasses] = useState<ClassSummary[]>([]);
   const [activeClassId, setActiveClassId] = useState<string>(paramClassId || '');
   const [classDetail, setClassDetail] = useState<ClassDetailData | null>(null);
-  const [selectedStreamId, setSelectedStreamId] = useState<string>('all');
+  const [searchParams] = useSearchParams();
+  const [selectedStreamId, setSelectedStreamId] = useState<string>(searchParams.get('stream') || 'all');
   const [attendanceDate, setAttendanceDate] = useState<string>(new Date().toISOString().slice(0, 10));
   const [draftEntries, setDraftEntries] = useState<AttendanceDraftEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);

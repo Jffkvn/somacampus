@@ -57,6 +57,8 @@ import { StaffDirectoryPage } from './modules/staff/StaffDirectoryPage';
 import { HireStaffWizardPage } from './modules/staff/HireStaffWizardPage';
 import { StaffDetailPage } from './modules/staff/StaffDetailPage';
 import { ClassesPage } from './modules/classes/ClassesPage';
+import { ClassYearPage } from './modules/classes/ClassYearPage';
+import { StreamPage } from './modules/classes/StreamPage';
 import { BulkAttendanceRegisterPage } from './modules/attendance/BulkAttendanceRegisterPage';
 import { ResourceLibraryPage } from './modules/teaching/ResourceLibraryPage';
 import { HRApprovalsPage } from './modules/hr/HRApprovalsPage';
@@ -492,6 +494,8 @@ const appRouter = createBrowserRouter(createRoutesFromElements(
               </RequireAccess>
             }
           />
+          <Route path="classes/:classId" element={<RequireAccess path="/classes"><ClassYearPage /></RequireAccess>} />
+          <Route path="classes/:classId/streams/:streamId" element={<RequireAccess path="/classes"><StreamPage /></RequireAccess>} />
 
           {/* Finance Routes */}
           <Route path="expenses" element={<RequireAccess path="/expenses"><ExpensesPage /></RequireAccess>} />

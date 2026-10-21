@@ -9,6 +9,8 @@ import { StatusPill } from '../../components/ui/StatusPill';
 import { StaffEditModal } from './StaffEditModal';
 import { StaffExitModal } from './StaffExitModal';
 import { TeacherYearsCard } from './TeacherYearsCard';
+import { TeacherThisYearCard } from './TeacherThisYearCard';
+import { ClassTeacherBadge } from './ClassTeacherBadge';
 import { StaffDocumentUploadModal } from './StaffDocumentUploadModal';
 import { StaffPayrollEditModal } from './StaffPayrollEditModal';
 import { StaffLeaveEntitlementModal } from './StaffLeaveEntitlementModal';
@@ -196,6 +198,7 @@ export const StaffDetailPage: React.FC = () => {
                         : `Exited (${dossier.employment.exitReason || 'Terminated'})`
                     }
                   />
+                  <ClassTeacherBadge classes={dossier.classTeacherOf} />
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
                   <span className="font-mono font-bold bg-slate-100 px-2 py-0.5 rounded text-slate-700">
@@ -467,6 +470,7 @@ export const StaffDetailPage: React.FC = () => {
       {/* TAB 3: Teaching Appointments */}
       {activeTab === 'subjects' && (
         <div className="space-y-6">
+          {dossier.employment.isTeacher && <TeacherThisYearCard dossier={dossier} />}
           {dossier.employment.isTeacher ? (
             <TeacherYearsCard dossier={dossier} canManage={canManage} role={role} onSaved={refreshDossier} />
           ) : (
@@ -477,40 +481,6 @@ export const StaffDetailPage: React.FC = () => {
             </Card>
           )}
 
-          {/* Active Class Allocations */}
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-primary" />
-                <span>Active Timetable Allocations</span>
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              {dossier.activeAllocations.length === 0 ? (
-                <p className="text-xs text-slate-400 italic py-4 text-center">
-                  No active classroom teaching allocations configured for this term.
-                </p>
-              ) : (
-                <div className="divide-y divide-slate-100">
-                  {dossier.activeAllocations.map((alloc) => (
-                    <div key={alloc.id} className="py-3 flex items-center justify-between text-xs">
-                      <div>
-                        <span className="font-bold text-slate-900 text-sm">
-                          {alloc.className} {alloc.streamName ? `(${alloc.streamName})` : ''}
-                        </span>
-                        <p className="text-slate-500 font-medium">{alloc.subjectName}</p>
-                      </div>
-                      <div className="text-right">
-                        <span className="font-mono font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded">
-                          {alloc.periodsPerWeek} periods/wk
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
         </div>
       )}
 

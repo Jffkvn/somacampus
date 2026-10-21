@@ -1590,6 +1590,8 @@ export interface StaffMemberSummary {
   contractType: string | null;
   qualification: string | null;
   officialSubjects: Array<{ id: string; subjectId: string; subjectName: string }>;
+  /** Streams (or classes) this member of staff is class teacher of today; empty or missing when none. */
+  classTeacherOf?: Array<{ classId: string; streamId: string | null; label: string }>;
 }
 
 export interface StaffDocumentItem {
@@ -1633,6 +1635,8 @@ export interface StaffDossier {
   };
   officialSubjects: TeacherOfficialSubject[];
   activeAllocations: TeachingAllocation[];
+  /** Streams (or classes without streams) this member of staff is class teacher of today. */
+  classTeacherOf: Array<{ classId: string; streamId: string | null; label: string }>;
   leaveBalances: Array<{
     leaveTypeId: string;
     leaveTypeName: string;

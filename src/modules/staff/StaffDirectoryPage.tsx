@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { staffService } from './staffService';
+import { ClassTeacherBadge } from './ClassTeacherBadge';
 import { useAuth } from '../../lib/authContext';
 import { Card, CardContent } from '../../components/ui/Card';
 import { LoadingState } from '../../components/ui/LoadingState';
@@ -249,8 +250,9 @@ export const StaffDirectoryPage: React.FC = () => {
                             {initials}
                           </div>
                           <div className="min-w-0">
-                            <p className="font-semibold text-slate-900 truncate group-hover:text-primary transition-colors">
-                              {emp.fullName}
+                            <p className="flex items-center gap-1.5 font-semibold text-slate-900 group-hover:text-primary transition-colors">
+                              <span className="truncate">{emp.fullName}</span>
+                              <ClassTeacherBadge classes={emp.classTeacherOf ?? []} compact />
                             </p>
                             <p className="text-[11px] text-slate-500 truncate">
                               <span className="font-mono">{emp.employeeNumber}</span>

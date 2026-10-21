@@ -69,6 +69,7 @@ const dossier = {
   },
   officialSubjects: [],
   activeAllocations: [],
+  classTeacherOf: [],
   leaveBalances: [],
   payrollSummary: {
     canView: true,

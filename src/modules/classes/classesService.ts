@@ -32,6 +32,21 @@ export interface ClassSummary {
   streams: StreamSummary[];
 }
 
+/** One subject on a stream page: who teaches it here, and who could (profile ticks for this year). */
+export interface StreamSubjectTeaching {
+  subjectId: string;
+  subjectName: string;
+  teacher: { id: string; name: string } | null;
+  periodsPerWeek: number | null;
+  candidates: Array<{ id: string; name: string }>;
+}
+
+export interface ClassTeacherOption {
+  id: string;
+  name: string;
+  classTeacherOf: { classId: string; streamId: string | null; label: string } | null;
+}
+
 export interface EnrolledStudentRosterItem {
   enrolmentId: string;
   studentId: string;
@@ -120,7 +135,8 @@ export const classesService = {
           .from('class_teachers')
           .select('id, class_id, stream_id, teacher_id, effective_from, effective_to, employee:employees(id, employee_number, role, person:people(first_name, last_name))')
           .eq('school_id', schoolId)
-          .or(`effective_to.is.null,effective_to.gte.${today}`),
+          .lte('effective_from', today)
+          .or(`effective_to.is.null,effective_to.gt.${today}`),
         supabase
           .from('student_enrolments')
           .select('id, class_id, stream_id')
@@ -277,7 +293,8 @@ export const classesService = {
           .from('class_teachers')
           .select('id, class_id, stream_id, teacher_id, employee:employees(id, employee_number, person:people(first_name, last_name))')
           .eq('class_id', classId)
-          .or(`effective_to.is.null,effective_to.gte.${today}`),
+          .lte('effective_from', today)
+          .or(`effective_to.is.null,effective_to.gt.${today}`),
         supabase
           .from('student_enrolments')
           // Historical registers must include withdrawn/transferred pupils who
@@ -577,8 +594,111 @@ export const classesService = {
       p_effective_date: effectiveDate || new Date().toISOString().slice(0, 10),
     });
 
-    if (error) throw new Error(`classesService.assignClassTeacher: ${error.message}`);
+    if (error) throw new Error(error.message);
     return data as string;
+  },
+
+  /**
+   * A stream's subjects (or a class without streams), who teaches each, and who could:
+   * only teachers whose profile ticks that subject for this year.
+   */
+  async getStreamTeaching(schoolId: string, classId: string, streamId: string | null): Promise<StreamSubjectTeaching[]> {
+    if (isMockEnv()) return [];
+    const today = new Date().toISOString().slice(0, 10);
+    let allocations = supabase
+      .from('teaching_allocations')
+      .select('subject_id, teacher_id, periods_per_week, employee:employees!teaching_allocations_teacher_id_fkey(person:people(first_name, last_name))')
+      .eq('class_id', classId)
+      .eq('status', 'approved')
+      .lte('effective_from', today)
+      .or(`effective_to.is.null,effective_to.gte.${today}`);
+    allocations = streamId ? allocations.eq('stream_id', streamId) : allocations.is('stream_id', null);
+    const [subjectsRes, allocRes, ticksRes] = await Promise.all([
+      supabase.from('subjects').select('id, name').eq('school_id', schoolId).order('name'),
+      allocations,
+      supabase
+        .from('teacher_subject_years')
+        .select('subject_id, teacher_id, employee:employees(status, is_teacher, person:people(first_name, last_name))')
+        .eq('class_id', classId)
+        .is('removed_at', null),
+    ]);
+    for (const res of [subjectsRes, allocRes, ticksRes]) {
+      if (res.error) throw new Error(`Subjects and teachers could not be loaded (${res.error.message}).`);
+    }
+    const nameOf = (emp: any) => {
+      const e = Array.isArray(emp) ? emp[0] : emp;
+      const p = Array.isArray(e?.person) ? e.person[0] : e?.person;
+      return p ? `${p.first_name ?? ''} ${p.last_name ?? ''}`.trim() : 'Teacher';
+    };
+    return (subjectsRes.data ?? []).map((sub: any) => {
+      const alloc: any = (allocRes.data ?? []).find((a: any) => a.subject_id === sub.id);
+      const candidates = (ticksRes.data ?? [])
+        .filter((t: any) => {
+          const e = Array.isArray(t.employee) ? t.employee[0] : t.employee;
+          return t.subject_id === sub.id && e?.status === 'active' && e?.is_teacher;
+        })
+        .map((t: any) => ({ id: t.teacher_id as string, name: nameOf(t.employee) }))
+        .sort((a, b) => a.name.localeCompare(b.name));
+      return {
+        subjectId: sub.id,
+        subjectName: sub.name,
+        teacher: alloc ? { id: alloc.teacher_id as string, name: nameOf(alloc.employee) } : null,
+        periodsPerWeek: alloc?.periods_per_week ?? null,
+        candidates,
+      };
+    });
+  },
+
+  /**
+   * Choose who teaches a subject in a stream; null = no teacher. The database checks the profile
+   * and answers in plain words.
+   */
+  async assignSubjectTeacher(classId: string, streamId: string | null, subjectId: string, teacherId: string | null): Promise<void> {
+    if (isMockEnv()) throw new Error('Choosing teachers needs the live database.');
+    const { error } = await supabase.rpc('assign_subject_teacher', {
+      p_class_id: classId,
+      p_stream_id: streamId,
+      p_subject_id: subjectId,
+      p_teacher_id: teacherId,
+    });
+    if (error) throw new Error(error.message);
+  },
+
+  /**
+   * Teachers who could be a class teacher, with the class they already look after (if any).
+   */
+  async listClassTeacherOptions(schoolId: string): Promise<ClassTeacherOption[]> {
+    if (isMockEnv()) return [];
+    const today = new Date().toISOString().slice(0, 10);
+    const [teachersRes, currentRes] = await Promise.all([
+      supabase
+        .from('employees')
+        .select('id, person:people(first_name, last_name)')
+        .eq('school_id', schoolId)
+        .eq('status', 'active')
+        .eq('is_teacher', true),
+      supabase
+        .from('class_teachers')
+        .select('teacher_id, class_id, stream_id, class:classes(name), stream:streams(name)')
+        .eq('school_id', schoolId)
+        .lte('effective_from', today)
+        .or(`effective_to.is.null,effective_to.gt.${today}`),
+    ]);
+    if (teachersRes.error) throw new Error(`Teachers could not be loaded (${teachersRes.error.message}).`);
+    if (currentRes.error) throw new Error(`Class teachers could not be loaded (${currentRes.error.message}).`);
+    return (teachersRes.data ?? [])
+      .map((e: any) => {
+        const p = Array.isArray(e.person) ? e.person[0] : e.person;
+        const ct: any = (currentRes.data ?? []).find((c: any) => c.teacher_id === e.id);
+        const cls = ct ? (Array.isArray(ct.class) ? ct.class[0] : ct.class) : null;
+        const str = ct ? (Array.isArray(ct.stream) ? ct.stream[0] : ct.stream) : null;
+        return {
+          id: e.id as string,
+          name: p ? `${p.first_name ?? ''} ${p.last_name ?? ''}`.trim() : 'Teacher',
+          classTeacherOf: ct ? { classId: ct.class_id as string, streamId: (ct.stream_id ?? null) as string | null, label: [cls?.name, str?.name].filter(Boolean).join(' ') } : null,
+        };
+      })
+      .sort((a, b) => a.name.localeCompare(b.name));
   },
 
   /**
