@@ -11,7 +11,7 @@ beforeEach(() => {
   vi.stubEnv('VITE_SUPABASE_URL', 'https://example.supabase.co');
   rows = { assignments: [{ id: 'assignment', title: 'Parts of a plant', status: 'published', submission_type: 'homework', due_date: '2026-10-12', class_id: 'class', classes: { name: 'Year 3' }, streams: { name: 'Blue' }, subjects: { name: 'Science' } }], student_submissions: [], learning_submissions: [], students: [{ id: 'pupil', person: { first_name: 'Amari', last_name: 'Example' } }] };
   from.mockImplementation((table: string) => {
-    const q: any = { then: (ok: any, fail: any) => Promise.resolve({ data: rows[table] ?? [], error: null }).then(ok, fail) };
+    const q: any = { then: (ok: any, fail: any) => Promise.resolve({ data: table === 'assignments' ? rows.assignments.map(a => ({ ...a, roster: rows.student_submissions.map(r => ({ ...r, pupil: rows.students.find(p => p.id === r.student_id) })), photos: rows.learning_submissions.map(r => ({ ...r, pupil: rows.students.find(p => p.id === r.student_id) })) })) : rows[table] ?? [], error: null }).then(ok, fail) };
     for (const op of ['select', 'eq', 'in', 'order']) q[op] = () => q;
     return q;
   });

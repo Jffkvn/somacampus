@@ -1,8 +1,9 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { AUTH_CLEARED_EVENT, ROLE_KNOWN_EVENT } from '../lib/authEvents';
-const m = vi.hoisted(() => ({ resolve: vi.fn(), today: vi.fn(), clear: vi.fn() }));
+const m = vi.hoisted(() => ({ resolve: vi.fn(), today: vi.fn(), clear: vi.fn(), cockpit: vi.fn() }));
 vi.mock('../modules/auth/staffIdentity', () => ({ resolveMyStaffIdentity: m.resolve }));
 vi.mock('../modules/teacher/teacherService', () => ({ teacherService: { getTeacherToday: m.today }, clearTeacherTodayCache: m.clear }));
+vi.mock('../modules/learning/learningCockpitService', () => ({ learningCockpitService: { getTeacherCockpit: m.cockpit } }));
 import '../modules/teacher/teacherPrefetch';
 
 const known = (role: string, schoolId: string | null = 'school') =>
@@ -12,7 +13,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   window.dispatchEvent(new Event(AUTH_CLEARED_EVENT));
   m.resolve.mockResolvedValue({ id: 'staff', schoolId: 'school', firstName: 'Teacher', lastName: '', teachingLevel: 'primary' });
-  m.today.mockResolvedValue({});
+  m.today.mockResolvedValue({}); m.cockpit.mockResolvedValue({});
 });
 
 it('preloads the server-confirmed teacher school and passes the resolved staff record onward', async () => {

@@ -6,16 +6,17 @@ import { unrecordedLessonsService, LATE_RECORDING_DAYS, type UnrecordedLesson } 
 const day = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 
 /** Lessons from the last week that the teacher has not recorded yet; they can still be recorded (marked late). */
-export const UnrecordedLessonsCard: React.FC<{ schoolId: string; teacherId: string; today: string }> = ({ schoolId, teacherId, today }) => {
+export const UnrecordedLessonsCard: React.FC<{ schoolId: string; teacherId: string; today: string; loaded?: UnrecordedLesson[] }> = ({ schoolId, teacherId, today, loaded }) => {
   const [rows, setRows] = useState<UnrecordedLesson[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
+    if (loaded !== undefined) { setRows(loaded); setError(null); return; }
     let cancelled = false;
     unrecordedLessonsService.getUnrecorded(schoolId, teacherId, today)
       .then((r) => { if (!cancelled) setRows(r); })
       .catch((e) => { if (!cancelled) setError(e instanceof Error ? e.message : 'Could not check for unrecorded lessons.'); });
     return () => { cancelled = true; };
-  }, [schoolId, teacherId, today]);
+  }, [schoolId, teacherId, today, loaded]);
 
   if (error) return <Card><CardContent className="p-4"><p role="alert" className="text-sm text-critical-text">{error}</p></CardContent></Card>;
   if (!rows?.length) return null;
