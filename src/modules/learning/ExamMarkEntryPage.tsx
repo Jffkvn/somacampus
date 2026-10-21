@@ -319,9 +319,15 @@ function CandidateRow({
 
   return (
     <tr>
-      <td className="py-2 font-semibold text-slate-800">{candidate.studentName ?? candidate.studentId}</td>
+      <td className="py-2 font-semibold text-slate-800">
+        {candidate.studentName ?? candidate.studentId}
+        {candidate.canMark === false && (
+          <span className="block text-xs font-normal text-slate-500">Marked by this pupil's subject teacher</span>
+        )}
+      </td>
       <td className="py-2 text-right">
         <input
+          disabled={candidate.canMark === false}
           className="w-20 px-2 py-1.5 text-sm rounded-lg border border-line-field bg-white text-right focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary"
           inputMode="decimal"
           value={value}
@@ -334,7 +340,7 @@ function CandidateRow({
         <Button
           size="sm"
           variant="outline"
-          disabled={busy || value === ''}
+          disabled={busy || value === '' || candidate.canMark === false}
           onClick={() => onSave(value === '' ? null : Number(value))}
         >
           {busy ? '…' : 'Save'}

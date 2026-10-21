@@ -53,6 +53,7 @@ export const StudentTransferModal: React.FC<StudentTransferModalProps> = ({
           .from('classes')
           .select('id, name')
           .eq('school_id', schoolId)
+          .is('archived_at', null)
           .order('name');
         setClasses(classData || []);
 

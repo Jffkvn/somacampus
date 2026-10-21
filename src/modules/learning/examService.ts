@@ -129,6 +129,11 @@ export const examService = {
       }
     }
 
+    // Who may I mark? The same rule the database applies when saving (i_may_mark).
+    const { data: markable, error: markableErr } = await supabase.rpc('my_markable_pupils', { p_sitting_id: sitting.id });
+    if (markableErr) throw new Error(`exam.listCandidates(markable): ${markableErr.message}`);
+    const mayMark = new Set(((markable ?? []) as unknown[]).map((v: any) => String(typeof v === 'object' && v !== null ? Object.values(v)[0] : v)));
+
     const markByStudent = new Map(
       (((markRows ?? []) as any[]) ?? []).map((m) => [String(m.student_id), m]),
     );
@@ -140,6 +145,7 @@ export const examService = {
         studentName: names.get(studentId) || null,
         score: m?.score == null ? null : Number(m.score),
         note: m?.note ?? null,
+        canMark: mayMark.has(studentId),
       };
     });
   },

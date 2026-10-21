@@ -27,6 +27,7 @@ describe('Classes & Streams Operations (Slice 2)', () => {
     b.eq = vi.fn(() => b);
     b.is = vi.fn(() => b);
     b.or = vi.fn(() => b);
+    b.lte = vi.fn(() => b);
     b.order = vi.fn(() => b);
     b.insert = vi.fn(() => b);
     b.update = vi.fn(() => b);

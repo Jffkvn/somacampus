@@ -6,11 +6,13 @@
  * - hireStaff: Atomic hiring wizard creation + official subject appointments.
  * - getStaffDossier: Multi-domain dossier with teacher financial firewall.
  * - updateStaffPersonal: Edit personal and contract details.
- * - appointTeacherSubject / removeTeacherSubject: Official curriculum qualifications.
+ * - appointTeacherSubject: Official curriculum qualifications (single subject).
+ * - getTeachingYears / getSubjectYears / setSubjectYears: what a teacher can teach, year by year.
  * - exitStaffMember: Non-destructive offboarding, preserving all historical records.
  * - uploadStaffDocument: Private staff documentation in staff_docs bucket.
  */
 import { supabase } from '../../lib/supabase';
+import { orderSchoolYears } from '../../lib/schoolYears';
 import type { UserRole } from '../../config/permissions';
 import type {
   StaffMemberSummary,
@@ -20,6 +22,8 @@ import type {
   StaffExitPayload,
   TeacherOfficialSubject,
   TeachingAllocation,
+  TeachingYear,
+  SubjectYearTick,
 } from '../../types/domain';
 
 function isMockEnv(): boolean {
@@ -32,7 +36,10 @@ export function assertLeadershipRole(role?: UserRole): void {
   }
 }
 
-
+/** School order for years: KG first, then Year 1 upwards. */
+export function orderTeachingYears(years: TeachingYear[]): TeachingYear[] {
+  return orderSchoolYears(years);
+}
 
 export const staffService = {
   /**
@@ -181,6 +188,26 @@ export const staffService = {
       };
     });
 
+    // Class teachers today, for the badge in the staff list. A failed read only hides the badge.
+    const today = new Date().toISOString().slice(0, 10);
+    const { data: ctRows, error: ctError } = await supabase
+      .from('class_teachers')
+      .select('teacher_id, class_id, stream_id, class:classes(name), stream:streams(name)')
+      .eq('school_id', schoolId)
+      .lte('effective_from', today)
+      .or(`effective_to.is.null,effective_to.gt.${today}`);
+    if (!ctError) {
+      for (const summary of summaries) {
+        summary.classTeacherOf = (ctRows ?? [])
+          .filter((r: any) => r.teacher_id === summary.id)
+          .map((r: any) => {
+            const cls = Array.isArray(r.class) ? r.class[0] : r.class;
+            const str = Array.isArray(r.stream) ? r.stream[0] : r.stream;
+            return { classId: r.class_id, streamId: r.stream_id ?? null, label: [cls?.name, str?.name].filter(Boolean).join(' ') };
+          });
+      }
+    }
+
     if (options.search && options.search.trim()) {
       const q = options.search.trim().toLowerCase();
       return summaries.filter((s) =>
@@ -249,6 +276,10 @@ export const staffService = {
       p_employee_number: payload.employeeNumber?.trim() || null,
       p_subject_ids: payload.subjectIds && payload.subjectIds.length > 0 ? payload.subjectIds : null,
       p_teaching_level: payload.isTeacher ? payload.teachingLevel ?? 'primary' : null,
+      p_subject_years:
+        payload.isTeacher && payload.subjectYears && payload.subjectYears.length > 0
+          ? payload.subjectYears.map((t) => ({ subject_id: t.subjectId, class_id: t.classId }))
+          : null,
     });
 
     if (error) {
@@ -483,6 +514,24 @@ export const staffService = {
       effectiveTo: row.effective_to,
     }));
 
+    // Class teacher of (today): one stream or class, normally.
+    const today = new Date().toISOString().slice(0, 10);
+    const { data: ctData } = await supabase
+      .from('class_teachers')
+      .select('class_id, stream_id, class:classes(name), stream:streams(name)')
+      .eq('teacher_id', employeeId)
+      .lte('effective_from', today)
+      .or(`effective_to.is.null,effective_to.gt.${today}`);
+    const classTeacherOf: StaffDossier['classTeacherOf'] = (ctData || []).map((row: any) => {
+      const cls = Array.isArray(row.class) ? row.class[0] : row.class;
+      const str = Array.isArray(row.stream) ? row.stream[0] : row.stream;
+      return {
+        classId: row.class_id,
+        streamId: row.stream_id ?? null,
+        label: [cls?.name, str?.name].filter(Boolean).join(' '),
+      };
+    });
+
     // Query leave entitlements & types
     let leaveBalances: StaffDossier['leaveBalances'] = [];
     try {
@@ -633,6 +682,7 @@ export const staffService = {
       },
       officialSubjects,
       activeAllocations,
+      classTeacherOf,
       leaveBalances,
       payrollSummary,
       documents,
@@ -736,23 +786,49 @@ export const staffService = {
   },
 
   /**
-   * Remove official subject appointment.
+   * The years a school teaches (classes in use), in school order: KG first, then Year 1 upwards.
    */
-  async removeTeacherSubject(id: string, actorRole?: UserRole): Promise<void> {
-    assertLeadershipRole(actorRole);
-
-    if (isMockEnv()) {
-      throw new Error('Cannot remove subject in mock environment: live database required.');
-    }
-
-    // Archive-Never-Delete: close the appointment; keep historical rows.
-    const { error } = await supabase
-      .from('teacher_official_subjects')
-      .update({ revoked_at: new Date().toISOString() })
-      .eq('id', id)
-      .is('revoked_at', null);
-
+  async getTeachingYears(schoolId: string): Promise<TeachingYear[]> {
+    if (isMockEnv()) return [];
+    const { data, error } = await supabase
+      .from('classes')
+      .select('id, name, stage_level')
+      .eq('school_id', schoolId)
+      .is('archived_at', null);
     if (error) throw error;
+    return orderTeachingYears(
+      (data ?? []).map((c: any) => ({ id: c.id, name: c.name, stageLevel: c.stage_level ?? null })),
+    );
+  },
+
+  /**
+   * What a teacher can teach: each subject ticked for each year (the profile).
+   */
+  async getSubjectYears(teacherId: string): Promise<SubjectYearTick[]> {
+    if (isMockEnv()) return [];
+    const { data, error } = await supabase
+      .from('teacher_subject_years')
+      .select('subject_id, class_id')
+      .eq('teacher_id', teacherId)
+      .is('removed_at', null);
+    if (error) throw error;
+    return (data ?? []).map((r: any) => ({ subjectId: r.subject_id, classId: r.class_id }));
+  },
+
+  /**
+   * Save a teacher's whole year-by-year profile. Subjects with a ticked year become official
+   * subjects; the database refuses to drop a year the teacher still teaches.
+   */
+  async setSubjectYears(teacherId: string, ticks: SubjectYearTick[], actorRole?: UserRole): Promise<void> {
+    assertLeadershipRole(actorRole);
+    if (isMockEnv()) {
+      throw new Error('Cannot save subjects and years in mock environment: live database required.');
+    }
+    const { error } = await supabase.rpc('set_teacher_subject_years', {
+      p_teacher_id: teacherId,
+      p_ticks: ticks.map((t) => ({ subject_id: t.subjectId, class_id: t.classId })),
+    });
+    if (error) throw new Error(error.message);
   },
 
   /**

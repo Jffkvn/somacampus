@@ -97,7 +97,7 @@ export const feeSetupService = {
       return { categories: [], classes: [], structures: [] };
     }
     const [classRes, catRes, structRes] = await Promise.all([
-      supabase.from('classes').select('id, name').eq('school_id', schoolId).order('name'),
+      supabase.from('classes').select('id, name').eq('school_id', schoolId).is('archived_at', null).order('name'),
       supabase
         .from('fee_categories')
         .select('id, code, name, is_mandatory')

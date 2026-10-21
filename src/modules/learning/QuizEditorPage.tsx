@@ -63,6 +63,8 @@ interface OfferingOption {
 
 interface AllocPair {
   classId: string;
+  /** Null when the class has no streams (the whole class is taught). */
+  streamId: string | null;
   subjectId: string;
   className: string;
   subjectName: string;
@@ -170,7 +172,7 @@ export const QuizEditorPage: React.FC = () => {
         // Scope classes & subjects based on role
         if (isLeadership) {
           const [clsRes, subRes] = await Promise.all([
-            supabase.from('classes').select('id, name, stage_level').eq('school_id', schoolId).order('name'),
+            supabase.from('classes').select('id, name, stage_level').eq('school_id', schoolId).is('archived_at', null).order('name'),
             supabase.from('subjects').select('id, name').eq('school_id', schoolId).order('name'),
           ]);
           setClasses((clsRes.data ?? []) as ClassOption[]);
@@ -186,10 +188,10 @@ export const QuizEditorPage: React.FC = () => {
             const today = new Date().toISOString().slice(0, 10);
             const { data: allocRows, error: allocErr } = await supabase
               .from('teaching_allocations')
-              .select('class_id, subject_id, classes(id, name, stage_level), subjects(id, name)')
+              .select('class_id, stream_id, subject_id, classes(id, name, stage_level), subjects(id, name)')
               .eq('school_id', schoolId)
               .eq('teacher_id', empId)
-              .in('status', ['approved', 'active'])
+              .eq('status', 'approved')
               .or(`effective_from.is.null,effective_from.lte.${today}`)
               .or(`effective_to.is.null,effective_to.gte.${today}`);
 
@@ -202,6 +204,7 @@ export const QuizEditorPage: React.FC = () => {
               if (row.class_id && row.subject_id) {
                 pairs.push({
                   classId: String(row.class_id),
+                  streamId: row.stream_id ? String(row.stream_id) : null,
                   subjectId: String(row.subject_id),
                   className: String(c?.name ?? row.class_id),
                   subjectName: String(s?.name ?? row.subject_id),
@@ -323,15 +326,35 @@ export const QuizEditorPage: React.FC = () => {
   }, [classId, schoolId]);
 
 
+  // Teachers only see the streams they teach this subject in; "Whole class" only when they teach every stream.
+  const streamChoice = useMemo(() => {
+    if (isLeadership) return { streams, wholeClass: true };
+    const mine = allocations.filter((a) => a.classId === classId && a.subjectId === subjectId);
+    if (mine.some((a) => a.streamId === null)) return { streams, wholeClass: true };
+    const taught = new Set(mine.map((a) => a.streamId));
+    const visible = streams.filter((st) => taught.has(st.id));
+    return { streams: visible, wholeClass: streams.length > 0 && visible.length === streams.length };
+  }, [isLeadership, allocations, classId, subjectId, streams]);
+
+  // A teacher who teaches only some streams must choose one.
+  useEffect(() => {
+    if (quizId || streamChoice.wholeClass || !subjectId) return;
+    if (!streamChoice.streams.some((st) => st.id === streamId)) {
+      setStreamId(streamChoice.streams[0]?.id ?? '');
+    }
+  }, [quizId, streamChoice, subjectId, streamId]);
+
   // Scoped subjects for selected class
   const availableSubjects = useMemo(() => {
     if (isLeadership || allocations.length === 0) {
       return subjects;
     }
     if (!classId) return [];
-    return allocations
-      .filter((a) => a.classId === classId)
-      .map((a) => ({ id: a.subjectId, name: a.subjectName }));
+    // One line per stream, so the same subject can appear more than once: list it once.
+    const unique = new Map(
+      allocations.filter((a) => a.classId === classId).map((a) => [a.subjectId, { id: a.subjectId, name: a.subjectName }]),
+    );
+    return Array.from(unique.values()).sort((a, b) => a.name.localeCompare(b.name));
   }, [isLeadership, allocations, subjects, classId]);
 
   const addQuestion = (type: QuizQuestionType) => {
@@ -789,19 +812,19 @@ export const QuizEditorPage: React.FC = () => {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">
-                    Group (optional)
+                    Stream
                   </label>
                   <select
                     className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 bg-white"
                     value={streamId}
-                    disabled={!classId || streams.length === 0}
+                    disabled={!classId || streamChoice.streams.length === 0}
                     onChange={(e) => {
                       setStreamId(e.target.value);
                       setIsDirty(true);
                     }}
                   >
-                    <option value="">Whole class</option>
-                    {streams.map((st) => (
+                    {streamChoice.wholeClass && <option value="">Whole class</option>}
+                    {streamChoice.streams.map((st) => (
                       <option key={st.id} value={st.id}>
                         {st.name}
                       </option>

@@ -8,7 +8,9 @@ import { LoadingState } from '../../components/ui/LoadingState';
 import { StatusPill } from '../../components/ui/StatusPill';
 import { StaffEditModal } from './StaffEditModal';
 import { StaffExitModal } from './StaffExitModal';
-import { StaffSubjectAppointModal } from './StaffSubjectAppointModal';
+import { TeacherYearsCard } from './TeacherYearsCard';
+import { TeacherThisYearCard } from './TeacherThisYearCard';
+import { ClassTeacherBadge } from './ClassTeacherBadge';
 import { StaffDocumentUploadModal } from './StaffDocumentUploadModal';
 import { StaffPayrollEditModal } from './StaffPayrollEditModal';
 import { StaffLeaveEntitlementModal } from './StaffLeaveEntitlementModal';
@@ -29,7 +31,6 @@ import {
   GraduationCap,
   AlertCircle,
   Plus,
-  Trash2,
   ExternalLink,
 } from 'lucide-react';
 import type { StaffDossier } from '../../types/domain';
@@ -48,7 +49,6 @@ export const StaffDetailPage: React.FC = () => {
   // Modals
   const [showEditModal, setShowEditModal] = useState(false);
   const [showExitModal, setShowExitModal] = useState(false);
-  const [showAppointModal, setShowAppointModal] = useState(false);
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [showPayrollModal, setShowPayrollModal] = useState(false);
   const [showLeaveModal, setShowLeaveModal] = useState(false);
@@ -72,20 +72,18 @@ export const StaffDetailPage: React.FC = () => {
     loadDossier();
   }, [id, role, user?.id]);
 
-  const canManage = role === 'admin' || role === 'principal';
-  const canManagePayroll = canManage || role === 'bursar';
-
-  const handleRemoveSubject = async (subjectApptId: string) => {
-    if (!window.confirm('Are you sure you want to remove this official subject appointment?')) {
-      return;
-    }
+  // After a change on one tab, refresh the dossier without blanking the page.
+  const refreshDossier = async () => {
+    if (!id) return;
     try {
-      await staffService.removeTeacherSubject(subjectApptId, role);
-      await loadDossier();
-    } catch (err: any) {
-      alert(err.message || 'Failed to remove subject.');
+      setDossier(await staffService.getStaffDossier(id, role, user?.id));
+    } catch (err) {
+      console.error('Failed to refresh staff dossier', err);
     }
   };
+
+  const canManage = role === 'admin' || role === 'principal';
+  const canManagePayroll = canManage || role === 'bursar';
 
   if (isLoading) {
     return <LoadingState label="Loading staff personnel dossier..." />;
@@ -200,6 +198,7 @@ export const StaffDetailPage: React.FC = () => {
                         : `Exited (${dossier.employment.exitReason || 'Terminated'})`
                     }
                   />
+                  <ClassTeacherBadge classes={dossier.classTeacherOf} />
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
                   <span className="font-mono font-bold bg-slate-100 px-2 py-0.5 rounded text-slate-700">
@@ -288,7 +287,7 @@ export const StaffDetailPage: React.FC = () => {
           }`}
         >
           <BookOpen className="w-3.5 h-3.5" />
-          <span>Teaching Appointments ({dossier.officialSubjects.length})</span>
+          <span>Subjects & years ({dossier.officialSubjects.length})</span>
         </button>
 
         <button
@@ -471,105 +470,17 @@ export const StaffDetailPage: React.FC = () => {
       {/* TAB 3: Teaching Appointments */}
       {activeTab === 'subjects' && (
         <div className="space-y-6">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between pb-3">
-              <div>
-                <CardTitle className="text-base flex items-center gap-2">
-                  <BookOpen className="w-4 h-4 text-primary" />
-                  <span>Official Curriculum Subject Appointments</span>
-                </CardTitle>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Authoritative school appointments reflecting teaching qualifications
-                </p>
-              </div>
-              {canManage && (
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="sm"
-                  onClick={() => setShowAppointModal(true)}
-                  leftIcon={<Plus className="w-3.5 h-3.5" />}
-                >
-                  Appoint Subject
-                </Button>
-              )}
-            </CardHeader>
-            <CardContent>
-              {dossier.officialSubjects.length === 0 ? (
-                <div className="text-center py-8 text-slate-400 text-xs italic">
-                  No official teaching subjects appointed yet.
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-                  {dossier.officialSubjects.map((sub) => (
-                    <div
-                      key={sub.id}
-                      className="p-4 rounded-xl border border-slate-200 bg-white hover:border-primary/40 transition-all flex items-center justify-between"
-                    >
-                      <div className="space-y-1 min-w-0">
-                        <span className="font-bold text-sm text-slate-900 block truncate">
-                          {sub.subjectName}
-                        </span>
-                        <span className="text-[11px] text-slate-500 block">
-                          Appointed {sub.appointedAt || 'Active'}
-                        </span>
-                        {sub.notes && (
-                          <span className="text-[11px] text-emerald-700 font-medium block truncate">
-                            {sub.notes}
-                          </span>
-                        )}
-                      </div>
-                      {canManage && (
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveSubject(sub.id)}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                          title="Remove subject appointment"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
+          {dossier.employment.isTeacher && <TeacherThisYearCard dossier={dossier} />}
+          {dossier.employment.isTeacher ? (
+            <TeacherYearsCard dossier={dossier} canManage={canManage} role={role} onSaved={refreshDossier} />
+          ) : (
+            <Card>
+              <CardContent>
+                <p className="text-sm text-slate-500 py-4">Subjects and years are for teaching staff.</p>
+              </CardContent>
+            </Card>
+          )}
 
-          {/* Active Class Allocations */}
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-primary" />
-                <span>Active Timetable Allocations</span>
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              {dossier.activeAllocations.length === 0 ? (
-                <p className="text-xs text-slate-400 italic py-4 text-center">
-                  No active classroom teaching allocations configured for this term.
-                </p>
-              ) : (
-                <div className="divide-y divide-slate-100">
-                  {dossier.activeAllocations.map((alloc) => (
-                    <div key={alloc.id} className="py-3 flex items-center justify-between text-xs">
-                      <div>
-                        <span className="font-bold text-slate-900 text-sm">
-                          {alloc.className} {alloc.streamName ? `(${alloc.streamName})` : ''}
-                        </span>
-                        <p className="text-slate-500 font-medium">{alloc.subjectName}</p>
-                      </div>
-                      <div className="text-right">
-                        <span className="font-mono font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded">
-                          {alloc.periodsPerWeek} periods/wk
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
         </div>
       )}
 
@@ -815,15 +726,6 @@ export const StaffDetailPage: React.FC = () => {
         <StaffExitModal
           isOpen={showExitModal}
           onClose={() => setShowExitModal(false)}
-          dossier={dossier}
-          onSuccess={loadDossier}
-        />
-      )}
-
-      {showAppointModal && (
-        <StaffSubjectAppointModal
-          isOpen={showAppointModal}
-          onClose={() => setShowAppointModal(false)}
           dossier={dossier}
           onSuccess={loadDossier}
         />

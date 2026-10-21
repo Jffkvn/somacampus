@@ -86,6 +86,8 @@ const StaffDirectoryPage = lazyPage(() => import('./modules/staff/StaffDirectory
 const HireStaffWizardPage = lazyPage(() => import('./modules/staff/HireStaffWizardPage'), 'HireStaffWizardPage');
 const StaffDetailPage = lazyPage(() => import('./modules/staff/StaffDetailPage'), 'StaffDetailPage');
 const ClassesPage = lazyPage(() => import('./modules/classes/ClassesPage'), 'ClassesPage');
+const ClassYearPage = lazyPage(() => import('./modules/classes/ClassYearPage'), 'ClassYearPage');
+const StreamPage = lazyPage(() => import('./modules/classes/StreamPage'), 'StreamPage');
 const BulkAttendanceRegisterPage = lazyPage(() => import('./modules/attendance/BulkAttendanceRegisterPage'), 'BulkAttendanceRegisterPage');
 const ResourceLibraryPage = lazyPage(() => import('./modules/teaching/ResourceLibraryPage'), 'ResourceLibraryPage');
 const HRApprovalsPage = lazyPage(() => import('./modules/hr/HRApprovalsPage'), 'HRApprovalsPage');
@@ -514,6 +516,8 @@ const appRouter = createBrowserRouter(createRoutesFromElements(
               </RequireAccess>
             }
           />
+          <Route path="classes/:classId" element={<RequireAccess path="/classes"><ClassYearPage /></RequireAccess>} />
+          <Route path="classes/:classId/streams/:streamId" element={<RequireAccess path="/classes"><StreamPage /></RequireAccess>} />
 
           {/* Finance Routes */}
           <Route path="expenses" element={<RequireAccess path="/expenses"><ExpensesPage /></RequireAccess>} />

@@ -1,7 +1,6 @@
 /**
- * Timetable wizard render tests: guided setup loads foundation status,
- * renders the staffing grid, auto-fills qualified teachers, and blocks
- * saving with a plain message when rows are incomplete.
+ * Timetable wizard render tests: guided setup loads foundation status, and the
+ * "who teaches what" step reads the class pages' list and only sets lessons a week.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
@@ -48,6 +47,7 @@ function mockTables() {
     const chain: any = {};
     chain.select = () => chain;
     chain.eq = () => chain;
+    chain.is = () => chain;
     chain.order = () => chain;
     chain.limit = () => chain;
     chain.then = (resolve: any) => Promise.resolve({ data: rows, error: null }).then(resolve);
@@ -80,27 +80,7 @@ describe('TimetableWizard guided setup', () => {
     expect(screen.getByText(/Term 1/)).toBeDefined();
   });
 
-  it('staffing grid lists class x subject with qualified teacher dropdown', async () => {
-    render(
-      <MemoryRouter>
-        <TimetableWizard schoolId={SCHOOL} />
-      </MemoryRouter>
-    );
-    await screen.findByText(/School setup for timetabling/i);
-    fireEvent.click(screen.getByText(/Continue to staffing/i));
-    await screen.findByText(/Stage 6.*Mathematics|Mathematics/);
-    expect(screen.getByText(/Who teaches what/i)).toBeDefined();
-  });
-
-  it('auto-fill assigns the qualified teacher, then save requires no gaps', async () => {
-    const saveSpy = vi
-      .spyOn(timetablePolicyService, 'saveTeachingAllocation')
-      .mockResolvedValue({ id: 'a1', status: 'reviewed' } as any);
-    vi.spyOn(timetablePolicyService, 'approveTeachingAllocationsAtomic').mockResolvedValue({
-      success: true,
-      approvedCount: 1,
-      schoolId: SCHOOL,
-    });
+  it('who teaches what comes from the class pages; with none yet it points there', async () => {
     render(
       <MemoryRouter>
         <TimetableWizard schoolId={SCHOOL} />
@@ -109,11 +89,32 @@ describe('TimetableWizard guided setup', () => {
     await screen.findByText(/School setup for timetabling/i);
     fireEvent.click(screen.getByText(/Continue to staffing/i));
     await screen.findByText(/Who teaches what/i);
-    fireEvent.click(screen.getByText(/Auto-fill from qualified staff/i));
-    fireEvent.click(screen.getByText(/Save & approve all/i));
-    await vi.waitFor(() => expect(saveSpy).toHaveBeenCalled());
-    expect(saveSpy).toHaveBeenCalledWith(
-      expect.objectContaining({ classId: CLS, subjectId: MATH, teacherId: T1 })
+    expect(screen.getByRole('link', { name: 'Open Classes' })).toHaveAttribute('href', '/classes');
+    expect(screen.queryByText(/Auto-fill/i)).toBeNull();
+  });
+
+  it('shows each stream and subject with its teacher, and only saves lessons a week', async () => {
+    vi.spyOn(timetablePolicyService, 'getTeachingAllocations').mockResolvedValue([
+      {
+        id: 'a1', schoolId: SCHOOL, academicYearId: 'y1', classId: CLS, className: 'Stage 6', streamId: 's1', streamName: 'Blue',
+        subjectId: MATH, subjectName: 'Mathematics', teacherId: T1, periodsPerWeek: 4, status: 'approved',
+        allocationSource: 'human', effectiveFrom: '2026-01-01', effectiveTo: null,
+      } as any,
+    ]);
+    const periodsSpy = vi.spyOn(timetablePolicyService, 'setAllocationPeriods').mockResolvedValue(undefined);
+    const saveSpy = vi.spyOn(timetablePolicyService, 'saveTeachingAllocation');
+    render(
+      <MemoryRouter>
+        <TimetableWizard schoolId={SCHOOL} />
+      </MemoryRouter>
     );
+    await screen.findByText(/School setup for timetabling/i);
+    fireEvent.click(screen.getByText(/Continue to staffing/i));
+    await screen.findByText('Stage 6 Blue — Mathematics');
+    expect(screen.getByRole('link', { name: 'David Anthony' })).toHaveAttribute('href', `/staff/${T1}`);
+    fireEvent.change(screen.getByLabelText('Lessons a week for Stage 6 Blue Mathematics'), { target: { value: '6' } });
+    fireEvent.click(screen.getByText(/Save and continue/i));
+    await vi.waitFor(() => expect(periodsSpy).toHaveBeenCalledWith('a1', 6));
+    expect(saveSpy).not.toHaveBeenCalled();
   });
 });

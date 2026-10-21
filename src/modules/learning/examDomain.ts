@@ -25,6 +25,8 @@ export interface ExamCandidate {
   studentName?: string | null;
   score: number | null;
   note?: string | null;
+  /** False when another teacher marks this pupil (they teach the pupil's stream). */
+  canMark?: boolean;
 }
 
 export function validateSitting(input: {

@@ -47,7 +47,7 @@ beforeEach(() => {
   for (const load of [mocks.preferences, mocks.policies, mocks.officialSubjects, mocks.allocations]) load.mockResolvedValue([]);
   mocks.from.mockImplementation(() => {
     const q: Record<string, unknown> = {};
-    for (const method of ['select', 'eq', 'neq', 'order', 'limit']) q[method] = () => q;
+    for (const method of ['select', 'eq', 'neq', 'is', 'order', 'limit']) q[method] = () => q;
     q.then = (resolve: (value: unknown) => void) => Promise.resolve({ data: [], error: null }).then(resolve);
     return q;
   });
@@ -154,7 +154,7 @@ describe('teacher school controls', () => {
     mocks.role = 'principal';
     mocks.from.mockImplementation(() => {
       const q: Record<string, unknown> = {};
-      for (const method of ['select', 'eq', 'neq', 'order', 'limit']) q[method] = () => q;
+      for (const method of ['select', 'eq', 'neq', 'is', 'order', 'limit']) q[method] = () => q;
       q.then = (resolve: (value: unknown) => void) => Promise.resolve({ data: null, error: { message: 'Connection unavailable' } }).then(resolve);
       return q;
     });
