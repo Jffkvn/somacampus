@@ -6,14 +6,13 @@ import type { TeacherTodayViewModel, ClassResponsibility, TimetableEntry } from 
 import { Modal } from '../../components/ui/Modal';
 import { Button } from '../../components/ui/Button';
 import { Card, CardContent } from '../../components/ui/Card';
-import { StatusPill } from '../../components/ui/StatusPill';
 import { LoadingState } from '../../components/ui/LoadingState';
 import { loadTeacherHomework } from './teacherPrefetch';
 import type { TeacherLearningCockpit } from '../learning/learningCockpitDomain';
 import { TeacherMarkingCockpitPanels } from '../learning/TeacherMarkingCockpit';
 import { UnrecordedLessonsCard } from './UnrecordedLessonsCard';
 import { HandInSummaryCard } from './HandInSummaryCard';
-import { Clock, CheckCircle2, ArrowRight, BookOpen, MapPin, ClipboardCheck, AlertCircle } from 'lucide-react';
+import { Clock, CheckCircle2, BookOpen, MapPin, ClipboardCheck, AlertCircle } from 'lucide-react';
 import { useAuth } from '../../lib/authContext';
 import { useSchoolIdentity } from '../../lib/useSchoolIdentity';
 import { greetFirstName, toLocalYYYYMMDD } from './scheduleUtils';
@@ -147,7 +146,6 @@ export const TeacherTodayPage: React.FC = () => {
   if (isLoading) return <LoadingState label="Loading your teaching day…" />;
   if (!data) return <Card><CardContent className="p-6 space-y-3"><h1 className="text-xl font-bold text-ink">Your teaching day is unavailable</h1><p role="alert" className="text-sm text-critical-text">{loadError ?? 'Sign in to your staff account to continue.'}</p><Button onClick={loadData}>Try again</Button></CardContent></Card>;
 
-  const active = data.activeTimetableEntry;
   const now = new Date();
   const nowTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   const isToday = data.date === toLocalYYYYMMDD(now);
@@ -159,38 +157,80 @@ export const TeacherTodayPage: React.FC = () => {
   const canSaveRegister = !rosterLoading && !rosterError && roster.length > 0 && Boolean(registerFor.current) && hasCurrentIdentity();
 
   return <div className="space-y-6 max-w-6xl mx-auto">
-    <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-      <div><p className="text-sm font-medium text-primary">My teaching day</p><h1 className="text-2xl sm:text-3xl font-bold text-ink mt-1">{greeting}, {greetFirstName(data.teacherName)}</h1><p className="text-sm text-text-muted mt-2">{data.dayLabel} · <span>{schoolName}</span></p></div>
-      <div className="space-y-2">{data.clockInStatus.isClockedIn ? <div className="rounded-xl border border-success/20 bg-success-tint px-4 py-3 text-sm text-success-text flex items-center gap-2"><CheckCircle2 className="w-5 h-5" /><span>Clocked in{data.clockInStatus.clockedInAt ? ` at ${data.clockInStatus.clockedInAt}` : ''}{data.clockInStatus.verificationMethod === 'flagged' ? ' · Office review pending' : ''}</span></div> : <Button variant="outline" isLoading={isClockingIn} onClick={handleClockIn} leftIcon={<Clock className="w-4 h-4" />}>Clock in</Button>}{clockError && <p role="alert" className="text-sm text-critical-text max-w-sm">{clockError}</p>}</div>
+    <header className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+      <div>
+        <h1 className="text-3xl font-extrabold text-ink">{greeting}, {greetFirstName(data.teacherName)}</h1>
+        <p className="text-base text-slate-600 mt-1.5">{data.dayLabel} · {data.schedule.length ? `${data.schedule.length} lesson${data.schedule.length === 1 ? '' : 's'} today` : 'No lessons today'} · <span>{schoolName}</span></p>
+      </div>
+      <div className="space-y-2">{data.clockInStatus.isClockedIn ? <div className="rounded-xl border border-success/20 bg-success-tint px-4 py-3 text-sm text-success-text flex items-center gap-2"><CheckCircle2 className="w-5 h-5" /><span>Clocked in{data.clockInStatus.clockedInAt ? ` at ${data.clockInStatus.clockedInAt}` : ''}{data.clockInStatus.verificationMethod === 'flagged' ? ' · Office review pending' : ''}</span></div> : <Button variant="primary" isLoading={isClockingIn} onClick={handleClockIn} leftIcon={<Clock className="w-4 h-4" />} className="min-h-11">Clock in</Button>}{clockError && <p role="alert" className="text-sm text-critical-text max-w-sm">{clockError}</p>}</div>
     </header>
     <InstallCard />
     {schoolId && <HandInSummaryCard schoolId={schoolId} teacherId={data.teacherId} />}
 
-    {active ? <Card className="border-primary/25 bg-surface-tint/30 overflow-hidden">
-      <CardContent className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
-        <div className="space-y-2"><p className="text-sm font-semibold text-primary">{isToday && active.startTime <= nowTime && active.endTime > nowTime ? 'Current lesson' : 'Next lesson'} · {active.startTime}–{active.endTime}</p><h2 className="text-xl sm:text-2xl font-bold text-ink">{active.className} · {active.subjectName}</h2>{active.curriculumPosition && <p className="text-sm text-text-muted">{active.curriculumPosition.topicName}</p>}{active.roomName && <p className="text-sm text-text-muted flex items-center gap-1"><MapPin className="w-4 h-4" />{active.roomName}</p>}{completed.has(active.id) && <StatusPill status="success" label="Lesson recorded" />}</div>
-        <Button onClick={() => openLesson(active)} rightIcon={<ArrowRight className="w-4 h-4" />} className="min-h-11">Open lesson</Button>
-      </CardContent>
-    </Card> : <Card><CardContent className="p-5"><h2 className="text-lg font-bold text-ink">{data.schedule.length ? 'Teaching has finished for today' : 'No lessons scheduled today'}</h2><p className="text-sm text-text-muted mt-1">{pastUnrecorded.length ? `${pastUnrecorded.length} lesson note${pastUnrecorded.length === 1 ? ' still needs' : 's still need'} to be recorded below.` : data.schedule.length ? 'Your recorded lessons are listed below.' : 'If you expected a lesson, ask the school office to check your published timetable.'}</p></CardContent></Card>}
+    <div className="flex flex-wrap gap-6">
+      <section aria-labelledby="todays-lessons" className="flex-[1_1_420px] min-w-0 bg-white border border-slate-200 rounded-2xl p-5 sm:p-6">
+        <div className="flex items-center justify-between gap-3 mb-2">
+          <h2 id="todays-lessons" className="text-xl font-extrabold text-ink flex items-center gap-2"><BookOpen className="w-5 h-5 text-primary" aria-hidden="true" />Today’s lessons</h2>
+          <button type="button" className="text-sm font-bold text-primary min-h-11" onClick={() => navigate('/teacher/week')}>My week</button>
+        </div>
+        {data.schedule.length === 0 ? (
+          <p className="text-base text-slate-600 py-2">No lessons today. If you expected one, ask the school office to check your published timetable.</p>
+        ) : (
+          <ul className="divide-y divide-slate-100">
+            {data.schedule.map(entry => {
+              const recorded = completed.has(entry.id);
+              const past = isToday && entry.endTime <= nowTime;
+              const now = isToday && entry.startTime <= nowTime && entry.endTime > nowTime;
+              return (
+                <li key={entry.id} className={`flex flex-wrap items-center gap-x-4 gap-y-1 py-3 ${now ? 'bg-surface-tint -mx-3 px-3 rounded-xl' : ''}`}>
+                  <span className={`w-14 font-bold ${now ? 'text-primary' : 'text-slate-600'}`}>{entry.startTime}</span>
+                  <span className="flex-1 min-w-0 font-bold text-ink">
+                    {entry.className} · {entry.subjectName}{now && <span className="font-semibold text-primary"> · now</span>}
+                    {entry.roomName && <span className="block text-sm font-normal text-slate-600 flex items-center gap-1"><MapPin className="w-3.5 h-3.5" aria-hidden="true" />{entry.roomName}</span>}
+                  </span>
+                  {recorded ? (
+                    <span className="text-sm font-bold text-success-text">Recorded</span>
+                  ) : past || now ? (
+                    <button type="button" className="text-sm font-bold text-primary min-h-11" onClick={() => openLesson(entry)}>Record lesson</button>
+                  ) : (
+                    <button type="button" className="text-sm font-semibold text-slate-600 min-h-11" onClick={() => openLesson(entry)}>Later</button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
 
-    {responsibilities.length > 0 && <section aria-label="My class register" className="space-y-3">
-      <h2 className="text-lg font-bold text-ink flex items-center gap-2"><ClipboardCheck className="w-5 h-5 text-primary" />My class register</h2>
-      <div className="grid gap-3 md:grid-cols-2">{responsibilities.map(c => <Card key={`${c.classId}:${c.streamId ?? ''}`}><CardContent className="p-4 space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold text-ink">{c.className}</h3><span className="text-sm text-text-muted">{c.studentCount} pupils</span></div>{c.todayDailyAttendance?.isRecorded ? <div className="text-sm space-y-1"><p className="text-success-text">Morning register recorded{c.todayDailyAttendance.recordedAt ? ` at ${c.todayDailyAttendance.recordedAt}` : ''}</p><p className="text-text-muted">{c.todayDailyAttendance.presentCount} present · {c.todayDailyAttendance.absentCount} absent{c.todayDailyAttendance.lateCount ? ` · ${c.todayDailyAttendance.lateCount} late` : ''}</p>{c.todayDailyAttendance.recordedByTeacherName && <p className="text-text-muted">Recorded by {c.todayDailyAttendance.recordedByTeacherName}</p>}</div> : <p className="text-sm text-warning-text">Morning register not yet recorded</p>}<Button variant={c.todayDailyAttendance?.isRecorded ? 'outline' : 'primary'} onClick={() => handleOpenAttendanceModal(c)} className="min-h-11">{c.todayDailyAttendance?.isRecorded ? 'View or correct attendance' : 'Take attendance'}</Button></CardContent></Card>)}</div>
-    </section>}
+      <section aria-labelledby="to-do" className="flex-[1_1_320px] min-w-0 bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-3">
+        <h2 id="to-do" className="text-xl font-extrabold text-ink flex items-center gap-2"><ClipboardCheck className="w-5 h-5 text-primary" aria-hidden="true" />To do</h2>
+        {responsibilities.map(c => {
+          const taken = Boolean(c.todayDailyAttendance?.isRecorded);
+          return (
+            <button key={`${c.classId}:${c.streamId ?? ''}`} type="button" aria-label={`${taken ? 'View or correct attendance' : 'Take attendance'}, ${c.className}`} onClick={() => handleOpenAttendanceModal(c)} className="w-full flex items-center justify-between gap-3 px-4 py-3.5 rounded-2xl bg-slate-50 hover:bg-slate-100 text-left min-h-11">
+              <span className="font-bold text-ink">Morning register, {c.className}</span>
+              <span className={`font-bold ${taken ? 'text-success-text' : 'text-rose-800'}`}>{taken ? `${c.todayDailyAttendance?.presentCount ?? 0} present` : 'Not taken'}</span>
+            </button>
+          );
+        })}
+        {learning && (
+          <a href="#marking" className="flex items-center justify-between gap-3 px-4 py-3.5 rounded-2xl bg-slate-50 hover:bg-slate-100 min-h-11 no-underline">
+            <span className="font-bold text-ink">Work to check</span>
+            <span className="font-bold text-ink">{learning.stats.toMark}</span>
+          </a>
+        )}
+        <a href="#unrecorded" className="flex items-center justify-between gap-3 px-4 py-3.5 rounded-2xl bg-slate-50 hover:bg-slate-100 min-h-11 no-underline">
+          <span className="font-bold text-ink">Lessons not recorded this week</span>
+          <span className="font-bold text-ink">{(data.unrecordedLessons?.length ?? 0) + pastUnrecorded.length}</span>
+        </a>
+        {responsibilities.length === 0 && !learning && (data.unrecordedLessons?.length ?? 0) + pastUnrecorded.length === 0 && (
+          <p className="text-base text-slate-600">Nothing waiting.</p>
+        )}
+      </section>
+    </div>
 
-    {data.schedule.length === 0 && <button className="text-sm font-semibold text-primary min-h-11" onClick={() => navigate('/teacher/week')}>View my week</button>}
-    {data.schedule.length > 0 && <section aria-label="Today's lessons" className="space-y-3">
-      <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-bold text-ink flex items-center gap-2"><BookOpen className="w-5 h-5 text-primary" />Today’s lessons</h2><button className="text-sm font-semibold text-primary min-h-11" onClick={() => navigate('/teacher/week')}>View my week</button></div>
-      {data.schedule.length > 0 && <Card><CardContent className="p-0 divide-y divide-line">{data.schedule.map(entry => {
-        const recorded = completed.has(entry.id); const past = isToday && entry.endTime <= nowTime;
-        return <div key={entry.id} className="flex flex-col sm:flex-row sm:items-center gap-3 p-4"><div className="text-sm font-semibold text-ink sm:w-28">{entry.startTime}–{entry.endTime}</div><div className="flex-1 min-w-0"><p className="font-semibold text-ink">{entry.subjectName} · {entry.className}</p>{entry.roomName && <p className="text-sm text-text-muted">{entry.roomName}</p>}</div><div className="flex items-center gap-3"><StatusPill status={recorded ? 'success' : past ? 'pending' : 'neutral'} label={recorded ? 'Recorded' : past ? 'Lesson note needed' : 'Scheduled'} /><Button variant="outline" onClick={() => openLesson(entry)} className="min-h-11">{past && !recorded ? 'Record lesson' : 'Open lesson'}</Button></div></div>;
-      })}</CardContent></Card>}
-    </section>}
-
-    <div className="flex flex-wrap gap-2" aria-label="Teaching shortcuts">{[{ label: 'Homework', path: '/teaching/assignments' }, { label: 'Create worksheet', path: '/teaching/worksheets' }, { label: 'Resources', path: '/teaching/resources' }, { label: 'My HR & payslips', path: '/people/hr/leave' }].map(action => <Button key={action.path} variant="outline" className="min-h-11" onClick={() => navigate(action.path)}>{action.label}</Button>)}</div>
-
-    {schoolId && <UnrecordedLessonsCard schoolId={schoolId} teacherId={data.teacherId} today={data.date} loaded={data.unrecordedLessons} />}
-    {learning && <TeacherMarkingCockpitPanels cockpit={learning} />}
+    <div id="unrecorded">{schoolId && <UnrecordedLessonsCard schoolId={schoolId} teacherId={data.teacherId} today={data.date} loaded={data.unrecordedLessons} />}</div>
+    <div id="marking">{learning && <TeacherMarkingCockpitPanels cockpit={learning} />}</div>
     {learningError && <Card><CardContent className="p-4"><p role="alert" className="text-sm text-critical-text">Homework summaries could not be loaded: {learningError}</p><Button variant="outline" className="mt-3" onClick={async () => { if (!schoolId || !hasCurrentIdentity()) return; const seq = pageSequence.current; try { const value = await loadTeacherHomework(data.teacherId, schoolId, data.date); if (seq === pageSequence.current) { setLearning(value); setLearningError(null); } } catch (err) { if (seq === pageSequence.current) setLearningError(err instanceof Error ? err.message : 'Please try again.'); } }}>Retry homework summaries</Button></CardContent></Card>}
 
 

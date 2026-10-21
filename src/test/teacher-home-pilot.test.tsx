@@ -36,7 +36,9 @@ afterEach(cleanup);
 describe('Teacher home for a physical-school pilot', () => {
   it('shows the teaching day before assessment follow-ups and uses school identity', async () => {
     renderHome();
-    const lesson = await screen.findByRole('heading', { name: /Year 3 Blue.*Science/i });
+    // Today's lessons list comes before the follow-ups lower down.
+    const lesson = await screen.findByRole('heading', { name: /Today.s lessons/i });
+    expect(await screen.findByText(/Year 3 Blue · Science/i)).toBeInTheDocument();
     const followUps = await screen.findByText(/work to mark|marking queue/i);
     expect(lesson.compareDocumentPosition(followUps) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByText('Pilot School')).toBeInTheDocument();
