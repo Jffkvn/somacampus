@@ -48,6 +48,9 @@ export const StreamPanel: React.FC<StreamPanelProps> = ({ detail, streamId, onCh
     [detail.roster, streamId],
   );
   const title = stream ? `${detail.name} ${stream.name}` : detail.name;
+  const registerTaken = pupils.some((p) => p.todayAttendanceStatus !== 'not_taken');
+  const presentToday = pupils.filter((p) => p.todayAttendanceStatus === 'present' || p.todayAttendanceStatus === 'late').length;
+  const absentToday = pupils.filter((p) => p.todayAttendanceStatus === 'absent').length;
 
   const [subjects, setSubjects] = useState<StreamSubjectTeaching[] | null>(null);
   const [subjectsError, setSubjectsError] = useState<string | null>(null);
@@ -206,8 +209,8 @@ export const StreamPanel: React.FC<StreamPanelProps> = ({ detail, streamId, onCh
               {subjects.map((s) => {
                 const state = rowState[s.subjectId] ?? {};
                 return (
-                  <li key={s.subjectId} className="py-3 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
-                    <span className="sm:w-48 shrink-0 font-semibold text-slate-900">{s.subjectName}</span>
+                  <li key={s.subjectId} className="py-3 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-6">
+                    <span className="sm:w-56 shrink-0 font-semibold text-slate-900">{s.subjectName}</span>
                     {canManage ? (
                       <div className="flex-1 min-w-0 space-y-1">
                         {s.candidates.length === 0 && !s.teacher ? (
@@ -222,7 +225,7 @@ export const StreamPanel: React.FC<StreamPanelProps> = ({ detail, streamId, onCh
                               value={s.teacher?.id ?? ''}
                               disabled={state.busy}
                               onChange={(e) => void chooseSubjectTeacher(s.subjectId, e.target.value)}
-                              className="flex-1 min-w-0 px-3 py-2 text-sm rounded-xl border border-slate-200 bg-white"
+                              className="w-full sm:w-80 min-h-11 px-3 text-sm rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-primary/40"
                             >
                               <option value="">No teacher yet</option>
                               {s.teacher && !s.candidates.some((c) => c.id === s.teacher!.id) && (
@@ -258,6 +261,11 @@ export const StreamPanel: React.FC<StreamPanelProps> = ({ detail, streamId, onCh
             <Users className="w-4 h-4 text-primary" aria-hidden="true" />
             <span>Pupils ({pupils.length})</span>
           </CardTitle>
+          {pupils.length > 0 && (
+            registerTaken
+              ? <p className="text-sm text-slate-600 mt-1">Morning register today: {presentToday} present{absentToday ? `, ${absentToday} absent` : ''}.</p>
+              : <p className="text-sm font-semibold text-amber-800 mt-1">Morning register not taken today.</p>
+          )}
         </CardHeader>
         <CardContent>
           {pupils.length === 0 ? (
@@ -271,10 +279,12 @@ export const StreamPanel: React.FC<StreamPanelProps> = ({ detail, streamId, onCh
                     <span className="text-xs text-slate-500">{p.admissionNumber}</span>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <StatusPill status={REGISTER[p.todayAttendanceStatus].tone} label={REGISTER[p.todayAttendanceStatus].label} />
+                    {p.todayAttendanceStatus !== 'not_taken' && (
+                      <StatusPill status={REGISTER[p.todayAttendanceStatus].tone} label={REGISTER[p.todayAttendanceStatus].label} />
+                    )}
                     {canManage && detail.streams.length > 1 && (
-                      <button type="button" onClick={() => setMoving(p)} className="text-xs font-semibold text-primary hover:underline">
-                        Move
+                      <button type="button" onClick={() => setMoving(p)} aria-label={`Change stream for ${p.fullName}`} className="min-h-11 px-2 text-sm font-semibold text-primary hover:underline">
+                        Change stream
                       </button>
                     )}
                   </div>

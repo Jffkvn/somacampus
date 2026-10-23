@@ -26,8 +26,8 @@ export const TeacherMarkingCockpitPanels = ({ cockpit }: { cockpit: TeacherLearn
       <Card>
         <CardHeader>
           <div>
-            <CardTitle><span className="inline-flex items-center gap-2"><Inbox className="w-5 h-5 text-primary" /> Work to mark <span className="text-sm font-normal text-slate-500">({cockpit.markingQueue.length})</span></span></CardTitle>
-            <CardDescription>Paper work recorded as received and uploaded work ready for your review.</CardDescription>
+            <CardTitle><span className="inline-flex items-center gap-2 text-xl font-extrabold text-ink"><Inbox className="w-5 h-5 text-primary" aria-hidden="true" /> Work to mark <span className="text-base font-semibold text-slate-600">({cockpit.markingQueue.length})</span></span></CardTitle>
+            <CardDescription>Handed in and waiting for you.</CardDescription>
           </div>
         </CardHeader>
         <CardContent className="pt-0">
@@ -55,8 +55,8 @@ export const TeacherMarkingCockpitPanels = ({ cockpit }: { cockpit: TeacherLearn
       <Card>
         <CardHeader>
           <div>
-            <CardTitle><span className="inline-flex items-center gap-2"><ClipboardCheck className="w-5 h-5 text-primary" /> Work to follow up <span className="text-sm font-normal text-slate-500">({followUps.length})</span></span></CardTitle>
-            <CardDescription>Check the named work with the pupil. Paper work may have been handed in without being recorded here.</CardDescription>
+            <CardTitle><span className="inline-flex items-center gap-2 text-xl font-extrabold text-ink"><ClipboardCheck className="w-5 h-5 text-primary" aria-hidden="true" /> Work to follow up <span className="text-base font-semibold text-slate-600">({followUps.length})</span></span></CardTitle>
+            <CardDescription>Not handed in yet. Check with the pupil.</CardDescription>
           </div>
         </CardHeader>
         <CardContent className="pt-0">

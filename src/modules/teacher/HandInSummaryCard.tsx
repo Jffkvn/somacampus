@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { quizService } from '../learning/quizService';
-import { getQuizClassSummary, handInClosesAt, handInLabel, mostMissed, type QuizClassSummary } from '../learning/quizSummary';
+import { closeQuizSummary, getQuizClassSummary, handInClosesAt, handInLabel, listMyQuizSummaryReviews, mostMissed, type QuizClassSummary } from '../learning/quizSummary';
 import { MathText } from '../../components/ui/MathText';
 
 const WINDOW_DAYS = 7;
@@ -11,16 +11,35 @@ const WINDOW_DAYS = 7;
  * instead of a notice per pupil. Shows nothing while loading, when there is nothing, or if it fails
  * (the rest of Today does not depend on it; the results page shows the same data with errors).
  */
-export const HandInSummaryCard: React.FC<{ schoolId: string; teacherId: string }> = ({ schoolId, teacherId }) => {
+export const HandInSummaryCard: React.FC<{ schoolId: string; teacherId: string; onClosed?: () => void }> = ({ schoolId, teacherId, onClosed }) => {
   const [summaries, setSummaries] = useState<Array<{ s: QuizClassSummary; place: string }>>([]);
+  const [asking, setAsking] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [closeError, setCloseError] = useState<string | null>(null);
+
+  const close = async (quizId: string, followUp: boolean) => {
+    setBusy(true);
+    setCloseError(null);
+    try {
+      await closeQuizSummary(quizId, followUp);
+      setSummaries((list) => list.filter((x) => x.s.quizId !== quizId));
+      setAsking(null);
+      onClosed?.();
+    } catch (err) {
+      setCloseError(err instanceof Error ? err.message : 'It could not be closed. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   useEffect(() => {
     let active = true;
     (async () => {
       const now = Date.now();
-      const quizzes = await quizService.listTeacherQuizzes(schoolId, teacherId);
+      const [quizzes, reviews] = await Promise.all([quizService.listTeacherQuizzes(schoolId, teacherId), listMyQuizSummaryReviews()]);
+      const done = new Set(reviews.map((r) => r.quizId));
       const closed = quizzes
-        .filter((q) => q.isPublished && q.status !== 'archived' && q.classId)
+        .filter((q) => q.isPublished && q.status !== 'archived' && q.classId && !done.has(q.id))
         .map((q) => ({ q, at: handInClosesAt(q.dueDate, q.dueTime ?? null) }))
         .filter((x): x is { q: typeof x.q; at: Date } => Boolean(x.at) && x.at!.getTime() <= now && now - x.at!.getTime() <= WINDOW_DAYS * 86_400_000)
         .sort((a, b) => b.at.getTime() - a.at.getTime())
@@ -78,9 +97,27 @@ export const HandInSummaryCard: React.FC<{ schoolId: string; teacherId: string }
                 ))}
               </div>
             )}
-            <Link to={`/teaching/quizzes/${s.quizId}/results`} className="inline-flex items-center min-h-11 px-5 rounded-xl bg-primary text-white font-bold hover:opacity-90">
-              See each pupil
-            </Link>
+            <div className="flex flex-wrap items-center gap-3">
+              <Link to={`/teaching/quizzes/${s.quizId}/results`} className="inline-flex items-center min-h-11 px-5 rounded-xl bg-primary text-white font-bold hover:opacity-90">
+                See each pupil
+              </Link>
+              {asking !== s.quizId && (
+                <button type="button" disabled={busy} onClick={() => (missing.length > 0 ? setAsking(s.quizId) : void close(s.quizId, false))} className="inline-flex items-center min-h-11 px-5 rounded-xl border border-slate-300 text-ink font-bold hover:bg-slate-50">
+                  Done
+                </button>
+              )}
+            </div>
+            {asking === s.quizId && (
+              <div className="rounded-2xl bg-slate-50 p-4 space-y-3">
+                <p className="font-bold text-ink">Keep the {missing.length} who didn't hand in on your To do list?</p>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" disabled={busy} onClick={() => void close(s.quizId, true)} className="min-h-11 px-4 rounded-xl bg-primary text-white font-bold">Yes, keep them</button>
+                  <button type="button" disabled={busy} onClick={() => void close(s.quizId, false)} className="min-h-11 px-4 rounded-xl border border-slate-300 text-ink font-bold">No, just close</button>
+                  <button type="button" disabled={busy} onClick={() => setAsking(null)} className="min-h-11 px-4 rounded-xl text-slate-600 font-semibold">Cancel</button>
+                </div>
+              </div>
+            )}
+            {closeError && asking === s.quizId && <p role="alert" className="text-sm font-semibold text-rose-800">{closeError}</p>}
           </section>
         );
       })}

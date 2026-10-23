@@ -12,6 +12,7 @@ import type { TeacherLearningCockpit } from '../learning/learningCockpitDomain';
 import { TeacherMarkingCockpitPanels } from '../learning/TeacherMarkingCockpit';
 import { UnrecordedLessonsCard } from './UnrecordedLessonsCard';
 import { HandInSummaryCard } from './HandInSummaryCard';
+import { QuizFollowUpsTodo } from './QuizFollowUpsTodo';
 import { Clock, CheckCircle2, BookOpen, MapPin, ClipboardCheck, AlertCircle } from 'lucide-react';
 import { useAuth } from '../../lib/authContext';
 import { useSchoolIdentity } from '../../lib/useSchoolIdentity';
@@ -29,6 +30,7 @@ export const TeacherTodayPage: React.FC = () => {
   const navigate = useNavigate();
   const { user, schoolId } = useAuth();
   const school = useSchoolIdentity();
+  const [followUpKey, setFollowUpKey] = useState(0);
   const [data, setData] = useState<TeacherTodayViewModel | null>(null);
   const [learning, setLearning] = useState<TeacherLearningCockpit | null>(null);
   const [learningError, setLearningError] = useState<string | null>(null);
@@ -160,12 +162,12 @@ export const TeacherTodayPage: React.FC = () => {
     <header className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
       <div>
         <h1 className="text-3xl font-extrabold text-ink">{greeting}, {greetFirstName(data.teacherName)}</h1>
-        <p className="text-base text-slate-600 mt-1.5">{data.dayLabel} · {data.schedule.length ? `${data.schedule.length} lesson${data.schedule.length === 1 ? '' : 's'} today` : 'No lessons today'} · <span>{schoolName}</span></p>
+        <p className="text-base text-slate-600 mt-1.5">{data.dayLabel} · <span className="font-bold text-ink">{data.schedule.length ? `${data.schedule.length} ${data.schedule.length === 1 ? 'Lesson' : 'Lessons'} today` : 'No lessons today'}</span> · <span>{schoolName}</span></p>
       </div>
       <div className="space-y-2">{data.clockInStatus.isClockedIn ? <div className="rounded-xl border border-success/20 bg-success-tint px-4 py-3 text-sm text-success-text flex items-center gap-2"><CheckCircle2 className="w-5 h-5" /><span>Clocked in{data.clockInStatus.clockedInAt ? ` at ${data.clockInStatus.clockedInAt}` : ''}{data.clockInStatus.verificationMethod === 'flagged' ? ' · Office review pending' : ''}</span></div> : <Button variant="primary" isLoading={isClockingIn} onClick={handleClockIn} leftIcon={<Clock className="w-4 h-4" />} className="min-h-11">Clock in</Button>}{clockError && <p role="alert" className="text-sm text-critical-text max-w-sm">{clockError}</p>}</div>
     </header>
     <InstallCard />
-    {schoolId && <HandInSummaryCard schoolId={schoolId} teacherId={data.teacherId} />}
+    {schoolId && <HandInSummaryCard schoolId={schoolId} teacherId={data.teacherId} onClosed={() => setFollowUpKey((k) => k + 1)} />}
 
     <div className="flex flex-wrap gap-6">
       <section aria-labelledby="todays-lessons" className="flex-[1_1_420px] min-w-0 bg-white border border-slate-200 rounded-2xl p-5 sm:p-6">
@@ -213,6 +215,7 @@ export const TeacherTodayPage: React.FC = () => {
             </button>
           );
         })}
+        <QuizFollowUpsTodo refreshKey={followUpKey} />
         {learning && (
           <a href="#marking" className="flex items-center justify-between gap-3 px-4 py-3.5 rounded-2xl bg-slate-50 hover:bg-slate-100 min-h-11 no-underline">
             <span className="font-bold text-ink">Work to check</span>

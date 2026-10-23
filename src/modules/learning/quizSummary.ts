@@ -70,3 +70,38 @@ export function handInLabel(dueDate: string | null, dueTime: string | null): str
   const day = at.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
   return dueTime ? `${day}, ${at.toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' })}` : day;
 }
+
+/** Summaries this teacher has closed, and any follow-up of pupils who did not hand in. */
+export interface QuizSummaryReview {
+  quizId: string;
+  quizTitle: string;
+  followUpCount: number;
+  followUpDone: boolean;
+}
+
+export async function listMyQuizSummaryReviews(): Promise<QuizSummaryReview[]> {
+  const { data, error } = await supabase
+    .from('quiz_summary_reviews')
+    .select('quiz_id, follow_up_student_ids, follow_up_done_at, quiz:learning_quizzes(title)');
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((r: any) => {
+    const quiz = Array.isArray(r.quiz) ? r.quiz[0] : r.quiz;
+    return {
+      quizId: r.quiz_id,
+      quizTitle: quiz?.title ?? 'Quiz',
+      followUpCount: (r.follow_up_student_ids ?? []).length,
+      followUpDone: Boolean(r.follow_up_done_at),
+    };
+  });
+}
+
+/** Done on a summary; followUp keeps the pupils who did not hand in on the To do list. */
+export async function closeQuizSummary(quizId: string, followUp: boolean): Promise<void> {
+  const { error } = await supabase.rpc('close_quiz_summary', { p_quiz_id: quizId, p_follow_up: followUp });
+  if (error) throw new Error(error.message);
+}
+
+export async function finishQuizFollowUp(quizId: string): Promise<void> {
+  const { error } = await supabase.rpc('finish_quiz_follow_up', { p_quiz_id: quizId });
+  if (error) throw new Error(error.message);
+}
