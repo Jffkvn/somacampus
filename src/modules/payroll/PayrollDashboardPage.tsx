@@ -253,7 +253,7 @@ export const PayrollDashboardPage: React.FC = () => {
         </div>
 
         {/* Period Selector & New Run */}
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3 min-w-0">
           <div className="relative">
             <Calendar className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <select

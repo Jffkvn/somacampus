@@ -681,7 +681,7 @@ export const InventoryPage: React.FC = () => {
       )}
 
       {/* Tabs Header */}
-      <div className="flex border-b border-slate-200 gap-6">
+      <div className="flex border-b border-slate-200 gap-6 overflow-x-auto whitespace-nowrap">
         <button
           onClick={() => setActiveTab('consumables')}
           className={`pb-3 text-sm font-semibold border-b-2 transition-colors flex items-center gap-2 ${

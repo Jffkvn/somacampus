@@ -365,7 +365,20 @@ export const MyHRPage: React.FC<MyHRPageProps> = ({ section: propSection }) => {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="overflow-x-auto">
+              {/* Phones: one card per request. */}
+              <ul className="sm:hidden divide-y divide-slate-100">
+                {requests.map((r) => (
+                  <li key={r.id} className="py-3 space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-slate-900">{r.leaveTypeName || 'Leave'}</span>
+                      <StatusPill status={r.status === 'approved' ? 'success' : r.status === 'pending' ? 'pending' : 'critical'} label={r.status.toUpperCase()} />
+                    </div>
+                    <p className="text-sm text-slate-600">{r.startDate === r.endDate ? r.startDate : `${r.startDate} → ${r.endDate}`} · {r.workingDays} day{r.workingDays === 1 ? '' : 's'}{r.dayPortion !== 'full' ? ` (${r.dayPortion})` : ''}</p>
+                    {r.reason && <p className="text-sm text-slate-500">{r.reason}</p>}
+                  </li>
+                ))}
+              </ul>
+              <div className="hidden sm:block overflow-x-auto">
                 <table className="w-full text-left text-sm">
                   <thead className="bg-slate-50 border-y border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
                     <tr>
@@ -448,7 +461,20 @@ export const MyHRPage: React.FC<MyHRPageProps> = ({ section: propSection }) => {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="overflow-x-auto">
+              {/* Phones: one card per advance. */}
+              <ul className="sm:hidden divide-y divide-slate-100">
+                {advances.map((adv) => (
+                  <li key={adv.id} className="py-3 space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-slate-900">{formatUGX(adv.amount)}</span>
+                      <StatusPill status={adv.status === 'active' || adv.status === 'paid_off' ? 'success' : adv.status === 'pending' ? 'pending' : 'critical'} label={adv.status.toUpperCase()} />
+                    </div>
+                    <p className="text-sm text-slate-600">Still to repay <b className="text-rose-700">{formatUGX(adv.balanceRemaining)}</b> · {formatUGX(adv.monthlyDeduction)} a month for {adv.numInstalments} month{adv.numInstalments === 1 ? '' : 's'}</p>
+                    <p className="text-sm text-slate-500">{adv.createdAt.split('T')[0]}{adv.reason ? ` · ${adv.reason}` : ''}</p>
+                  </li>
+                ))}
+              </ul>
+              <div className="hidden sm:block overflow-x-auto">
                 <table className="w-full text-left text-sm">
                   <thead className="bg-slate-50 border-y border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
                     <tr>
@@ -515,7 +541,21 @@ export const MyHRPage: React.FC<MyHRPageProps> = ({ section: propSection }) => {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="overflow-x-auto">
+              {/* Phones: one card per payslip. */}
+              <ul className="sm:hidden divide-y divide-slate-100">
+                {payslips.map((p) => (
+                  <li key={p.id} className="py-3 flex items-center justify-between gap-3">
+                    <span className="min-w-0">
+                      <span className="block font-bold text-slate-900">{p.periodLabel || 'Pay Period'}</span>
+                      <span className="block text-sm text-slate-600">Take-home <b className="text-emerald-800">{formatUGX(p.netPay)}</b> of {formatUGX(p.grossSalary)}</span>
+                    </span>
+                    <button onClick={() => setSelectedPayslip(p)} className="shrink-0 inline-flex items-center gap-1.5 min-h-11 px-3 bg-slate-800 text-white rounded-xl text-sm font-semibold">
+                      <Eye className="w-4 h-4" /> View
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <div className="hidden sm:block overflow-x-auto">
                 <table className="w-full text-left text-sm">
                   <thead className="bg-slate-50 border-y border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
                     <tr>

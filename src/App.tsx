@@ -757,7 +757,7 @@ const appRouter = createBrowserRouter(createRoutesFromElements(
             path="admin/overview"
             element={
               <RequireAccess path="/admin/overview">
-                <AdminOverviewPage />
+                <PhoneOr phone={<PhoneHeadToday />} desktop={<AdminOverviewPage />} onlyFor={['admin']} />
               </RequireAccess>
             }
           />

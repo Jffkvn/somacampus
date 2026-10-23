@@ -15,7 +15,7 @@ vi.mock('@/lib/authContext', () => ({ useAuth: () => ({ role: role.value, school
 import { dropItem, isNetworkError, keepLesson, keepRegister, outboxFor, resetOutboxForTests, sendAsCorrection, sendWaiting, type RegisterPayload } from '../src/outbox';
 import { lessonStates } from '../src/screens/TeacherToday';
 import { registerCounts } from '../src/screens/RegisterScreen';
-import { PHONE_TABS } from '../src/PhoneShell';
+import { EASIER_ON_COMPUTER, PHONE_TABS } from '../src/PhoneShell';
 import { PHONE_ROLES } from '../src/usePhoneLayout';
 import { PhoneOr } from '../src/PhoneOr';
 import type { TimetableEntry } from '@/types/domain';
@@ -141,9 +141,10 @@ describe('teacher and head phone screens', () => {
     expect(registerCounts({ a: 'present', b: 'absent', c: 'late', d: 'present', e: 'excused' })).toEqual({ present: 2, absent: 1, late: 1 });
   });
 
-  it('teachers and the head get the phone frame, with Today first and Me last', () => {
-    expect(PHONE_ROLES).toEqual(expect.arrayContaining(['teacher', 'principal']));
-    expect(PHONE_ROLES).not.toContain('admin');
+  it('every role gets the phone frame, with its home first and Me last', () => {
+    expect(PHONE_ROLES).toEqual(expect.arrayContaining(['parent', 'student', 'teacher', 'principal', 'admin', 'bursar']));
+    expect(PHONE_TABS.admin!.map((t) => t.label)).toEqual(['Today', 'Waiting', 'Me']);
+    expect(PHONE_TABS.bursar!.map((t) => t.label)).toEqual(['Fees', 'Money', 'Me']);
     expect(PHONE_TABS.teacher!.map((t) => t.label)).toEqual(['Today', 'Homework', 'Me']);
     expect(PHONE_TABS.principal!.map((t) => t.label)).toEqual(['Today', 'Waiting', 'Me']);
   });
@@ -157,5 +158,12 @@ describe('teacher and head phone screens', () => {
     role.value = 'teacher';
     render(<MemoryRouter initialEntries={['/x?desktop=1']}><PhoneOr phone={<p>phone</p>} desktop={<p>full page</p>} onlyFor={['teacher']} /></MemoryRouter>);
     expect(screen.getByText('full page')).toBeTruthy();
+  });
+
+  it('long and set-up pages carry the "easier on a computer" note; daily pages do not', () => {
+    for (const p of ['/payroll', '/fees/setup', '/planning/timetable/builder', '/teaching/quizzes/new', '/teaching/quizzes/q1/edit', '/students/new', '/admissions', '/expenses'])
+      expect(EASIER_ON_COMPUTER.some((r) => r.test(p))).toBe(true);
+    for (const p of ['/admin/overview', '/teacher/today', '/students', '/fees', '/teaching/quizzes/q1/results', '/calendar', '/people/hr/leave'])
+      expect(EASIER_ON_COMPUTER.some((r) => r.test(p))).toBe(false);
   });
 });

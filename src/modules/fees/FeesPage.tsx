@@ -9,6 +9,7 @@ import { PageHeader } from '../../components/ui/PageHeader';
 import { LoadingState } from '../../components/ui/LoadingState';
 import { formatCurrency } from '../../lib/utils';
 import { DollarSign, Upload, Search, CheckCircle2, AlertCircle, PlusCircle, Receipt, X, FileText, Wallet } from 'lucide-react';
+import { moneyShort } from '../schoolReports/schoolReportsService';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../lib/authContext';
 import { useToast } from '../../components/ui/Toast';
@@ -297,7 +298,28 @@ export const FeesPage: React.FC = () => {
         </CardHeader>
 
         <CardContent>
-          <div className="overflow-x-auto">
+          {/* Phones: what each pupil still owes, one row each; tap for the account. */}
+          <ul className="sm:hidden divide-y divide-slate-100 -my-2">
+            {filteredAccounts.map((acc) => {
+              const s = pupils.find((st) => st.id === acc.studentId);
+              return (
+                <li key={acc.id} className="flex items-center gap-3 py-3">
+                  <Link to={`/fees/${acc.studentId}`} className="flex-1 min-w-0 no-underline">
+                    <span className="block font-semibold text-primary truncate">{s?.name || 'Student'}</span>
+                    <span className="block text-xs text-slate-500 truncate">{s?.className || '—'} · paid {moneyShort(acc.paidAmount)} of {moneyShort(acc.assessedAmount)}</span>
+                  </Link>
+                  <span className={`shrink-0 text-right font-bold ${acc.balance > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
+                    {acc.assessedAmount <= 0 ? <span className="text-xs font-semibold text-slate-500">Not yet billed</span> : acc.balance > 0 ? formatCurrency(acc.balance) : 'Cleared'}
+                  </span>
+                  <button onClick={() => handleOpenStatement(acc.studentId)} aria-label={`Statement for ${s?.name || 'this pupil'}`}
+                    className="shrink-0 inline-flex items-center justify-center w-11 h-11 rounded-xl bg-slate-100 text-slate-700">
+                    <FileText className="w-4 h-4" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="hidden sm:block overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead className="bg-slate-50 border-y border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
                 <tr>

@@ -38,7 +38,8 @@ export const CardHeader: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({
   return (
     <div
       className={cn(
-        'flex items-center justify-between px-6 py-4 border-b border-slate-100',
+        // On phones the description may wrap under the title instead of squeezing beside it.
+        'flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-6 py-4 border-b border-slate-100',
         className
       )}
       {...props}
@@ -95,7 +96,7 @@ export const CardFooter: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({
   return (
     <div
       className={cn(
-        'px-6 py-4 bg-slate-50/70 border-t border-slate-100 rounded-b-2xl flex items-center justify-between',
+        'px-6 py-4 bg-slate-50/70 border-t border-slate-100 rounded-b-2xl flex flex-wrap items-center justify-between gap-2',
         className
       )}
       {...props}

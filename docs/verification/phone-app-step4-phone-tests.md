@@ -41,3 +41,13 @@ For the owner, on the two test phones (the low-cost Android and the iPhone). Wri
 | 21 | On a computer, open the same pages | The usual computer pages, unchanged. |
 
 Write down anything that looks wrong with the phone, the screen and what you did.
+
+## Step 5 additions (24 October 2026)
+| # | Do this | It should |
+|---|---|---|
+| 22 | Sign in as the bursar | Tabs Fees · Money · Me. Fee Accounts lists each pupil with what they still owe; tap a name for the account, or the page icon for the statement. |
+| 23 | Sign in as the admin | Tabs Today · Waiting · Me. Today is the same day view as the head's. |
+| 24 | As any staff member, open Me and try five menus you use | Each opens and nothing is cut off at the sides. Wide tables slide with a finger, keeping the first column in view. |
+| 25 | Open Payroll or Fee Setup | A note at the top: "easier on a computer". Everything still works. |
+| 26 | My HR → Leave, Advances and Payslips | Cards instead of wide tables; View opens a payslip. |
+

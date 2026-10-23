@@ -84,3 +84,32 @@
     transition: none !important;
   }
 }
+
+/*
+ * Step 5: computer pages opened inside the phone frame (docs/plans/2026-10-24-phone-app-step5.md).
+ * A wide table slides inside its own box, with its first column kept in view, so no page spills
+ * sideways. Pages with their own phone layout opt out with .phone-own-layout.
+ */
+.phone-app main {
+  min-width: 0;
+}
+.phone-app main :where(img, video, canvas, svg, pre, select, input, textarea) {
+  max-width: 100%;
+}
+.phone-app main table:not(.phone-own-layout table) {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+.phone-app main table:not(.phone-own-layout table) :where(th, td):first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background-color: #fff;
+  box-shadow: 1px 0 0 rgb(20 50 59 / 0.08);
+}
+.phone-app main table:not(.phone-own-layout table) thead :where(th):first-child {
+  background-color: #f8fafc;
+}

@@ -395,7 +395,7 @@ export const TimetableWizard: React.FC<{ schoolId: string }> = ({ schoolId }) =>
   return (
     <div className="space-y-6">
       {/* Stepper */}
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {steps.map((label, i) => (
           <React.Fragment key={label}>
             <button
