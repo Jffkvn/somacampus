@@ -31,8 +31,11 @@ interface AttendanceDraftEntry {
 
 export const BulkAttendanceRegisterPage: React.FC = () => {
   const { classId: paramClassId } = useParams<{ classId: string }>();
-  const { schoolId } = useAuth();
+  const { schoolId, role, user } = useAuth();
   const toast = useToast();
+  // A teacher takes the register only for the streams they are class teacher of; the principal and
+  // office can take any (for example when a class teacher is away). null = no limit.
+  const [myStreams, setMyStreams] = useState<Set<string> | null>(null);
   // No pilot-school fallback: missing school identity blocks the register.
   const effectiveSchoolId: string | null = schoolId;
 
@@ -74,17 +77,33 @@ export const BulkAttendanceRegisterPage: React.FC = () => {
         return;
       }
       try {
-        const clsList = await classesService.listClasses(effectiveSchoolId);
+        let clsList = await classesService.listClasses(effectiveSchoolId);
+        if (role === 'teacher') {
+          if (!user?.id) throw new Error('Sign in again to take the register.');
+          const mine = await classesService.getMyTeachingGroups(effectiveSchoolId, user.id);
+          const allowed = mine.classTeacherOf;
+          clsList = clsList.filter((c) => [...allowed].some((k) => k.startsWith(`${c.id}:`)));
+          setMyStreams(allowed);
+          if (clsList.length === 0) {
+            setLoadError('You are not class teacher of a class, so there is no register for you to take. The principal or the office can take any register.');
+          }
+          const first = [...allowed].find((k) => clsList.some((c) => k.startsWith(`${c.id}:`)));
+          const firstStream = first?.split(':')[1];
+          if (firstStream && !searchParams.get('stream')) setSelectedStreamId(firstStream);
+        } else {
+          setMyStreams(null);
+        }
         setAvailableClasses(clsList);
-        if (!paramClassId && clsList.length > 0) {
+        if ((!paramClassId || !clsList.some((c) => c.id === paramClassId)) && clsList.length > 0) {
           setActiveClassId(clsList[0].id);
         }
       } catch (err) {
         console.error('Failed to load class list for attendance', err);
+        setLoadError(err instanceof Error ? err.message : 'Your classes could not be loaded.');
       }
     }
     loadClasses();
-  }, [effectiveSchoolId, paramClassId]);
+  }, [effectiveSchoolId, paramClassId, role, user?.id]);
 
   const loadData = useCallback(async () => {
     const targetClassId = activeClassId || paramClassId;
@@ -281,7 +300,10 @@ export const BulkAttendanceRegisterPage: React.FC = () => {
                   value={activeClassId}
                   onChange={(e) => {
                     setActiveClassId(e.target.value);
-                    setSelectedStreamId('all');
+                    {
+                      const own = myStreams ? [...myStreams].find((k) => k.startsWith(`${e.target.value}:`)) : null;
+                      setSelectedStreamId(own && own.split(':')[1] ? own.split(':')[1] : 'all');
+                    }
                   }}
                   className="px-2.5 py-1 text-xs font-bold rounded-lg border border-slate-200 bg-white text-slate-800 shadow-xs focus:ring-2 focus:ring-primary focus:outline-none"
                 >
@@ -297,7 +319,7 @@ export const BulkAttendanceRegisterPage: React.FC = () => {
             {classDetail.streams.length > 0 && (
               <div className="flex items-center gap-2 overflow-x-auto pb-1">
                 <span className="text-xs font-semibold text-slate-400 shrink-0">Stream:</span>
-                <button
+                {(!myStreams || myStreams.has(`${classDetail.id}:`)) && <button
                   onClick={() => setSelectedStreamId('all')}
                   className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors shrink-0 ${
                     selectedStreamId === 'all'
@@ -306,8 +328,8 @@ export const BulkAttendanceRegisterPage: React.FC = () => {
                   }`}
                 >
                   All Streams ({draftEntries.length})
-                </button>
-                {classDetail.streams.map((s) => (
+                </button>}
+                {classDetail.streams.filter((s) => !myStreams || myStreams.has(`${classDetail.id}:${s.id}`)).map((s) => (
                   <button
                     key={s.id}
                     onClick={() => setSelectedStreamId(s.id)}

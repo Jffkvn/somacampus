@@ -665,6 +665,31 @@ export const classesService = {
   },
 
   /**
+   * The signed-in teacher's own groups: streams (or classes) they are class teacher of, and the ones
+   * they teach a subject in. Keys are `classId:streamId` ('' for a class without streams).
+   */
+  async getMyTeachingGroups(schoolId: string, authUserId: string): Promise<{ classTeacherOf: Set<string>; teaches: Set<string> }> {
+    const today = new Date().toISOString().slice(0, 10);
+    const [ctRes, teachRes] = await Promise.all([
+      supabase
+        .from('class_teachers')
+        .select('class_id, stream_id, employee:employees!inner(person:people!inner(auth_user_id))')
+        .eq('school_id', schoolId)
+        .eq('employee.person.auth_user_id', authUserId)
+        .lte('effective_from', today)
+        .or(`effective_to.is.null,effective_to.gt.${today}`),
+      supabase.rpc('my_teaching', { p_school_id: schoolId }),
+    ]);
+    if (ctRes.error) throw new Error(`Your classes could not be loaded (${ctRes.error.message}).`);
+    if (teachRes.error) throw new Error(`Your classes could not be loaded (${teachRes.error.message}).`);
+    const key = (r: any) => `${r.class_id}:${r.stream_id ?? ''}`;
+    return {
+      classTeacherOf: new Set((ctRes.data ?? []).map(key)),
+      teaches: new Set(((teachRes.data ?? []) as any[]).map(key)),
+    };
+  },
+
+  /**
    * Teachers who could be a class teacher, with the class they already look after (if any).
    */
   async listClassTeacherOptions(schoolId: string): Promise<ClassTeacherOption[]> {
