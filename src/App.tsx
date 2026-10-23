@@ -80,6 +80,8 @@ const IssuedReportPage = lazyPage(() => import('./modules/learning/IssuedReportP
 const ExamPaperBuilderPage = lazyPage(() => import('./modules/learning/ExamPaperBuilderPage'), 'ExamPaperBuilderPage');
 const QuizEditorPage = lazyPage(() => import('./modules/learning/QuizEditorPage'), 'QuizEditorPage');
 const QuizResultsPage = lazyPage(() => import('./modules/learning/QuizResultsPage'), 'QuizResultsPage');
+const SchoolReportsTodayPage = lazyPage(() => import('./modules/schoolReports/SchoolReportsTodayPage'), 'SchoolReportsTodayPage');
+const AttendanceReportPage = lazyPage(() => import('./modules/schoolReports/AttendanceReportPage'), 'AttendanceReportPage');
 const ResultsSlipDocument = lazyPage(() => import('./modules/learning/ResultsSlipDocument'), 'ResultsSlipDocument');
 const SchoolCalendarPage = lazyPage(() => import('./modules/calendar/SchoolCalendarPage'), 'SchoolCalendarPage');
 const WorksheetsPage = lazyPage(() => import('./modules/teaching/WorksheetsPage'), 'WorksheetsPage');
@@ -398,6 +400,8 @@ const appRouter = createBrowserRouter(createRoutesFromElements(
             <Route path="account/password" element={<ChangePasswordPage />} />
             <Route path="teacher/week" element={<RequireAccess path="/teacher/week"><TeacherWeekPage /></RequireAccess>} />
             <Route path="dashboard/school" element={<RequireAccess path="/dashboard/school"><SchoolDashboardPage /></RequireAccess>} />
+            <Route path="school-reports" element={<RequireAccess path="/school-reports"><SchoolReportsTodayPage /></RequireAccess>} />
+            <Route path="school-reports/attendance" element={<RequireAccess path="/school-reports/attendance"><AttendanceReportPage /></RequireAccess>} />
             <Route path="fees" element={<RequireAccess path="/fees"><FeesPage /></RequireAccess>} />
             <Route path="fees/setup" element={<RequireAccess path="/fees/setup"><FeeSetupPage /></RequireAccess>} />
             <Route path="fees/:studentId" element={<RequireAccess path="/fees"><FeeProfilePage /></RequireAccess>} />

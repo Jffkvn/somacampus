@@ -11,6 +11,7 @@ import {
   Video,
   Target,
   Flag,
+  BarChart3,
 } from 'lucide-react';
 import type { UserRole } from './permissions';
 
@@ -44,6 +45,13 @@ export const NAVIGATION_CONFIG: NavGroup[] = [
     label: 'School Cockpit',
     icon: GraduationCap,
     href: '/dashboard/school',
+    roles: ['principal', 'admin'],
+  },
+  {
+    id: 'school_reports',
+    label: 'Reports',
+    icon: BarChart3,
+    href: '/school-reports',
     roles: ['principal', 'admin'],
   },
   {
