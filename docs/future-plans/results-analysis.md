@@ -1,6 +1,6 @@
 # Future: results analysis for the head
 
-Status: agreed with the owner on 19 October 2026. Nothing here is built.
+Status: agreed with the owner on 19 October 2026. **Partly built, 23 October 2026,** as the Results and Class reports ([reports plan](../plans/2026-10-23-reports-plan.md)): points 2, 3, 5 and 7 below, and point 4 as the Class report's "Needs help" list. Still to build: point 1 (one exam's grade counts), point 6 (positions and divisions), and weakest topics ([reports, later additions](reports-later.md)).
 
 ## Why
 
