@@ -638,6 +638,18 @@ export const timetablePolicyService = {
   },
 
   /**
+   * Lessons a week for one teaching line (who teaches it is chosen on the class page).
+   */
+  async setAllocationPeriods(allocationId: string, periodsPerWeek: number): Promise<void> {
+    const { error } = await supabase
+      .from('teaching_allocations')
+      .update({ periods_per_week: periodsPerWeek, updated_at: new Date().toISOString() })
+      .eq('id', allocationId)
+      .eq('status', 'approved');
+    if (error) throw new Error(`The lessons a week could not be saved (${error.message}).`);
+  },
+
+  /**
    * Atomically approves teaching allocations via Supabase RPC.
    * Transactionally syncs approved rows to subject_teachers as a derived compatibility projection.
    */

@@ -33,7 +33,7 @@ export const setupStatusService = {
 
     const [timetables, classes, classTeachers, staff, official, allocations, entries, plans, maps, subjects] = await Promise.all([
       supabase.from('timetables').select('id, term_id, status, is_active').eq('school_id', schoolId),
-      supabase.from('classes').select('id, name, stage_level').eq('school_id', schoolId).order('name'),
+      supabase.from('classes').select('id, name, stage_level').eq('school_id', schoolId).is('archived_at', null).order('name'),
       supabase.from('class_teachers').select('class_id, effective_to').eq('school_id', schoolId),
       supabase.from('employees').select('id, is_teacher, status, teaching_level, people(first_name, last_name, auth_user_id)').eq('school_id', schoolId).eq('is_teacher', true),
       supabase.from('teacher_official_subjects').select('teacher_id, revoked_at').eq('school_id', schoolId),

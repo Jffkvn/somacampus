@@ -11,6 +11,7 @@ import { applySchoolTheme, rememberBranding, rememberedBranding } from '../../li
 import { displayUsername } from '../../lib/signInUsername';
 import { useMyTeachingLevel } from '../../lib/useMyTeachingLevel';
 import { canAccessPath } from '../../lib/teacherPrivacy';
+import { OfflineStrip, PageLoadBoundary, PhoneShell, stopPopupsBeforeSignOut, usePhoneLayout } from '@phone/index';
 
 export const AppShell: React.FC = () => {
   const navigate = useNavigate();
@@ -18,6 +19,8 @@ export const AppShell: React.FC = () => {
   const { role, user, fullName, switchDevRole, signOut } = useAuth();
   const teachingLevel = useMyTeachingLevel();
   const schoolIdentity = useSchoolIdentity();
+  // Parents and pupils on a phone get the phone app's frame (bottom tabs, bell top right).
+  const phoneLayout = usePhoneLayout(role);
   // The school's own colours for everyone signed in there; SomaCampus colours otherwise.
   // The school's colours: the ones remembered from last time show straight away (no flash of
   // SomaCampus colours), then the school record confirms or updates them.
@@ -56,7 +59,8 @@ export const AppShell: React.FC = () => {
   };
 
   const handleSignOut = async () => {
-    await signOut();
+    await stopPopupsBeforeSignOut();
+    void signOut();
     navigate('/login');
   };
 
@@ -68,6 +72,14 @@ export const AppShell: React.FC = () => {
    */
   if (!canAccessPath(role, location.pathname)) {
     return <Navigate to={getRoleLandingRoute(role)} replace />;
+  }
+
+  if (phoneLayout) {
+    return (
+      <ToastProvider>
+        <PhoneShell role={role} schoolName={schoolIdentity.name} />
+      </ToastProvider>
+    );
   }
 
   return (
@@ -111,8 +123,11 @@ export const AppShell: React.FC = () => {
           schoolName={schoolIdentity.name}
         />
 
+        <OfflineStrip />
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-screen-2xl w-full mx-auto pb-16">
-          <Outlet context={{ currentRole: role }} />
+          <PageLoadBoundary resetKey={location.pathname}>
+            <Outlet context={{ currentRole: role }} />
+          </PageLoadBoundary>
         </main>
       </div>
 

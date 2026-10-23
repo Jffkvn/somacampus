@@ -32,6 +32,7 @@ describe('teacher class sizes from dated student_enrolments', () => {
       return builder;
     };
     builder.in = () => builder;
+    builder.or = () => builder;
     builder.order = () => builder;
     builder.limit = () => builder;
     builder.lte = () => builder;
@@ -66,7 +67,7 @@ describe('teacher class sizes from dated student_enrolments', () => {
     day_of_week: 4,
     start_time: '08:00:00',
     end_time: '09:00:00',
-    timetables: { is_active: true, status: 'published', school_id: SCHOOL_ID },
+    timetables: { is_active: true, status: 'published', school_id: SCHOOL_ID, terms: { start_date: '2019-01-01', end_date: '2030-12-31' } },
     subjects: { id: 'subj-math', name: 'Mathematics' },
     classes: { id: CLASS_ID, name: 'Stage 5' },
     streams: { id: STREAM_ID, name: 'Blue' },
@@ -127,8 +128,10 @@ describe('teacher class sizes from dated student_enrolments', () => {
   it('(c) an old session total cannot mask a failed current enrolment read', async () => {
     tableResponses.student_enrolments = new Error('enrolments read denied');
     tableResponses.student_attendance_sessions = {
-      data: {
+      data: [{
         id: 'sess-1',
+        class_id: CLASS_ID,
+        stream_id: STREAM_ID,
         class_teacher_id: TEACHER_UUID,
         recorded_by_teacher_id: TEACHER_UUID,
         recorded_at: '2026-09-03T08:00:00.000Z',
@@ -138,7 +141,7 @@ describe('teacher class sizes from dated student_enrolments', () => {
         late_count: 0,
         excused_count: 0,
         recorder: { people: { first_name: 'Sarah', last_name: 'Namukasa' } },
-      },
+      }],
       error: null,
     };
     await expect(teacherService.getTeacherToday(TEACHER_UUID, '2026-09-03', SCHOOL_ID))

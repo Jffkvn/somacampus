@@ -238,8 +238,13 @@ export const learningCockpitService = {
       teacherId = employees[0].id;
     }
     const { data: assignments, error: assignError } = await supabase.from('assignments')
-      .select('id, title, due_date, submission_type, status, class_id, stream_id, subjects(name), classes(name), streams(name)')
-      .eq('school_id', schoolId).eq('teacher_id', teacherId).eq('status', 'published');
+      .select(`id, title, due_date, submission_type, status, class_id, stream_id, subjects(name), classes(name), streams(name),
+        roster:student_submissions(id, student_id, assignment_id, participation_status, submission_status, teacher_review_status, work_type, submitted_at,
+          pupil:students!student_submissions_student_id_fkey(id, person:people!students_person_id_fkey(first_name, last_name))),
+        photos:learning_submissions(id, student_id, assignment_id, state, attempt, submitted_at, late, attachments:learning_submission_attachments(id),
+          pupil:students!learning_submissions_student_id_fkey(id, person:people!students_person_id_fkey(first_name, last_name)))`)
+      .eq('school_id', schoolId).eq('teacher_id', teacherId).eq('status', 'published')
+      .eq('roster.school_id', schoolId).eq('photos.school_id', schoolId);
     if (assignError) throw new Error(`Homework assignments: ${assignError.message}`);
     const assignmentRows = ((assignments ?? []) as any[]).filter(a => a.status === 'published');
     const assignmentIds = assignmentRows.map(a => String(a.id));
@@ -252,15 +257,10 @@ export const learningCockpitService = {
       className: [one(a.classes)?.name, one(a.streams)?.name].filter(Boolean).join(' ') || null,
       workKind: a.submission_type ?? null,
     });
-    // Fetch every attempt, including reviewed work, before choosing the newest.
-    const [rosterResult, photoResult] = await Promise.all([
-      supabase.from('student_submissions').select('id, student_id, assignment_id, participation_status, submission_status, teacher_review_status, work_type, submitted_at')
-        .eq('school_id', schoolId).in('assignment_id', assignmentIds),
-      supabase.from('learning_submissions').select('id, student_id, assignment_id, state, attempt, submitted_at, late, attachments:learning_submission_attachments(id)')
-        .eq('school_id', schoolId).in('assignment_id', assignmentIds),
-    ]);
-    if (rosterResult.error) throw new Error(`Homework register: ${rosterResult.error.message}`);
-    if (photoResult.error) throw new Error(`Homework uploads: ${photoResult.error.message}`);
+    // These embedded reads have exactly the same assignment and RLS boundaries.
+    // Fetch every attempt (including reviewed work) before choosing the newest.
+    const rosterResult = { data: assignmentRows.flatMap(a => a.roster ?? []) };
+    const photoResult = { data: assignmentRows.flatMap(a => a.photos ?? []) };
     const roster = ((rosterResult.data ?? []) as any[]).filter(r => r.participation_status !== 'excused' && r.participation_status !== 'not_required');
     const excluded = new Set(((rosterResult.data ?? []) as any[]).filter(r => ['excused', 'not_required'].includes(r.participation_status)).map(r => `${r.student_id}:${r.assignment_id}`));
     const latest = new Map<string, any>();
@@ -270,16 +270,12 @@ export const learningCockpitService = {
       const old = latest.get(key);
       if (!old || Number(photo.attempt) > Number(old.attempt) || (Number(photo.attempt) === Number(old.attempt) && String(photo.submitted_at ?? '') > String(old.submitted_at ?? ''))) latest.set(key, photo);
     }
-    const studentIds = [...new Set([...roster.map(r => String(r.student_id)), ...[...latest.values()].map(p => String(p.student_id))])];
     const names = new Map<string, string>();
-    if (studentIds.length) {
-      const { data: students, error } = await supabase.from('students').select('id, person:people!students_person_id_fkey(first_name, last_name)').in('id', studentIds);
-      if (error) throw new Error(`Homework pupil names: ${error.message}`);
-      for (const pupil of (students ?? []) as any[]) {
-        const person = one(pupil.person);
-        const name = [person?.first_name, person?.last_name].filter(Boolean).join(' ').trim();
-        if (name) names.set(String(pupil.id), name);
-      }
+    for (const row of [...rosterResult.data, ...photoResult.data]) {
+      const pupil = one(row.pupil);
+      const person = one(pupil?.person);
+      const name = [person?.first_name, person?.last_name].filter(Boolean).join(' ').trim();
+      if (pupil?.id && name) names.set(String(pupil.id), name);
     }
     const marking: MarkingSeed[] = [];
     const received = new Set<string>();

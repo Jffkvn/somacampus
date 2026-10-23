@@ -2,14 +2,14 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { MathText } from '../../components/ui/MathText';
 import { useNavigate } from 'react-router-dom';
 import { PageHeader } from '../../components/ui/PageHeader';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../../components/ui/Card';
+import { Card, CardContent } from '../../components/ui/Card';
 import { Button } from '../../components/ui/Button';
-import { StatusPill } from '../../components/ui/StatusPill';
 import { LoadingState } from '../../components/ui/LoadingState';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { useAuth } from '../../lib/authContext';
 import { resolveMyEmployeeId } from '../auth/identity';
 import { quizService, type LearningQuiz } from './quizService';
+import { handInLabel } from './quizSummary';
 import {
   type QuizAnswers,
   type QuizQuestion,
@@ -18,14 +18,14 @@ import {
   scoreQuiz,
 } from './quizDomain';
 import {
-  ListChecks,
+  
   Plus,
   Edit3,
   Archive,
   Search,
-  CheckCircle2,
-  Clock,
-  Award,
+  
+  
+  
   AlertCircle,
   RefreshCw,
   PlayCircle,
@@ -47,6 +47,21 @@ interface SubmissionRow {
   submittedAt: string | null;
 }
 
+type QuizTab = 'open' | 'drafts' | 'finished' | 'archived';
+const QUIZ_TABS: Array<{ id: QuizTab; label: string }> = [
+  { id: 'open', label: 'Open now' },
+  { id: 'drafts', label: 'Drafts' },
+  { id: 'finished', label: 'Finished' },
+  { id: 'archived', label: 'Archived' },
+];
+
+/** Which tab a quiz belongs in: published and still before its hand-in day is "open now". */
+export function quizTab(q: Pick<LearningQuiz, 'status' | 'isPublished' | 'dueDate'>, today = new Date().toISOString().slice(0, 10)): QuizTab {
+  if (q.status === 'archived') return 'archived';
+  if (!q.isPublished) return 'drafts';
+  return q.dueDate && q.dueDate < today ? 'finished' : 'open';
+}
+
 /**
  * Online quizzes: shown as the "Online quizzes" tab of Homework (embedded), where teachers
  * try a quiz, see results, publish and archive.
@@ -60,7 +75,7 @@ export const TeacherQuizzesPage: React.FC<{ embedded?: boolean }> = ({ embedded 
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'draft' | 'published' | 'archived'>('all');
+  const [statusFilter, setStatusFilter] = useState<QuizTab>('open');
   const [actionInProgress, setActionInProgress] = useState<string | null>(null);
 
   // Interactive Practice Modal state
@@ -83,6 +98,7 @@ export const TeacherQuizzesPage: React.FC<{ embedded?: boolean }> = ({ embedded 
       let employeeId: string | null = null;
       if (!isLeadership) {
         employeeId = await resolveMyEmployeeId(schoolId);
+        if (!employeeId) throw new Error('No staff record is linked to your sign-in. Ask the school office.');
       }
       const data = await quizService.listTeacherQuizzes(schoolId, employeeId);
       setQuizzes(data);
@@ -162,15 +178,7 @@ export const TeacherQuizzesPage: React.FC<{ embedded?: boolean }> = ({ embedded 
       const matchesSearch =
         q.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
         (q.contextLabel && q.contextLabel.toLowerCase().includes(searchQuery.toLowerCase()));
-      const matchesStatus =
-        statusFilter === 'all'
-          ? true
-          : statusFilter === 'published'
-            ? q.isPublished && q.status !== 'archived'
-            : statusFilter === 'draft'
-              ? !q.isPublished && q.status !== 'archived'
-              : q.status === 'archived';
-      return matchesSearch && matchesStatus;
+      return matchesSearch && quizTab(q) === statusFilter;
     });
   }, [quizzes, searchQuery, statusFilter]);
 
@@ -212,34 +220,38 @@ export const TeacherQuizzesPage: React.FC<{ embedded?: boolean }> = ({ embedded 
         </Card>
       )}
 
-      {/* Filter and search toolbar */}
+      {/* Tabs and search */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        <div className="relative flex-1 max-w-sm">
+        <div role="tablist" aria-label="Show" className="flex flex-wrap gap-2">
+          {QUIZ_TABS.map((t) => {
+            const count = quizzes.filter((q) => quizTab(q) === t.id).length;
+            const on = statusFilter === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={on}
+                onClick={() => setStatusFilter(t.id)}
+                className={`min-h-11 px-4 rounded-full text-sm font-bold transition-colors ${
+                  on ? 'bg-ink text-white' : 'bg-white text-ink border border-slate-300 hover:border-slate-400'
+                }`}
+              >
+                {t.label} ({count})
+              </button>
+            );
+          })}
+        </div>
+        <div className="relative flex-1 max-w-xs">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
-            className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
-            placeholder="Search by title, class or subject"
+            aria-label="Search quizzes"
+            className="w-full min-h-11 pl-9 pr-3 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
+            placeholder="Search by title or class"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
-        </div>
-
-        <div className="flex items-center gap-1.5 p-1 bg-slate-100 rounded-xl">
-          {(['all', 'published', 'draft', 'archived'] as const).map((s) => (
-            <button
-              key={s}
-              type="button"
-              onClick={() => setStatusFilter(s)}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-lg capitalize transition-colors ${
-                statusFilter === s
-                  ? 'bg-white text-slate-900 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              {s}
-            </button>
-          ))}
         </div>
       </div>
 
@@ -254,138 +266,67 @@ export const TeacherQuizzesPage: React.FC<{ embedded?: boolean }> = ({ embedded 
         ) : (
           <Card>
             <CardContent className="py-8 text-center text-sm text-slate-500">
-              No quizzes match your search.
+              {searchQuery ? 'No quizzes match your search.' : 'Nothing here.'}
             </CardContent>
           </Card>
         )
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="flex flex-col gap-3">
           {filteredQuizzes.map((quiz) => {
+            const done = quiz.submissionCount ?? 0;
+            const expected = quiz.expectedCount ?? 0;
+            const pct = expected > 0 ? Math.min(100, Math.round((done / expected) * 100)) : 0;
+            const due = handInLabel(quiz.dueDate, quiz.dueTime ?? null);
+            const busy = actionInProgress === quiz.id;
             return (
-              <Card
+              <article
                 key={quiz.id}
-                className="flex flex-col justify-between hover:border-slate-300 transition-colors shadow-sm"
+                className="bg-white border border-slate-200 rounded-2xl px-5 py-4 flex flex-wrap items-center gap-x-6 gap-y-3"
               >
-                <CardHeader className="pb-3">
-                  <div className="flex items-start justify-between gap-2 mb-2">
-                    <span className="text-xs font-medium px-2 py-0.5 rounded-md bg-slate-100 text-slate-700">
-                      {quiz.contextLabel || 'General'}
-                    </span>
-                    <StatusPill
-                      status={
-                        quiz.status === 'archived'
-                          ? 'neutral'
-                          : quiz.isPublished
-                            ? 'success'
-                            : 'pending'
-                      }
-                      label={
-                        quiz.status === 'archived'
-                          ? 'Archived'
-                          : quiz.isPublished
-                            ? 'Published'
-                            : 'Draft'
-                      }
-                    />
-                  </div>
-                  <CardTitle className="text-base text-slate-900 line-clamp-1">{quiz.title}</CardTitle>
-                  {quiz.instructions && (
-                    <CardDescription className="text-xs line-clamp-2 mt-1">
-                      {quiz.instructions}
-                    </CardDescription>
-                  )}
-                </CardHeader>
+                <div className="flex-[1_1_320px] min-w-0">
+                  <h2 className="text-lg font-extrabold text-ink"><MathText text={quiz.title} /></h2>
+                  <p className="text-sm text-slate-600 mt-0.5">
+                    {quiz.contextLabel || 'No class yet'} · {quiz.questionCount ?? 0} {quiz.questionCount === 1 ? 'question' : 'questions'}
+                    {due ? ` · hand in by ${due}` : ' · no hand-in date'}
+                  </p>
+                </div>
 
-                <CardContent className="pt-0 space-y-4">
-                  {/* Metadata counters */}
-                  <div className="grid grid-cols-2 gap-2 p-2.5 bg-slate-50 rounded-xl text-xs text-slate-600">
-                    <div className="flex items-center gap-1.5">
-                      <ListChecks className="w-3.5 h-3.5 text-slate-400" />
-                      <span>{quiz.questionCount ?? 0} {quiz.questionCount === 1 ? 'question' : 'questions'}</span>
+                {quiz.isPublished && (
+                  <div className="flex-[0_1_220px] min-w-[180px]">
+                    <div className="flex justify-between text-sm font-bold text-ink">
+                      <span>{expected > 0 ? `${done} of ${expected} done` : `${done} done`}</span>
                     </div>
-                    <div className="flex items-center gap-1.5">
-                      <Award className="w-3.5 h-3.5 text-slate-400" />
-                      <span>{quiz.totalMarks ?? 0} {quiz.totalMarks === 1 ? 'mark' : 'marks'}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <Clock className="w-3.5 h-3.5 text-slate-400" />
-                      <span>
-                        {quiz.dueDate
-                          ? `Hand in by ${new Date(`${quiz.dueDate}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`
-                          : 'No hand-in date'}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-slate-400" />
-                      <span>{quiz.submissionCount ?? 0} done</span>
-                    </div>
+                    {expected > 0 && (
+                      <div className="mt-1.5 h-2.5 rounded-full bg-slate-200" aria-hidden="true">
+                        <div className="h-2.5 rounded-full bg-primary" style={{ width: `${pct}%` }} />
+                      </div>
+                    )}
                   </div>
+                )}
 
-                  {/* Actions */}
-                  <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-100">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      leftIcon={<Edit3 className="w-3.5 h-3.5" />}
-                      onClick={() => navigate(`/teaching/quizzes/${quiz.id}/edit`)}
-                    >
-                      {quiz.isPublished ? 'Open' : 'Edit draft'}
+                <div className="flex flex-wrap items-center gap-2">
+                  {quiz.isPublished ? (
+                    <Button type="button" size="sm" variant="primary" leftIcon={<Users className="w-4 h-4" />} onClick={() => (quiz.classId ? navigate(`/teaching/quizzes/${quiz.id}/results`) : handleOpenSubmissions(quiz))}>
+                      Results
                     </Button>
-
-                    <div className="flex items-center gap-1.5">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        title="Try the quiz yourself. Nothing is recorded."
-                        leftIcon={<PlayCircle className="w-3.5 h-3.5" />}
-                        disabled={actionInProgress === quiz.id}
-                        onClick={() => handleOpenPractice(quiz.id)}
-                      >
-                        Try it
-                      </Button>
-
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        title="See pupils' results"
-                        leftIcon={<Users className="w-3.5 h-3.5" />}
-                        onClick={() => handleOpenSubmissions(quiz)}
-                      >
-                        Results
-                      </Button>
-
-                      {!quiz.isPublished && quiz.status !== 'archived' && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="primary"
-                          disabled={actionInProgress === quiz.id}
-                          onClick={() => handlePublish(quiz.id)}
-                        >
-                          {actionInProgress === quiz.id ? 'Publishing…' : 'Publish'}
-                        </Button>
-                      )}
-
-                      {quiz.status !== 'archived' && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          className="text-slate-400 hover:text-rose-600"
-                          title="Archive quiz"
-                          disabled={actionInProgress === quiz.id}
-                          onClick={() => handleArchive(quiz.id)}
-                        >
-                          <Archive className="w-3.5 h-3.5" />
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
+                  ) : quiz.status !== 'archived' ? (
+                    <Button type="button" size="sm" variant="primary" disabled={busy} onClick={() => handlePublish(quiz.id)}>
+                      {busy ? 'Publishing…' : 'Publish'}
+                    </Button>
+                  ) : null}
+                  <Button type="button" size="sm" variant="outline" leftIcon={<Edit3 className="w-4 h-4" />} onClick={() => navigate(`/teaching/quizzes/${quiz.id}/edit`)}>
+                    {quiz.isPublished ? 'Open' : 'Edit'}
+                  </Button>
+                  <Button type="button" size="sm" variant="outline" title="Try the quiz yourself. Nothing is recorded." leftIcon={<PlayCircle className="w-4 h-4" />} disabled={busy} onClick={() => handleOpenPractice(quiz.id)}>
+                    Try it
+                  </Button>
+                  {quiz.status !== 'archived' && (
+                    <Button type="button" size="sm" variant="ghost" className="text-slate-500 hover:text-rose-700" aria-label={`Archive ${quiz.title}`} title="Archive quiz" disabled={busy} onClick={() => handleArchive(quiz.id)}>
+                      <Archive className="w-4 h-4" />
+                    </Button>
+                  )}
+                </div>
+              </article>
             );
           })}
         </div>

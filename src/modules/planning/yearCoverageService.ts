@@ -89,7 +89,7 @@ export const yearCoverageService = {
 
   /** Classes of the school whose level is the given Year 1–6. */
   async getClassesForYear(schoolId: string, year: number, yearOf: (stageLevel: string) => number | null): Promise<Array<{ id: string; name: string }>> {
-    const { data, error } = await supabase.from('classes').select('id, name, stage_level').eq('school_id', schoolId).order('name');
+    const { data, error } = await supabase.from('classes').select('id, name, stage_level').eq('school_id', schoolId).is('archived_at', null).order('name');
     if (error) throw new Error(`Could not load the classes: ${error.message}`);
     return (data ?? []).filter((c) => yearOf(c.stage_level ?? '') === year).map((c) => ({ id: c.id, name: c.name }));
   },

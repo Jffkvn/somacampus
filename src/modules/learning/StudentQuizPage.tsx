@@ -6,7 +6,7 @@ import { resolveMyStudentId } from './learningCockpitService';
 import { StudentQuizPanel } from './StudentQuizPanel';
 import { LoadingState } from '../../components/ui/LoadingState';
 
-/** P2A-1 quiz route: /student/quiz/:quizId */
+/** A pupil's quiz: /student/quiz/:quizId */
 export const StudentQuizPage: React.FC = () => {
   const { quizId } = useParams<{ quizId: string }>();
   const [searchParams] = useSearchParams();
@@ -28,7 +28,8 @@ export const StudentQuizPage: React.FC = () => {
       });
   }, [user?.id]);
 
-  if (!schoolId || !quizId) {
+  // Still finding the pupil: show loading, not "Unavailable".
+  if (!schoolId || !quizId || (!studentId && !error)) {
     return <LoadingState label="Loading quiz..." />;
   }
   if (error || !studentId) {

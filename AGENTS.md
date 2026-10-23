@@ -24,6 +24,7 @@ Read and adhere to the 7 Non-Negotiable Engineering Laws:
 4. **Honest E2E Testing**: No green ticks if PostgREST errors or 4xx/5xx occur. Shell renders must be labeled `SMOKE_ONLY`.
 5. **Archive-Never-Delete**: Operational records must use soft-archival (`is_active = false`, closed date intervals), never hard `DELETE`.
 6. **Live Migration Verification**: A feature requiring a migration is incomplete until verified against the live PostgreSQL catalog.
+   - **Speed without widening access** ([database speed guide](docs/architecture/database-speed.md)): new access rules decide once per query (no per-row function or subquery checks); app screens send independent requests together. Every rule change ships with a before/after proof that each role sees exactly the same rows.
 7. **Client-Side Auth Hardening**: Dev persona switcher must clear on signOut, default to least-privilege, and only exist in `DEV` mode.
 
 ---

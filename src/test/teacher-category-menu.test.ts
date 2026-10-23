@@ -2,7 +2,7 @@
  * Teacher category chosen at hire decides the teacher's menu. It is a menu
  * choice only: route access is unchanged.
  */
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ rpc: vi.fn() }));
 vi.mock('../lib/supabase', () => ({ supabase: { rpc: mocks.rpc } }));
@@ -14,7 +14,14 @@ import { staffService } from '../modules/staff/staffService';
 const hrefs = (groups: ReturnType<typeof navigationFor>) =>
   groups.flatMap((g) => (g.subItems ? g.subItems.map((s) => s.href) : [g.href]));
 
-beforeEach(() => { vi.clearAllMocks(); mocks.rpc.mockResolvedValue({ data: 'emp-new', error: null }); });
+beforeEach(() => {
+  vi.clearAllMocks();
+  // hireStaff refuses to run without a database address; set one so the test does not
+  // depend on the shell's environment (CI sets it, a fresh checkout does not).
+  vi.stubEnv('VITE_SUPABASE_URL', 'https://test.supabase.co');
+  mocks.rpc.mockResolvedValue({ data: 'emp-new', error: null });
+});
+afterEach(() => { vi.unstubAllEnvs(); });
 
 describe('teacher category menu', () => {
   it('a kindergarten teacher sees HR, notices, calendar, worksheets and Today only', () => {

@@ -1,0 +1,86 @@
+/* Phone app look and motion (see docs/future-plans/phone-app/prototype.html). */
+.phone-app {
+  --phone-bg: #f3f7f6;
+  --phone-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --coral: #f26b3a;
+  --coral-ink: #c94a1a;
+  --sun: #ffc83d;
+  --green: #2e9d6a;
+  background: var(--phone-bg);
+  min-height: 100dvh;
+}
+
+.phone-press {
+  transition: transform 0.25s var(--phone-ease), filter 0.2s;
+}
+.phone-press:active {
+  transform: scale(0.965);
+  filter: brightness(0.97);
+}
+
+.phone-rise > * {
+  animation: phone-rise 0.5s var(--phone-ease) both;
+}
+.phone-rise > *:nth-child(2) { animation-delay: 0.04s; }
+.phone-rise > *:nth-child(3) { animation-delay: 0.08s; }
+.phone-rise > *:nth-child(4) { animation-delay: 0.12s; }
+.phone-rise > *:nth-child(5) { animation-delay: 0.16s; }
+.phone-rise > *:nth-child(6) { animation-delay: 0.2s; }
+.phone-rise > *:nth-child(n + 7) { animation-delay: 0.24s; }
+@keyframes phone-rise {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+
+.phone-glass {
+  background: rgb(243 247 246 / 0.82);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+}
+
+.phone-tabbar {
+  background: rgb(255 255 255 / 0.85);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  box-shadow: 0 10px 30px rgb(10 30 35 / 0.16), inset 0 0 0 0.5px rgb(20 50 59 / 0.09);
+}
+.phone-tab {
+  transition: flex 0.45s var(--phone-ease), background-color 0.35s, color 0.35s;
+}
+.phone-tab .phone-tab-label {
+  max-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  transition: max-width 0.45s var(--phone-ease);
+}
+.phone-tab[aria-current='page'] {
+  flex: 1.9;
+}
+.phone-tab[aria-current='page'] .phone-tab-label {
+  max-width: 110px;
+}
+
+.phone-hscroll {
+  scrollbar-width: none;
+  scroll-snap-type: x mandatory;
+}
+.phone-hscroll::-webkit-scrollbar { display: none; }
+.phone-hscroll > * { scroll-snap-align: start; }
+
+.phone-ring-fill {
+  transition: stroke-dashoffset 1.1s var(--phone-ease);
+}
+
+.phone-owl-eye { transform-box: fill-box; transform-origin: center; animation: phone-blink 3.4s 1s infinite; }
+.phone-owl-spark { transform-box: fill-box; transform-origin: center; animation: phone-twinkle 1.8s ease-in-out infinite; }
+.phone-bob { animation: phone-bob 2.6s ease-in-out infinite; }
+@keyframes phone-blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.1); } }
+@keyframes phone-twinkle { 0%, 100% { transform: scale(1) rotate(0); } 50% { transform: scale(1.4) rotate(45deg); } }
+@keyframes phone-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .phone-app *, .phone-app *::before, .phone-app *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

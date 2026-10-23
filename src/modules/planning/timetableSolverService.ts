@@ -201,12 +201,15 @@ export const timetableSolverService = {
       };
     }
 
+    // A stream is taught on its own: Year 5 Blue and Year 5 Green can have lessons at the same time.
+    const groupOf = (r: { classId: string; streamId?: string | null }) => (r.streamId ? `${r.classId}:${r.streamId}` : r.classId);
+
     // Decompose requirements into discrete period variables
     const variables: TimetableVariable[] = [];
     for (const req of requirements) {
       for (let i = 0; i < req.periodsPerWeek; i++) {
         variables.push({
-          id: `${req.classId}::${req.subjectId}::${req.teacherId}::${i}`,
+          id: `${groupOf(req)}::${req.subjectId}::${req.teacherId}::${i}`,
           req,
           periodIndex: i,
         });
@@ -235,7 +238,7 @@ export const timetableSolverService = {
       const teacherKey = `${slot.dayOfWeek}-${slot.periodNumber}-${v.req.teacherId}`;
       if (teacherOccupied.has(teacherKey)) return false;
 
-      const classKey = `${slot.dayOfWeek}-${slot.periodNumber}-${v.req.classId}`;
+      const classKey = `${slot.dayOfWeek}-${slot.periodNumber}-${groupOf(v.req)}`;
       if (classOccupied.has(classKey)) return false;
 
       if (fixedBlockSet.has(`${slot.dayOfWeek}-${slot.periodNumber}`)) return false;
@@ -286,7 +289,7 @@ export const timetableSolverService = {
       }
 
       // 5. Class Subject Daily Spread & Double Period rules
-      const classSubjKey = `${v.req.classId}-${slot.dayOfWeek}-${v.req.subjectId}`;
+      const classSubjKey = `${groupOf(v.req)}-${slot.dayOfWeek}-${v.req.subjectId}`;
       const existingSubjPeriods = classDaySubjectPeriods[classSubjKey] || [];
       const pref = preferenceMap[v.req.subjectId];
       const allowDouble = pref?.allowDoublePeriods ?? false;
@@ -309,7 +312,7 @@ export const timetableSolverService = {
 
     function assign(v: TimetableVariable, slot: SolverPeriodSlot) {
       const teacherKey = `${slot.dayOfWeek}-${slot.periodNumber}-${v.req.teacherId}`;
-      const classKey = `${slot.dayOfWeek}-${slot.periodNumber}-${v.req.classId}`;
+      const classKey = `${slot.dayOfWeek}-${slot.periodNumber}-${groupOf(v.req)}`;
       teacherOccupied.add(teacherKey);
       classOccupied.add(classKey);
 
@@ -322,7 +325,7 @@ export const timetableSolverService = {
       teacherWeekCount[v.req.teacherId] = (teacherWeekCount[v.req.teacherId] || 0) + 1;
       dayLoad[slot.dayOfWeek] = (dayLoad[slot.dayOfWeek] || 0) + 1;
 
-      const classSubjKey = `${v.req.classId}-${slot.dayOfWeek}-${v.req.subjectId}`;
+      const classSubjKey = `${groupOf(v.req)}-${slot.dayOfWeek}-${v.req.subjectId}`;
       if (!classDaySubjectPeriods[classSubjKey]) classDaySubjectPeriods[classSubjKey] = [];
       classDaySubjectPeriods[classSubjKey].push(slot.periodNumber);
 
@@ -345,7 +348,7 @@ export const timetableSolverService = {
 
     function unassign(v: TimetableVariable, slot: SolverPeriodSlot) {
       const teacherKey = `${slot.dayOfWeek}-${slot.periodNumber}-${v.req.teacherId}`;
-      const classKey = `${slot.dayOfWeek}-${slot.periodNumber}-${v.req.classId}`;
+      const classKey = `${slot.dayOfWeek}-${slot.periodNumber}-${groupOf(v.req)}`;
       teacherOccupied.delete(teacherKey);
       classOccupied.delete(classKey);
 
@@ -360,7 +363,7 @@ export const timetableSolverService = {
       teacherWeekCount[v.req.teacherId] = Math.max(0, (teacherWeekCount[v.req.teacherId] || 1) - 1);
       dayLoad[slot.dayOfWeek] = Math.max(0, (dayLoad[slot.dayOfWeek] || 1) - 1);
 
-      const classSubjKey = `${v.req.classId}-${slot.dayOfWeek}-${v.req.subjectId}`;
+      const classSubjKey = `${groupOf(v.req)}-${slot.dayOfWeek}-${v.req.subjectId}`;
       classDaySubjectPeriods[classSubjKey] = (classDaySubjectPeriods[classSubjKey] || []).filter(
         (p) => p !== slot.periodNumber,
       );
@@ -464,12 +467,12 @@ export const timetableSolverService = {
     const unassigned: SolverClassRequirement[] = [];
     const assignedCounts: Record<string, number> = {};
     for (const a of finalAssignments) {
-      const key = `${a.classId}-${a.subjectId}-${a.teacherId}`;
+      const key = `${groupOf(a)}-${a.subjectId}-${a.teacherId}`;
       assignedCounts[key] = (assignedCounts[key] || 0) + 1;
     }
 
     for (const req of requirements) {
-      const key = `${req.classId}-${req.subjectId}-${req.teacherId}`;
+      const key = `${groupOf(req)}-${req.subjectId}-${req.teacherId}`;
       const count = assignedCounts[key] || 0;
       if (count < req.periodsPerWeek) {
         unassigned.push({

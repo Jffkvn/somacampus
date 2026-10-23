@@ -1,4 +1,6 @@
+import { addDays, findUnrecordedLessons, LATE_RECORDING_DAYS } from './unrecordedLessonsService';
 import { supabase } from '../../lib/supabase';
+import type { StaffIdentity } from '../auth/staffIdentity';
 import { fanOutAttendanceRecord } from '../notifications/notificationFanout';
 import { TeacherTodayViewModel, TimetableEntry, ClassResponsibility, AttendanceSession, AttendanceAuditLog } from '../../types/domain';
 import { toDayOfWeek, toHHMM, toLocalYYYYMMDD, deriveRecorderRole, selectActiveEntry } from './scheduleUtils';
@@ -14,12 +16,15 @@ const toVerif = (v: unknown): VerificationMethod =>
 
 const teacherTodayCache = new Map<string, { data: TeacherTodayViewModel; timestamp: number }>();
 
-export const teacherService = {
-  /**
-   * Fetches the teacher's daily cockpit view model.
-   * Connects to Supabase `class_teachers`, `student_attendance_sessions`, and `timetable_entries`.
-   */
-  async getTeacherToday(teacherEmailOrId: string, date: string, schoolId?: string): Promise<TeacherTodayViewModel> {
+const teacherTodayInFlight = new Map<string, Promise<TeacherTodayViewModel>>();
+
+/** Clear on sign-out/account change and after register/clock-in writes. */
+export function clearTeacherTodayCache(): void {
+  teacherTodayCache.clear();
+  teacherTodayInFlight.clear();
+}
+
+async function readTeacherToday(teacherEmailOrId: string, date: string, schoolId?: string, staffIdentity?: StaffIdentity): Promise<TeacherTodayViewModel> {
     const isMockEnv = import.meta.env.MODE === 'test' && (
       !import.meta.env.VITE_SUPABASE_URL || import.meta.env.VITE_SUPABASE_URL.includes('placeholder') ||
       import.meta.env.VITE_SUPABASE_URL.includes('mock') || teacherEmailOrId.startsWith('teacher-')
@@ -29,13 +34,11 @@ export const teacherService = {
       return { teacherId: teacherEmailOrId, teacherName: 'Mrs. Sarah Namukasa', date, dayLabel: new Date(`${date}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), clockInStatus: { isClockedIn: false }, classResponsibilities: [{ classId: '55555555-5555-5555-5555-555555555551', className: 'Stage 5 Blue', streamId: '66666666-6666-6666-6666-666666666661', streamName: 'Blue', studentCount: 24, classTeacherId: teacherEmailOrId, classTeacherName: 'Mrs. Sarah Namukasa', effectiveFrom: '2026-01-01', isCurrentUserClassTeacher: true }], schedule, activeClassIndex: 0, activeTimetableEntry: schedule[0], completedLessonIds: [], dailyEvents: [] };
     }
     if (!import.meta.env.VITE_SUPABASE_URL || import.meta.env.VITE_SUPABASE_URL.includes('placeholder')) throw new Error('The school database is not configured. Contact the school office.');
-    const cacheKey = `${schoolId ?? ''}:${teacherEmailOrId}:${date}`;
-    const cached = teacherTodayCache.get(cacheKey);
-    if (cached && Date.now() - cached.timestamp < 15_000 && process.env.NODE_ENV !== 'test') return cached.data;
 
     const isUUID = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
     let employeeId = teacherEmailOrId;
-    let teacherName = '';
+    let teacherName = staffIdentity ? [staffIdentity.firstName, staffIdentity.lastName].filter(Boolean).join(' ') : '';
+    if (staffIdentity && (staffIdentity.id !== teacherEmailOrId || staffIdentity.schoolId !== schoolId)) throw new Error('Staff identity does not match the selected school.');
     let resolvedSchool = schoolId;
     if (!isUUID(employeeId)) {
       const { data: person, error: personError } = await supabase.from('people').select('id, first_name, last_name').eq('email', teacherEmailOrId).maybeSingle();
@@ -61,35 +64,49 @@ export const teacherService = {
 
     const results = await Promise.all([
       supabase.from('class_teachers').select('id, class_id, stream_id, teacher_id, effective_from, effective_to, classes!inner(id, name, school_id), streams(id, name)').eq('teacher_id', employeeId).eq('classes.school_id', resolvedSchool).lte('effective_from', date),
-      supabase.from('timetable_entries').select('id, timetable_id, class_id, stream_id, subject_id, teacher_id, room_name, day_of_week, start_time, end_time, timetables!inner(is_active, status, school_id, terms!inner(start_date, end_date, academic_years!inner(school_id))), subjects(id,name), classes(id,name), streams(id,name), teacher:employees!timetable_entries_teacher_id_fkey(id, people(first_name,last_name))').eq('timetables.is_active', true).eq('timetables.status', 'published').eq('timetables.school_id', resolvedSchool).lte('timetables.terms.start_date', date).gte('timetables.terms.end_date', date).eq('timetables.terms.academic_years.school_id', resolvedSchool).eq('day_of_week', toDayOfWeek(date)).eq('teacher_id', employeeId).order('start_time'),
+      supabase.from('timetable_entries').select('id, timetable_id, class_id, stream_id, subject_id, teacher_id, room_name, day_of_week, start_time, end_time, created_at, timetables!inner(is_active, status, school_id, terms!inner(start_date, end_date, academic_years!inner(school_id))), subjects(id,name), classes(id,name), streams(id,name), teacher:employees!timetable_entries_teacher_id_fkey(id, people(first_name,last_name))').eq('timetables.is_active', true).eq('timetables.status', 'published').eq('timetables.school_id', resolvedSchool).eq('timetables.terms.academic_years.school_id', resolvedSchool).eq('teacher_id', employeeId).order('start_time'),
       supabase.from('teacher_attendance').select('clock_in, verification_status').eq('employee_id', employeeId).eq('school_id', resolvedSchool).eq('date', date).maybeSingle(),
       // The lesson's own day, not when it was saved: a late record of last week's lesson must not tick today's.
-      supabase.from('lessons').select('timetable_entry_id').eq('teacher_id', employeeId).eq('school_id', resolvedSchool).eq('lesson_date', date),
+      supabase.from('lessons').select('timetable_entry_id, lesson_date').eq('teacher_id', employeeId).eq('school_id', resolvedSchool).gte('lesson_date', addDays(date, -LATE_RECORDING_DAYS)).lte('lesson_date', date),
+      supabase.from('student_attendance_sessions')
+        .select('id, class_id, stream_id, recorded_by_teacher_id, recorded_at, total_students, present_count, absent_count, late_count, excused_count, recorder:employees!student_attendance_sessions_recorded_by_teacher_id_fkey(people(first_name,last_name))')
+        .eq('school_id', resolvedSchool).eq('date', date),
     ]);
     for (let i = 0; i < results.length; i++) {
       const result = results[i];
-      if (result.error) throw new Error(`${['Class assignments', 'Published timetable', 'Staff attendance', 'Lesson records'][i]} could not be loaded: ${result.error.message}`);
+      if (result.error) throw new Error(`${['Class assignments', 'Published timetable', 'Staff attendance', 'Lesson records', 'Morning register status'][i]} could not be loaded: ${result.error.message}`);
     }
     const ctRows = ((results[0].data ?? []) as any[]).filter(ct => !ct.effective_to || String(ct.effective_to).slice(0, 10) > date);
-    const timetableRows = (results[1].data ?? []) as any[];
+    const allTimetableRows = (results[1].data ?? []) as any[];
+    const one = (value: any) => Array.isArray(value) ? value[0] : value;
+    const timetableRows = allTimetableRows.filter(row => {
+      const term = one(one(row.timetables)?.terms);
+      return Number(row.day_of_week) === toDayOfWeek(date) && term?.start_date && term?.end_date
+        && term.start_date <= date && term.end_date >= date;
+    });
     const classIds = [...new Set([...ctRows.map(c => String(c.class_id)), ...timetableRows.map(t => String(t.class_id))])];
-    let enrolments: any[] = [];
-    if (classIds.length > 0) {
-      const { data, error } = await supabase.from('student_enrolments').select('student_id, class_id, stream_id, start_date, end_date').eq('school_id', resolvedSchool).in('class_id', classIds);
-      if (error) throw new Error(`Class roster counts could not be loaded: ${error.message}`);
-      enrolments = ((data ?? []) as any[]).filter(e => (!e.start_date || String(e.start_date).slice(0, 10) <= date) && (!e.end_date || String(e.end_date).slice(0, 10) >= date));
+    // Class ids are now known. Register status already ran in the first batch;
+    // RLS limits that read and only the selected teacher's exact pairs are used.
+    const enrolmentResult = classIds.length ? await supabase.from('student_enrolments')
+      .select('student_id, class_id, stream_id, start_date, end_date')
+      .eq('school_id', resolvedSchool).in('class_id', classIds) : null;
+    if (enrolmentResult?.error) throw new Error(`Class roster counts could not be loaded: ${enrolmentResult.error.message}`);
+    const enrolments = ((enrolmentResult?.data ?? []) as any[]).filter(e => (!e.start_date || String(e.start_date).slice(0, 10) <= date) && (!e.end_date || String(e.end_date).slice(0, 10) >= date));
+    const sessions = new Map<string, any>();
+    const ownPairs = new Set(ctRows.map(ct => `${ct.class_id}:${ct.stream_id ?? ''}`));
+    for (const session of (results[4].data ?? []) as any[]) {
+      const key = `${session.class_id}:${session.stream_id ?? ''}`;
+      if (!ownPairs.has(key)) continue;
+      if (sessions.has(key)) throw new Error('More than one morning register exists for this class and date.');
+      sessions.set(key, session);
     }
     const countClass = (classId: string, streamId?: string | null) => new Set(enrolments.filter(e => e.class_id === classId && (streamId == null || e.stream_id === streamId)).map(e => e.student_id)).size;
-    const one = (value: any) => Array.isArray(value) ? value[0] : value;
-    const responsibilities = await Promise.all(ctRows.map(async ct => {
+    const responsibilities = ctRows.map(ct => {
       const cls = one(ct.classes); const stream = one(ct.streams);
-      let query = supabase.from('student_attendance_sessions').select('id, recorded_by_teacher_id, recorded_at, total_students, present_count, absent_count, late_count, excused_count, recorder:employees!student_attendance_sessions_recorded_by_teacher_id_fkey(people(first_name,last_name))').eq('school_id', resolvedSchool!).eq('class_id', ct.class_id).eq('date', date);
-      query = ct.stream_id ? query.eq('stream_id', ct.stream_id) : query.is('stream_id', null);
-      const { data: session, error } = await query.maybeSingle();
-      if (error) throw new Error(`Morning register status could not be loaded: ${error.message}`);
+      const session = sessions.get(`${ct.class_id}:${ct.stream_id ?? ''}`);
       const recorder = one(one(session?.recorder)?.people);
       return { classId: ct.class_id, className: [cls?.name ?? 'Class', stream?.name].filter(Boolean).join(' '), streamId: ct.stream_id ?? undefined, streamName: stream?.name, studentCount: countClass(ct.class_id, ct.stream_id), classTeacherId: ct.teacher_id, classTeacherName: teacherName, effectiveFrom: ct.effective_from, effectiveTo: ct.effective_to ?? undefined, isCurrentUserClassTeacher: ct.teacher_id === employeeId, todayDailyAttendance: session ? { sessionId: session.id, isRecorded: true, recordedAt: session.recorded_at ? new Date(session.recorded_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : undefined, recordedByTeacherId: session.recorded_by_teacher_id, recordedByTeacherName: [recorder?.first_name, recorder?.last_name].filter(Boolean).join(' ') || undefined, isRecordedByClassTeacher: session.recorded_by_teacher_id === ct.teacher_id, recordedByRole: deriveRecorderRole(session.recorded_by_teacher_id, ct.teacher_id, [employeeId]), totalStudents: Number(session.total_students), presentCount: Number(session.present_count), absentCount: Number(session.absent_count), lateCount: Number(session.late_count), excusedCount: Number(session.excused_count) } : undefined } as ClassResponsibility;
-    }));
+    });
     const schedule = timetableRows.filter(row => Number.isInteger(Number(row.day_of_week)) && Number(row.day_of_week) >= 1 && Number(row.day_of_week) <= 7).map(row => {
       const cls = one(row.classes); const stream = one(row.streams); const person = one(one(row.teacher)?.people);
       if (!teacherName) teacherName = [person?.first_name, person?.last_name].filter(Boolean).join(' ');
@@ -99,9 +116,30 @@ export const teacherService = {
     const activeIndex = selectActiveEntry(schedule, nowTime, date === toLocalYYYYMMDD(now));
     const clockRow = results[2].data;
     const clockAt = toHHMM(clockRow?.clock_in);
-    const value: TeacherTodayViewModel = { teacherId: employeeId, teacherName: teacherName || 'Teacher', date, dayLabel: new Date(`${date}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), clockInStatus: clockAt ? { isClockedIn: true, clockedInAt: clockAt, verificationMethod: toVerif(clockRow?.verification_status) } : { isClockedIn: false }, classResponsibilities: responsibilities, schedule, activeClassIndex: activeIndex, activeTimetableEntry: activeIndex < 0 ? undefined : schedule[activeIndex], completedLessonIds: [...new Set(((results[3].data ?? []) as any[]).map(l => l.timetable_entry_id).filter(Boolean))] as string[], dailyEvents: [] };
-    teacherTodayCache.set(cacheKey, { data: value, timestamp: Date.now() });
+    const value: TeacherTodayViewModel = { teacherId: employeeId, teacherName: teacherName || 'Teacher', date, dayLabel: new Date(`${date}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }), clockInStatus: clockAt ? { isClockedIn: true, clockedInAt: clockAt, verificationMethod: toVerif(clockRow?.verification_status) } : { isClockedIn: false }, classResponsibilities: responsibilities, schedule, activeClassIndex: activeIndex, activeTimetableEntry: activeIndex < 0 ? undefined : schedule[activeIndex], unrecordedLessons: findUnrecordedLessons(allTimetableRows, results[3].data ?? [], date), completedLessonIds: [...new Set(((results[3].data ?? []) as any[]).filter(l => l.lesson_date === date).map(l => l.timetable_entry_id).filter(Boolean))] as string[], dailyEvents: [] };
     return value;
+}
+
+export const teacherService = {
+  /**
+   * Fetches the teacher's daily cockpit view model.
+   * Connects to Supabase `class_teachers`, `student_attendance_sessions`, and `timetable_entries`.
+   */
+  async getTeacherToday(teacherEmailOrId: string, date: string, schoolId?: string, staffIdentity?: StaffIdentity): Promise<TeacherTodayViewModel> {
+    const key = `${schoolId ?? ''}:${teacherEmailOrId}:${date}`;
+    const cached = teacherTodayCache.get(key);
+    if (cached && Date.now() - cached.timestamp < 15_000 && process.env.NODE_ENV !== 'test') return cached.data;
+    const existing = teacherTodayInFlight.get(key);
+    if (existing) return existing;
+    const promise = readTeacherToday(teacherEmailOrId, date, schoolId, staffIdentity).then(data => {
+      // A signed-out person's late response must not repopulate the cache.
+      if (teacherTodayInFlight.get(key) === promise) teacherTodayCache.set(key, { data, timestamp: Date.now() });
+      return data;
+    }).finally(() => {
+      if (teacherTodayInFlight.get(key) === promise) teacherTodayInFlight.delete(key);
+    });
+    teacherTodayInFlight.set(key, promise);
+    return promise;
   },
 
   /**
@@ -132,7 +170,7 @@ export const teacherService = {
     if (!session?.id || session.school_id !== params.schoolId || session.class_id !== params.classId || session.date !== params.date || session.recorded_by_teacher_id !== params.recordedByTeacherId || session.total_students !== params.records.length) {
       throw new Error('The server did not return a confirmed register. Reload before trying again.');
     }
-    teacherTodayCache.clear();
+    clearTeacherTodayCache();
     // Notifications run only after the whole register commits. Their failure cannot undo attendance.
     try {
       for (const row of params.records) {
@@ -201,7 +239,7 @@ export const teacherService = {
    * "clocked in" when the row was not written. Test/mock envs only stub.
    */
   async clockIn(teacherId: string): Promise<{ isClockedIn: boolean; clockedInAt: string; verificationMethod: 'verified_gps' | 'verified_manual' | 'flagged' }> {
-    teacherTodayCache.clear();
+    clearTeacherTodayCache();
     const now = new Date();
     const timeStr = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
     const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;

@@ -7,6 +7,8 @@ export interface StudentDirectoryRow {
   fullName: string;
   className: string;
   streamName?: string;
+  classId?: string;
+  streamId?: string | null;
   guardianPhone?: string;
   status?: string;
   medicalAlert?: string;
@@ -220,6 +222,8 @@ export const studentService = {
             : 'Unknown student',
           className: stm?.name ? `${className} ${stm.name}` : className,
           streamName: stm?.name ?? undefined,
+          classId: cls?.id ?? undefined,
+          streamId: stm?.id ?? null,
           status: st?.status ?? 'active',
         };
       });

@@ -46,8 +46,12 @@ Written 18 October 2026 for the first Cambridge KG–Y6 school. A spreadsheet pe
 
 ## 7. Our side: set up the school's own system
 
-- [ ] New Supabase project for the school (each school has its own)
+- [ ] New Supabase project for the school (each school has its own), on a paid plan:
+  - **Region: Europe** (for example West EU, Ireland), the closest Supabase offers to Uganda. It cannot be changed later.
+  - **Size: Micro or larger**, not the free plan's Nano (slower under load; the development project's memory was at 64% on 20 October 2026). Micro is about US$10 a month; a larger school, or slow pages in Supabase Reports, means Small.
+  - **Backups on.** The free plan has none. Paid plans keep daily backups for 7 days; also keep the school's own copy elsewhere (see the backups line below).
 - [ ] Apply all database migrations; deploy the `ai-teaching-assistant` and `staff-accounts` server functions
+- [ ] Run the speed proofs in `supabase/tests/` (`parent_reads_speed.sql`, `quiz_reads_speed.sql`, `pupil_attempts_and_bell_speed.sql`) against the school's project, and sign in once as a pupil and a parent on a phone to check pages open quickly. See [Database speed](architecture/database-speed.md).
 - [ ] AI keys as Supabase secrets: a long-lived OpenAI key **with a monthly spending limit** (not a test key)
 - [ ] Supabase Authentication: turn off "Allow new users to sign up"
 - [ ] Vercel: set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` to the school's project (Config, Production and Preview), then redeploy. Optional: the school's own web address

@@ -18,8 +18,9 @@
     "noFallthroughCasesInSwitch": true,
     "baseUrl": ".",
     "paths": {
-      "@/*": ["src/*"]
+      "@/*": ["src/*"],
+      "@phone/*": ["phone-app/src/*"]
     }
   },
-  "include": ["src"]
+  "include": ["src", "phone-app/src", "phone-app/test"]
 }

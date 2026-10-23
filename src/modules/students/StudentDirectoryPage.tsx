@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { studentService, StudentDirectoryRow } from './studentService';
 import { useAuth } from '../../lib/authContext';
+import { classesService } from '../classes/classesService';
 import { Card, CardContent } from '../../components/ui/Card';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { LoadingState } from '../../components/ui/LoadingState';
@@ -11,7 +12,8 @@ import { Users, Search, ArrowRight, UserPlus, Filter } from 'lucide-react';
 const PILOT_SCHOOL_ID = '22222222-2222-2222-2222-222222222222';
 
 export const StudentDirectoryPage: React.FC = () => {
-  const { role, schoolId } = useAuth();
+  const { role, schoolId, user } = useAuth();
+  const [scopeError, setScopeError] = useState<string | null>(null);
   const activeSchoolId = schoolId || PILOT_SCHOOL_ID;
 
   const [rows, setRows] = useState<StudentDirectoryRow[]>([]);
@@ -23,16 +25,30 @@ export const StudentDirectoryPage: React.FC = () => {
     async function load() {
       try {
         setIsLoading(true);
-        setRows(await studentService.getStudentDirectory(activeSchoolId));
+        setScopeError(null);
+        if (role === 'teacher') {
+          // Teachers see the pupils they teach or look after, not the whole school.
+          if (!user?.id) throw new Error('Sign in again to see your pupils.');
+          const [all, mine] = await Promise.all([
+            studentService.getStudentDirectory(activeSchoolId),
+            classesService.getMyTeachingGroups(activeSchoolId, user.id),
+          ]);
+          const groups = new Set([...mine.classTeacherOf, ...mine.teaches]);
+          const wholeClass = new Set([...groups].filter((k) => k.endsWith(':')).map((k) => k.slice(0, -1)));
+          setRows(all.filter((r) => r.classId && (wholeClass.has(r.classId) || groups.has(`${r.classId}:${r.streamId ?? ''}`))));
+        } else {
+          setRows(await studentService.getStudentDirectory(activeSchoolId));
+        }
       } catch (err) {
         console.error('Failed to load student directory', err);
         setRows([]);
+        setScopeError(err instanceof Error ? err.message : 'Your pupils could not be loaded.');
       } finally {
         setIsLoading(false);
       }
     }
     load();
-  }, [activeSchoolId]);
+  }, [activeSchoolId, role, user?.id]);
 
   // Extract unique class names for quick filtering
   const classOptions = useMemo(() => {
@@ -68,10 +84,11 @@ export const StudentDirectoryPage: React.FC = () => {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
+      {scopeError && <p role="alert" className="p-4 rounded-2xl bg-red-50 border border-red-200 text-sm text-red-700">{scopeError}</p>}
       <PageHeader
         eyebrow="Students & Learners"
-        title="Student Directory"
-        description="Enrolled learners, class assignments, and student dossiers"
+        title={role === 'teacher' ? 'My pupils' : 'Student Directory'}
+        description={role === 'teacher' ? 'Pupils in the classes you teach or look after' : 'Enrolled learners, class assignments, and student dossiers'}
         chips={<StatusPill status="info" label={`${filtered.length} learners`} />}
         actions={
           canAdmit ? (

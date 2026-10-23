@@ -1,6 +1,8 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
+import { AUTH_CLEARED_EVENT, ROLE_KNOWN_EVENT, SIGNED_IN_EVENT } from './authEvents';
+import { clearStaffIdentity, loadMyStaffRecords } from '../modules/auth/staffIdentity';
 import { UserRole, getRoleLandingRoute } from '../config/permissions';
 
 interface AuthUserContextType {
@@ -50,6 +52,34 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [schoolId, setSchoolId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
+  // The role lookup runs once per signed-in person, however many sign-in events fire
+  // (start-up, sign-in and token refreshes used to repeat it).
+  const identityRequest = useRef<{ userId: string; promise: Promise<UserRole> } | null>(null);
+  const identityVersion = useRef(0);
+  const clearIdentity = () => {
+    ++identityVersion.current;
+    identityRequest.current = null;
+    clearStaffIdentity();
+    window.dispatchEvent(new Event(AUTH_CLEARED_EVENT));
+  };
+  const resolveIdentity = (u: User): Promise<UserRole> => {
+    if (identityRequest.current?.userId !== u.id) {
+      clearIdentity();
+      const version = identityVersion.current;
+      // Let the app start loading the person's home page now, alongside the role lookup.
+      window.dispatchEvent(new CustomEvent(SIGNED_IN_EVENT, { detail: { userId: u.id, email: u.email ?? '' } }));
+      // Own employment and institutional role do not depend on one another.
+      // This preload grants nothing; only the role RPC may choose a school/role.
+      void loadMyStaffRecords(u.id).catch(() => undefined);
+      const promise = applyServerIdentity(u, version);
+      identityRequest.current = { userId: u.id, promise };
+      promise.catch(() => {
+        if (identityRequest.current?.promise === promise) identityRequest.current = null;
+      });
+    }
+    return identityRequest.current.promise;
+  };
+
   useEffect(() => {
     supabase.auth.getSession().then(async ({ data: { session } }) => {
       setSession(session);
@@ -58,22 +88,32 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // landing, route gates) must never see the fail-closed fallback role as
       // if it were the resolved one.
       if (session?.user) {
-        await applyServerIdentity(session.user);
+        await resolveIdentity(session.user);
       }
       setIsLoading(false);
     });
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange(async (_event, session) => {
+    } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session);
       setUser(session?.user ?? null);
-      if (session?.user) {
-        // INITIAL_SESSION fires alongside getSession: awaiting here too keeps
-        // isLoading true until the role is resolved (see getSession above).
-        await applyServerIdentity(session.user);
+      if (!session?.user) {
+        clearIdentity();
+        setSchoolId(null);
+        setRole(FALLBACK_ROLE);
+        setIsLoading(false);
+        return;
       }
-      setIsLoading(false);
+      // Never wait for another Supabase call inside this handler: Supabase holds its sign-in
+      // lock while the handler runs, so a call made here waits for that lock and stalls
+      // sign-in and sign-out. Run it just after instead.
+      const signedIn = session.user;
+      const version = identityVersion.current;
+      window.setTimeout(() => {
+        if (version !== identityVersion.current && identityRequest.current?.userId !== signedIn.id) return;
+        void resolveIdentity(signedIn).finally(() => setIsLoading(false));
+      }, 0);
     });
 
     return () => {
@@ -86,7 +126,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
    * user_metadata.role is display-only and MUST NOT elevate UI gates.
    * On RPC failure or empty rows: fail closed to teacher, schoolId null.
    */
-  const applyServerIdentity = async (u: User): Promise<UserRole> => {
+  const applyServerIdentity = async (u: User, version: number): Promise<UserRole> => {
     const meta = u.user_metadata || {};
     if (meta.full_name) {
       setFullName(String(meta.full_name));
@@ -97,6 +137,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     const { data, error } = await supabase.rpc('resolve_my_app_roles');
+    if (version !== identityVersion.current) return FALLBACK_ROLE;
     if (error || !Array.isArray(data) || data.length === 0) {
       if (!readDevRoleOverride()) {
         setRole(FALLBACK_ROLE);
@@ -112,6 +153,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const override = readDevRoleOverride();
     setRole(override ?? serverRole);
     setSchoolId(serverSchool);
+    window.dispatchEvent(new CustomEvent(ROLE_KNOWN_EVENT, { detail: { userId: u.id, role: serverRole, schoolId: serverSchool } }));
     return override ?? serverRole;
   };
 
@@ -125,7 +167,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return { error };
       }
       if (data.user) {
-        const resolved = await applyServerIdentity(data.user);
+        const resolved = await resolveIdentity(data.user);
         return { error: null, landingRoute: getRoleLandingRoute(resolved) };
       }
       return { error: null, landingRoute: getRoleLandingRoute(FALLBACK_ROLE) };
@@ -134,14 +176,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  /**
+   * Signing out feels instant: the app forgets the person at once and returns to sign-in,
+   * while Supabase finishes ending the session (it always removes it from this phone, even
+   * without signal). Only this device is signed out; other devices stay signed in.
+   */
   const signOut = async () => {
-    await supabase.auth.signOut();
     clearDevRoleOverride();
+    clearIdentity();
     setUser(null);
     setSession(null);
     setSchoolId(null);
     setFullName('');
     setRole(FALLBACK_ROLE);
+    await supabase.auth.signOut({ scope: 'local' });
   };
 
   const switchDevRole = (newRole: UserRole) => {

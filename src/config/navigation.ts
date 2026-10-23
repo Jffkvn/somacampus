@@ -82,7 +82,7 @@ export const NAVIGATION_CONFIG: NavGroup[] = [
       { label: 'Timetable & Teaching Policies', href: '/planning/policies', roles: ['admin', 'principal'] },
       { label: 'Timetable Builder', href: '/planning/timetable/builder', roles: ['admin', 'principal'] },
       { label: 'School Timetable', href: '/timetable', roles: ['admin', 'principal'] },
-      { label: 'Class & Streams', href: '/classes', roles: ['admin', 'principal'] },
+      { label: 'Classes', href: '/classes', roles: ['admin', 'principal'] },
     ],
   },
   {

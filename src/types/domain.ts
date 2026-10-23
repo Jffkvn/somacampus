@@ -79,6 +79,7 @@ export interface TeacherTodayViewModel {
   schedule: TimetableEntry[];
   activeClassIndex?: number;
   activeTimetableEntry?: TimetableEntry;
+  unrecordedLessons?: Array<{ entryId: string; classId: string; className: string; subjectName: string; date: string; startTime: string }>;
   completedLessonIds: string[];
   dailyEvents: Array<{
     id: string;
@@ -1533,6 +1534,19 @@ export interface TeacherOfficialSubject {
 export type TeachingAllocationStatus = 'draft' | 'reviewed' | 'approved' | 'archived';
 export type TeachingAllocationSource = 'human' | 'ai_draft';
 
+/** A year (class) a school teaches, e.g. KG 1 or Year 5. */
+export interface TeachingYear {
+  id: string;
+  name: string;
+  stageLevel: string | null;
+}
+
+/** Teacher profile: one subject ticked for one year. */
+export interface SubjectYearTick {
+  subjectId: string;
+  classId: string;
+}
+
 export interface TeachingAllocation {
   id: string;
   schoolId: string;
@@ -1577,6 +1591,8 @@ export interface StaffMemberSummary {
   contractType: string | null;
   qualification: string | null;
   officialSubjects: Array<{ id: string; subjectId: string; subjectName: string }>;
+  /** Streams (or classes) this member of staff is class teacher of today; empty or missing when none. */
+  classTeacherOf?: Array<{ classId: string; streamId: string | null; label: string }>;
 }
 
 export interface StaffDocumentItem {
@@ -1620,6 +1636,8 @@ export interface StaffDossier {
   };
   officialSubjects: TeacherOfficialSubject[];
   activeAllocations: TeachingAllocation[];
+  /** Streams (or classes without streams) this member of staff is class teacher of today. */
+  classTeacherOf: Array<{ classId: string; streamId: string | null; label: string }>;
   leaveBalances: Array<{
     leaveTypeId: string;
     leaveTypeName: string;
@@ -1665,6 +1683,8 @@ export interface HireStaffPayload {
   qualification?: string | null;
   employeeNumber?: string | null;
   subjectIds?: string[];
+  /** Teachers only: each subject ticked for each year they can teach. */
+  subjectYears?: SubjectYearTick[];
   baseSalary?: number | null;
   currency?: string;
   paymentMethod?: 'bank_transfer' | 'mobile_money' | 'cash' | 'cheque';

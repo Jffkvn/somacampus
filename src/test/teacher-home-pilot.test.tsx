@@ -4,10 +4,11 @@ import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import type { TeacherTodayViewModel } from '../types/domain';
 
 const mock = vi.hoisted(() => ({
-  auth: { user: { email: 'teacher@example.test' }, schoolId: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' as string | null },
+  auth: { user: { id: 'teacher-user', email: 'teacher@example.test' }, schoolId: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' as string | null },
   today: vi.fn(), roster: vi.fn(), save: vi.fn(), clock: vi.fn(), cockpit: vi.fn(),
 }));
 vi.mock('../lib/authContext', () => ({ useAuth: () => mock.auth }));
+vi.mock('../modules/auth/staffIdentity', () => ({ resolveMyStaffIdentity: vi.fn(async (schoolId: string) => ({ id: 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', schoolId, firstName: 'Sarah', lastName: '', teachingLevel: 'primary' })) }));
 vi.mock('../lib/useSchoolIdentity', () => ({ useSchoolIdentity: () => ({ schoolId: mock.auth.schoolId, name: 'Pilot School', status: 'verified', error: null }) }));
 vi.mock('../modules/teacher/teacherService', () => ({ teacherService: { getTeacherToday: mock.today, getClassStudents: mock.roster, recordDailyAttendance: mock.save, clockIn: mock.clock } }));
 vi.mock('../modules/learning/learningCockpitService', () => ({ learningCockpitService: { getTeacherCockpit: mock.cockpit } }));
@@ -35,7 +36,9 @@ afterEach(cleanup);
 describe('Teacher home for a physical-school pilot', () => {
   it('shows the teaching day before assessment follow-ups and uses school identity', async () => {
     renderHome();
-    const lesson = await screen.findByRole('heading', { name: /Year 3 Blue.*Science/i });
+    // Today's lessons list comes before the follow-ups lower down.
+    const lesson = await screen.findByRole('heading', { name: /Today.s lessons/i });
+    expect(await screen.findByText(/Year 3 Blue · Science/i)).toBeInTheDocument();
     const followUps = await screen.findByText(/work to mark|marking queue/i);
     expect(lesson.compareDocumentPosition(followUps) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByText('Pilot School')).toBeInTheDocument();

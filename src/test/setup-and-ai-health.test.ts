@@ -5,7 +5,7 @@ import { checkAiHealth } from '../../supabase/functions/ai-teaching-assistant/pr
 const db = vi.hoisted(() => ({ results: {} as Record<string, { data: unknown; error: unknown }> }));
 vi.mock('../lib/supabase', () => ({ supabase: { from: (table: string) => {
   const b: Record<string, unknown> = {};
-  for (const m of ['select', 'eq', 'neq', 'in', 'order', 'limit']) b[m] = () => b;
+  for (const m of ['select', 'eq', 'neq', 'in', 'is', 'order', 'limit']) b[m] = () => b;
   b.then = (ok: (v: unknown) => unknown, bad: (e: unknown) => unknown) => Promise.resolve(db.results[table] ?? { data: [], error: null }).then(ok, bad);
   return b;
 } } }));

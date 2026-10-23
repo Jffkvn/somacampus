@@ -8,12 +8,13 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./src/test/setup.ts'],
-    include: ['src/test/**/*.{test,spec}.{ts,tsx}'],
+    include: ['src/test/**/*.{test,spec}.{ts,tsx}', 'phone-app/test/**/*.{test,spec}.{ts,tsx}'],
     exclude: ['**/node_modules/**', '**/.reference_repos/**'],
   },
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
+      '@phone': path.resolve(__dirname, './phone-app/src'),
     },
   },
 });

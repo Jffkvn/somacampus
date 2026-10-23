@@ -63,6 +63,8 @@ interface OfferingOption {
 
 interface AllocPair {
   classId: string;
+  /** Null when the class has no streams (the whole class is taught). */
+  streamId: string | null;
   subjectId: string;
   className: string;
   subjectName: string;
@@ -97,6 +99,7 @@ export const QuizEditorPage: React.FC = () => {
   // A new quiz started from Homework arrives with its class, subject, hand-in date and title.
   const [title, setTitle] = useState(quizId ? '' : searchParams.get('title') ?? '');
   const [dueDate, setDueDate] = useState(quizId ? '' : searchParams.get('due') ?? '');
+  const [dueTime, setDueTime] = useState(quizId ? '' : '06:30');
   const [showMoreOptions, setShowMoreOptions] = useState(false);
   // When pupils see the right answers and explanations (owner default: straight after they finish).
   const [revealAnswers, setRevealAnswers] = useState<'after_finish' | 'after_due'>('after_finish');
@@ -170,7 +173,7 @@ export const QuizEditorPage: React.FC = () => {
         // Scope classes & subjects based on role
         if (isLeadership) {
           const [clsRes, subRes] = await Promise.all([
-            supabase.from('classes').select('id, name, stage_level').eq('school_id', schoolId).order('name'),
+            supabase.from('classes').select('id, name, stage_level').eq('school_id', schoolId).is('archived_at', null).order('name'),
             supabase.from('subjects').select('id, name').eq('school_id', schoolId).order('name'),
           ]);
           setClasses((clsRes.data ?? []) as ClassOption[]);
@@ -186,10 +189,10 @@ export const QuizEditorPage: React.FC = () => {
             const today = new Date().toISOString().slice(0, 10);
             const { data: allocRows, error: allocErr } = await supabase
               .from('teaching_allocations')
-              .select('class_id, subject_id, classes(id, name, stage_level), subjects(id, name)')
+              .select('class_id, stream_id, subject_id, classes(id, name, stage_level), subjects(id, name)')
               .eq('school_id', schoolId)
               .eq('teacher_id', empId)
-              .in('status', ['approved', 'active'])
+              .eq('status', 'approved')
               .or(`effective_from.is.null,effective_from.lte.${today}`)
               .or(`effective_to.is.null,effective_to.gte.${today}`);
 
@@ -202,6 +205,7 @@ export const QuizEditorPage: React.FC = () => {
               if (row.class_id && row.subject_id) {
                 pairs.push({
                   classId: String(row.class_id),
+                  streamId: row.stream_id ? String(row.stream_id) : null,
                   subjectId: String(row.subject_id),
                   className: String(c?.name ?? row.class_id),
                   subjectName: String(s?.name ?? row.subject_id),
@@ -255,6 +259,7 @@ export const QuizEditorPage: React.FC = () => {
           setShuffleOptions(Boolean(q.shuffleOptions));
           setReleaseResultsAt(isoToLocalDateTimeInput(q.releaseResultsAt));
           setDueDate(q.dueDate ?? '');
+          setDueTime(q.dueTime ?? '');
           setRevealAnswers(q.revealAnswers);
           setAiDrafted(q.aiDrafted);
           setAiChecked(Boolean(q.aiCheckedAt));
@@ -323,15 +328,35 @@ export const QuizEditorPage: React.FC = () => {
   }, [classId, schoolId]);
 
 
+  // Teachers only see the streams they teach this subject in; "Whole class" only when they teach every stream.
+  const streamChoice = useMemo(() => {
+    if (isLeadership) return { streams, wholeClass: true };
+    const mine = allocations.filter((a) => a.classId === classId && a.subjectId === subjectId);
+    if (mine.some((a) => a.streamId === null)) return { streams, wholeClass: true };
+    const taught = new Set(mine.map((a) => a.streamId));
+    const visible = streams.filter((st) => taught.has(st.id));
+    return { streams: visible, wholeClass: streams.length > 0 && visible.length === streams.length };
+  }, [isLeadership, allocations, classId, subjectId, streams]);
+
+  // A teacher who teaches only some streams must choose one.
+  useEffect(() => {
+    if (quizId || streamChoice.wholeClass || !subjectId) return;
+    if (!streamChoice.streams.some((st) => st.id === streamId)) {
+      setStreamId(streamChoice.streams[0]?.id ?? '');
+    }
+  }, [quizId, streamChoice, subjectId, streamId]);
+
   // Scoped subjects for selected class
   const availableSubjects = useMemo(() => {
     if (isLeadership || allocations.length === 0) {
       return subjects;
     }
     if (!classId) return [];
-    return allocations
-      .filter((a) => a.classId === classId)
-      .map((a) => ({ id: a.subjectId, name: a.subjectName }));
+    // One line per stream, so the same subject can appear more than once: list it once.
+    const unique = new Map(
+      allocations.filter((a) => a.classId === classId).map((a) => [a.subjectId, { id: a.subjectId, name: a.subjectName }]),
+    );
+    return Array.from(unique.values()).sort((a, b) => a.name.localeCompare(b.name));
   }, [isLeadership, allocations, subjects, classId]);
 
   const addQuestion = (type: QuizQuestionType) => {
@@ -506,7 +531,7 @@ export const QuizEditorPage: React.FC = () => {
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
-    const settings = { dueDate: dueDate || null, revealAnswers, aiDrafted, aiChecked: aiDrafted ? aiChecked : null };
+    const settings = { dueDate: dueDate || null, dueTime: dueTime || null, revealAnswers, aiDrafted, aiChecked: aiDrafted ? aiChecked : null };
 
     try {
       setIsSaving(true);
@@ -789,19 +814,19 @@ export const QuizEditorPage: React.FC = () => {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">
-                    Group (optional)
+                    Stream
                   </label>
                   <select
                     className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2 bg-white"
                     value={streamId}
-                    disabled={!classId || streams.length === 0}
+                    disabled={!classId || streamChoice.streams.length === 0}
                     onChange={(e) => {
                       setStreamId(e.target.value);
                       setIsDirty(true);
                     }}
                   >
-                    <option value="">Whole class</option>
-                    {streams.map((st) => (
+                    {streamChoice.wholeClass && <option value="">Whole class</option>}
+                    {streamChoice.streams.map((st) => (
                       <option key={st.id} value={st.id}>
                         {st.name}
                       </option>
@@ -840,16 +865,30 @@ export const QuizEditorPage: React.FC = () => {
 
           <div className="pt-2 border-t border-slate-100 grid gap-3 sm:grid-cols-2">
           <div>
-            <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Hand in by</label>
-            <input
-              type="date"
-              className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2"
-              value={dueDate}
-              onChange={(e) => {
-                setDueDate(e.target.value);
-                setIsDirty(true);
-              }}
-            />
+            <label htmlFor="quiz-due-date" className="block text-xs font-bold text-slate-700 uppercase mb-1">Hand in by</label>
+            <div className="flex gap-2">
+              <input
+                id="quiz-due-date"
+                type="date"
+                className="flex-1 min-w-0 text-sm border border-slate-200 rounded-xl px-3 py-2"
+                value={dueDate}
+                onChange={(e) => {
+                  setDueDate(e.target.value);
+                  setIsDirty(true);
+                }}
+              />
+              <input
+                type="time"
+                aria-label="Hand-in time"
+                className="w-32 text-sm border border-slate-200 rounded-xl px-3 py-2"
+                value={dueTime}
+                disabled={!dueDate}
+                onChange={(e) => {
+                  setDueTime(e.target.value);
+                  setIsDirty(true);
+                }}
+              />
+            </div>
           </div>
           <div>
             <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Show pupils the answers</label>
@@ -1077,20 +1116,23 @@ export const QuizEditorPage: React.FC = () => {
         </div>
 
         {questions.map((q, idx) => (
-          <Card key={idx} className="relative border-slate-200 shadow-sm">
-            <CardHeader className="py-3 bg-slate-50/70 border-b border-slate-100 flex flex-row items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="w-6 h-6 rounded-full bg-slate-900 text-white text-xs font-bold flex items-center justify-center">
+          <Card key={idx} aria-label={`Question ${idx + 1}`} className="relative border-2 border-slate-200 shadow-sm overflow-hidden">
+            <CardHeader className="py-3 bg-surface-tint border-b border-slate-200 flex flex-row flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-3">
+                <span className="w-10 h-10 rounded-xl bg-primary text-white text-lg font-extrabold flex items-center justify-center" aria-hidden="true">
                   {idx + 1}
                 </span>
-                <span className="text-xs font-bold uppercase text-slate-700 tracking-wider">
-                  {q.questionType === 'mcq'
-                    ? 'Multiple Choice'
-                    : q.questionType === 'true_false'
-                      ? 'True / False'
-                      : q.questionType === 'matching'
-                        ? 'Matching Pairs'
-                        : 'Short Answer'}
+                <span className="flex flex-col">
+                  <span className="text-base font-extrabold text-ink">Question {idx + 1} of {questions.length}</span>
+                  <span className="text-xs font-semibold text-slate-600">
+                    {q.questionType === 'mcq'
+                      ? 'Choose one answer'
+                      : q.questionType === 'true_false'
+                        ? 'True or false'
+                        : q.questionType === 'matching'
+                          ? 'Match the pairs'
+                          : 'Short answer'}
+                  </span>
                 </span>
               </div>
 
@@ -1146,11 +1188,12 @@ export const QuizEditorPage: React.FC = () => {
 
             <CardContent className="pt-4 space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">
-                  Question <span className="text-rose-500">*</span>
+                <label htmlFor={`question_prompt_${idx}`} className="block text-sm font-bold text-slate-600 mb-1">
+                  The question pupils see <span className="text-rose-600">*</span>
                 </label>
                 <textarea
-                  className="w-full text-sm border border-slate-200 rounded-xl p-3 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
+                  id={`question_prompt_${idx}`}
+                  className="w-full text-lg font-bold text-ink border border-slate-300 rounded-xl p-3 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
                   rows={2}
                   disabled={hasScoredAttempts}
                   placeholder="Enter the question or problem statement…"
@@ -1162,11 +1205,17 @@ export const QuizEditorPage: React.FC = () => {
               {/* MCQ Options */}
               {q.questionType === 'mcq' && (
                 <div className="space-y-2">
-                  <label className="block text-xs font-semibold text-slate-600">
-                    Answer choices (tick the right one)
-                  </label>
-                  {((q.options as MCQOption[]) || []).map((opt, optIdx) => (
-                    <div key={opt.id} className="flex items-center gap-2">
+                  <p className="block text-sm font-bold text-slate-600">
+                    Answers · tick the correct one
+                  </p>
+                  {((q.options as MCQOption[]) || []).map((opt, optIdx) => {
+                    const isCorrect = q.answerKey.correct_option_id === opt.id;
+                    const letter = String.fromCharCode(65 + optIdx);
+                    return (
+                    <div key={opt.id} className={`flex items-center gap-3 px-3 py-2 rounded-xl border-2 ${isCorrect ? 'border-emerald-700 bg-emerald-50' : 'border-slate-200 bg-white'}`}>
+                      <span aria-hidden="true" className={`w-9 h-9 shrink-0 rounded-lg grid place-items-center font-extrabold ${isCorrect ? 'bg-emerald-700 text-white' : 'bg-slate-100 text-ink'}`}>
+                        {letter}
+                      </span>
                       <input
                         type="radio"
                         name={`correct_mcq_${idx}`}
@@ -1177,14 +1226,16 @@ export const QuizEditorPage: React.FC = () => {
                             answerKey: { ...q.answerKey, correct_option_id: opt.id },
                           })
                         }
-                        className="w-4 h-4 text-primary focus:ring-primary cursor-pointer"
+                        className="w-5 h-5 text-primary focus:ring-primary cursor-pointer order-last"
+                        aria-label={`${letter} is the correct answer`}
                         title="Mark as correct answer"
                       />
                       <input
                         type="text"
                         disabled={hasScoredAttempts}
-                        className="flex-1 text-sm border border-slate-200 rounded-xl px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/50"
-                        placeholder={`Option ${optIdx + 1}`}
+                        aria-label={`Answer ${letter}`}
+                        className={`flex-1 min-w-0 text-base border-0 bg-transparent px-1 py-1.5 focus:outline-none focus:ring-2 focus:ring-primary/40 rounded-lg ${isCorrect ? 'font-bold' : ''}`}
+                        placeholder={`Answer ${letter}`}
                         value={opt.text}
                         onChange={(e) => {
                           const newOpts = [...(q.options as MCQOption[])];
@@ -1206,8 +1257,10 @@ export const QuizEditorPage: React.FC = () => {
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       )}
+                      {isCorrect && <span className="text-sm font-extrabold text-emerald-800 shrink-0">Correct answer</span>}
                     </div>
-                  ))}
+                    );
+                  })}
                   {!hasScoredAttempts && (
                     <Button
                       type="button"

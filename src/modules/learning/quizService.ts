@@ -1,3 +1,4 @@
+import { learnerQuizGeneration, rememberLearnerQuizzes } from './learnerQuizCache';
 /**
  * P2A-1 quiz service — bank, quizzes, attempts.
  * Submit scores via submit_learning_quiz_attempt RPC (deterministic keys).
@@ -62,6 +63,8 @@ export interface LearningQuiz {
   releaseResultsAt: string | null;
   /** Hand-in date: online quizzes are homework. */
   dueDate: string | null;
+  /** Hand-in time on the due day ("06:30"); null = end of the day. */
+  dueTime?: string | null;
   /** When pupils see the right answers and explanations. */
   revealAnswers: 'after_finish' | 'after_due';
   /** Drafted with AI: a teacher must tick that they checked it before it is published. */
@@ -71,6 +74,8 @@ export interface LearningQuiz {
   questionCount?: number;
   contextLabel?: string;
   submissionCount?: number;
+  /** Pupils the quiz is for (active in its class, or its stream). */
+  expectedCount?: number;
 }
 
 
@@ -126,6 +131,7 @@ function mapQuiz(r: any): LearningQuiz {
     allowRetakes: r.allow_retakes !== false,
     releaseResultsAt: r.release_results_at ?? null,
     dueDate: r.due_date ?? null,
+    dueTime: r.due_time ? String(r.due_time).slice(0, 5) : null,
     revealAnswers: r.reveal_answers === 'after_due' ? 'after_due' : 'after_finish',
     aiDrafted: Boolean(r.ai_drafted),
     aiCheckedAt: r.ai_checked_at ?? null,
@@ -377,7 +383,7 @@ export const quizService = {
    */
   async getQuizWithQuestions(
     quizId: string,
-    opts: { includeAnswerKey?: boolean } = {},
+    opts: { includeAnswerKey?: boolean; schoolId?: string; cachedQuiz?: LearningQuiz } = {},
   ): Promise<{
     quiz: LearningQuiz;
     items: Array<{ question: QuizQuestion; marks: number; sortOrder: number }>;
@@ -388,23 +394,22 @@ export const quizService = {
       return this.getStaffQuizDetails(quizId);
     }
 
-    const { data: quizRow, error } = await supabase
-      .from('learning_quizzes')
-      .select('*')
-      .eq('id', quizId)
-      .maybeSingle();
+    const knownQuiz = opts.cachedQuiz?.id === quizId && opts.schoolId && opts.cachedQuiz.schoolId === opts.schoolId ? opts.cachedQuiz : undefined;
+    const [quizResult, itemResult] = await Promise.all([
+      knownQuiz ? Promise.resolve({ data: knownQuiz, error: null })
+        : supabase.from('learning_quizzes').select('*').eq('id', quizId).maybeSingle(),
+      supabase.from('learning_quiz_items')
+        .select('question_id, marks, sort_order, question:learning_quiz_questions(id, question_type, prompt, options, default_marks)')
+        .eq('quiz_id', quizId).order('sort_order', { ascending: true }),
+    ]);
+    const { data: quizRow, error } = quizResult;
     if (error) throw new Error(`quiz.getQuiz: ${error.message}`);
     if (!quizRow) return null;
-
-    const { data: itemRows, error: itemErr } = await supabase
-      .from('learning_quiz_items')
-      .select(`question_id, marks, sort_order, question:learning_quiz_questions(id, question_type, prompt, options, default_marks)`)
-      .eq('quiz_id', quizId)
-      .order('sort_order', { ascending: true });
+    const { data: itemRows, error: itemErr } = itemResult;
     if (itemErr) throw new Error(`quiz.getQuiz(items): ${itemErr.message}`);
 
     return {
-      quiz: mapQuiz(quizRow),
+      quiz: knownQuiz ?? mapQuiz(quizRow),
       items: ((itemRows ?? []) as any[])
         .filter((r) => r.question)
         .map((r) => ({
@@ -446,50 +451,44 @@ export const quizService = {
   async listTeacherQuizzes(schoolId: string, employeeId?: string | null): Promise<LearningQuiz[]> {
     if (isMockEnv()) return [];
 
-    let allocatedClassSubjectPairs: Set<string> | null = null;
-    let allocatedOfferingIds: Set<string> | null = null;
-
-    if (employeeId) {
-      const today = new Date().toISOString().slice(0, 10);
-      const [allocRes, offRes] = await Promise.all([
-        supabase
-          .from('teaching_allocations')
-          .select('class_id, subject_id')
-          .eq('school_id', schoolId)
-          .eq('teacher_id', employeeId)
+    const today = new Date().toISOString().slice(0, 10);
+    // These reads need the school/employee, not each other's results. All remain
+    // authenticated RLS reads; the client filter is not an authorization grant.
+    const [quizResult, scope, enrolResult] = await Promise.all([
+      supabase.from('learning_quizzes')
+        .select(`*, classes(name), streams(name), subjects(name), online_offerings(title),
+          items:learning_quiz_items(marks), attempts:learning_quiz_attempts(id, state)`)
+        .eq('school_id', schoolId).order('created_at', { ascending: false }),
+      employeeId ? Promise.all([
+        supabase.from('teaching_allocations').select('class_id, subject_id')
+          .eq('school_id', schoolId).eq('teacher_id', employeeId)
           .in('status', ['active', 'approved'])
           .or(`effective_from.is.null,effective_from.lte.${today}`)
           .or(`effective_to.is.null,effective_to.gte.${today}`),
-        supabase
-          .from('online_offerings')
-          .select('id')
-          .eq('school_id', schoolId)
-          .eq('instructor_employee_id', employeeId),
-      ]);
-
-      if (!allocRes.error && allocRes.data) {
-        allocatedClassSubjectPairs = new Set(
-          allocRes.data.map((a: any) => `${a.class_id}::${a.subject_id}`),
-        );
-      }
-      if (!offRes.error && offRes.data) {
-        allocatedOfferingIds = new Set(offRes.data.map((o: any) => o.id));
-      }
-    }
-
-    const { data, error } = await supabase
-      .from('learning_quizzes')
-      .select(`
-        *,
-        classes(name),
-        subjects(name),
-        online_offerings(title),
-        items:learning_quiz_items(marks),
-        attempts:learning_quiz_attempts(id, state)
-      `)
-      .eq('school_id', schoolId)
-      .order('created_at', { ascending: false });
+        // online_offerings has no instructor_employee_id. Use the same two
+        // relationships as is_teacher_authorized_for_quiz_context on the server.
+        supabase.from('online_teaching_assignments')
+          .select('offering_id, engagement:online_teacher_engagements!inner(employee_id, status)')
+          .eq('school_id', schoolId).eq('engagement.employee_id', employeeId)
+          .eq('status', 'active').eq('engagement.status', 'active'),
+        supabase.from('online_sessions').select('offering_id')
+          .eq('school_id', schoolId).eq('teacher_id', employeeId),
+      ]) : null,
+      // Who each quiz is for, so the list can say "17 of 20 done".
+      supabase.from('student_enrolments').select('class_id, stream_id')
+        .eq('school_id', schoolId).eq('status', 'active'),
+    ]);
+    const { data, error } = quizResult;
     if (error) throw new Error(`quiz.listTeacherQuizzes: ${error.message}`);
+    for (const result of scope ?? []) {
+      if (result.error) throw new Error(`quiz.listTeacherQuizzes(context): ${result.error.message}`);
+    }
+    if (enrolResult.error) throw new Error(`quiz.listTeacherQuizzes(pupils): ${enrolResult.error.message}`);
+    const enrolments = (enrolResult.data ?? []) as Array<{ class_id: string; stream_id: string | null }>;
+    const allocatedClassSubjectPairs = scope
+      ? new Set((scope[0].data ?? []).map((a: any) => `${a.class_id}::${a.subject_id}`)) : null;
+    const allocatedOfferingIds = scope
+      ? new Set([...(scope[1].data ?? []), ...(scope[2].data ?? [])].map((o: any) => o.offering_id).filter(Boolean)) : null;
 
     let rows = (data ?? []) as any[];
     if (allocatedClassSubjectPairs) {
@@ -511,9 +510,11 @@ export const quizService = {
       const className = Array.isArray(r.classes) ? r.classes[0]?.name : r.classes?.name;
       const subjectName = Array.isArray(r.subjects) ? r.subjects[0]?.name : r.subjects?.name;
       const offeringName = Array.isArray(r.online_offerings) ? r.online_offerings[0]?.title : r.online_offerings?.title;
+      const streamName = Array.isArray(r.streams) ? r.streams[0]?.name : r.streams?.name;
+      const place = [className, streamName].filter(Boolean).join(' ');
       let contextLabel = 'General';
       if (className && subjectName) {
-        contextLabel = `${className} • ${subjectName}`;
+        contextLabel = `${place} • ${subjectName}`;
       } else if (className) {
         contextLabel = className;
       } else if (offeringName) {
@@ -530,6 +531,9 @@ export const quizService = {
         totalMarks,
         questionCount,
         submissionCount: scoredAttempts,
+        expectedCount: r.class_id
+          ? enrolments.filter((e) => e.class_id === r.class_id && (!r.stream_id || e.stream_id === r.stream_id)).length
+          : undefined,
       };
     });
   },
@@ -546,32 +550,42 @@ export const quizService = {
     attempt?: QuizAttempt | null;
   }>> {
     if (isMockEnv()) return [];
-    const { data: quizzes, error } = await supabase
-      .from('learning_quizzes')
-      .select(`
+    const version = learnerQuizGeneration();
+    // The quiz list, the pupil's attempts and their released marks load at the same time
+    // (one wait instead of two on a phone). Attempts and marks are the pupil's own.
+    const [quizRes, atts, res] = await Promise.all([
+      supabase
+        .from('learning_quizzes')
+        .select(`
         *,
         classes(name),
         subjects(name),
         online_offerings(title),
         items:learning_quiz_items(marks)
       `)
-      .eq('school_id', schoolId)
-      .eq('is_published', true)
-      .order('created_at', { ascending: false });
-    if (error) throw new Error(`quiz.listLearnerQuizzes: ${error.message}`);
-
-    const quizIds = (quizzes ?? []).map((q: any) => q.id);
-    let studentAttempts: any[] = [];
-    if (quizIds.length > 0) {
-      const { data: atts, error: attErr } = await supabase
+        .eq('school_id', schoolId)
+        .eq('is_published', true)
+        .order('created_at', { ascending: false }),
+      // No saved answers here: lists only need each attempt's state; the quiz screen loads
+      // the answers of the attempt it opens.
+      supabase
         .from('learning_quiz_attempts')
-        .select('id, quiz_id, student_id, attempt_no, state, answers, expires_at, started_at, submitted_at')
-        .in('quiz_id', quizIds)
+        .select('id, quiz_id, student_id, attempt_no, state, expires_at, started_at, submitted_at')
         .eq('student_id', studentId)
-        .order('attempt_no', { ascending: false });
-      if (attErr) throw new Error(`quiz.listLearnerQuizzes(attempts): ${attErr.message}`);
-      studentAttempts = atts ?? [];
-    }
+        .order('attempt_no', { ascending: false }),
+      supabase
+        .from('learning_results')
+        .select('id, quiz_id, attempt_id, score, max_score, created_at')
+        .eq('student_id', studentId)
+        .order('created_at', { ascending: false }),
+    ]);
+    if (quizRes.error) throw new Error(`quiz.listLearnerQuizzes: ${quizRes.error.message}`);
+    if (atts.error) throw new Error(`quiz.listLearnerQuizzes(attempts): ${atts.error.message}`);
+    if (res.error) throw new Error(`quiz.listLearnerQuizzes(results): ${res.error.message}`);
+    const quizzes = quizRes.data;
+    const quizIdSet = new Set((quizzes ?? []).map((q: any) => q.id));
+    const studentAttempts: any[] = (atts.data ?? []).filter((a: any) => quizIdSet.has(a.quiz_id));
+    const releasedResults: any[] = (res.data ?? []).filter((r: any) => quizIdSet.has(r.quiz_id));
     const attemptByQuizId = new Map<string, any>();
     for (const a of studentAttempts) {
       if (!attemptByQuizId.has(a.quiz_id)) {
@@ -579,17 +593,6 @@ export const quizService = {
       }
     }
 
-    let releasedResults: any[] = [];
-    if (quizIds.length > 0) {
-      const { data: resData, error: resErr } = await supabase
-        .from('learning_results')
-        .select('id, quiz_id, attempt_id, score, max_score, created_at')
-        .in('quiz_id', quizIds)
-        .eq('student_id', studentId)
-        .order('created_at', { ascending: false });
-      if (resErr) throw new Error(`quiz.listLearnerQuizzes(results): ${resErr.message}`);
-      releasedResults = resData ?? [];
-    }
     const resultByAttemptId = new Map<string, any>();
     const resultByQuizId = new Map<string, any>();
     for (const r of releasedResults) {
@@ -601,7 +604,7 @@ export const quizService = {
       }
     }
 
-    return (quizzes ?? []).map((r: any) => {
+    const list = (quizzes ?? []).map((r: any) => {
       const q = mapQuiz(r);
       const className = Array.isArray(r.classes) ? r.classes[0]?.name : r.classes?.name;
       const subjectName = Array.isArray(r.subjects) ? r.subjects[0]?.name : r.subjects?.name;
@@ -639,6 +642,8 @@ export const quizService = {
         attempt: rawAttempt,
       };
     });
+    rememberLearnerQuizzes(schoolId, studentId, list.map(item => item.quiz), version);
+    return list;
   },
 
   /** Publish an existing quiz via server validation RPC. */
@@ -646,10 +651,11 @@ export const quizService = {
    * Hand-in date, when pupils see the answers, and the AI check (a teacher of the class and
    * subject, or leadership). An AI-drafted quiz cannot be published until aiChecked is true.
    */
-  async setHomeworkSettings(quizId: string, s: { dueDate: string | null; revealAnswers: 'after_finish' | 'after_due'; aiDrafted: boolean; aiChecked: boolean | null }): Promise<void> {
+  async setHomeworkSettings(quizId: string, s: { dueDate: string | null; dueTime?: string | null; revealAnswers: 'after_finish' | 'after_due'; aiDrafted: boolean; aiChecked: boolean | null }): Promise<void> {
     if (isMockEnv()) return;
     const { error } = await supabase.rpc('set_learning_quiz_homework_settings', {
       p_quiz_id: quizId, p_due_date: s.dueDate, p_reveal_answers: s.revealAnswers, p_ai_drafted: s.aiDrafted, p_ai_checked: s.aiChecked,
+      p_due_time: s.dueDate && s.dueTime ? s.dueTime : null,
     });
     if (error) throw new Error(`The quiz settings could not be saved: ${error.message}`);
   },

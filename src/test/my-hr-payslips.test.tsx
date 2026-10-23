@@ -1,3 +1,4 @@
+import { clearSchoolIdentityReads } from '../lib/schoolIdentityRead';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -96,6 +97,7 @@ vi.mock('../modules/hr/hrService', async (importOriginal) => {
 
 describe('R1 Integration: Employee My Payslips verified identity & print gate', () => {
   beforeEach(() => {
+    clearSchoolIdentityReads(); // Each test represents a fresh authenticated session.
     vi.clearAllMocks();
     mockAuthState.schoolId = 'school-1';
     mockGetMyPayslips.mockImplementation(async () => [realisticPayslip]);

@@ -41,7 +41,7 @@ export const AdmissionsQueuePage: React.FC = () => {
       setLoadError(null);
       const [apps, clsRes, strmRes] = await Promise.all([
         admissionService.listApplications(effectiveSchoolId),
-        supabase.from('classes').select('id, name').eq('school_id', effectiveSchoolId).order('name'),
+        supabase.from('classes').select('id, name').eq('school_id', effectiveSchoolId).is('archived_at', null).order('name'),
         supabase.from('streams').select('id, class_id, name').order('name'),
       ]);
       setRows(apps);

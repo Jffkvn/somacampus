@@ -1,3 +1,4 @@
+import { clearSchoolIdentityReads } from '../lib/schoolIdentityRead';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import { renderHook, act } from '@testing-library/react';
@@ -59,6 +60,7 @@ const sampleItem: SchoolPayrollItem = {
 
 describe('R1: Payslip Letterhead & Official Printing Binding', () => {
   beforeEach(() => {
+    clearSchoolIdentityReads(); // Each test represents a fresh authenticated session.
     vi.clearAllMocks();
     mockAuthState.schoolId = null;
   });

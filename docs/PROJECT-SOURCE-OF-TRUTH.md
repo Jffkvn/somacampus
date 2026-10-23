@@ -30,6 +30,7 @@ The local archive includes credentials, raw captures and legacy live-test script
 | Need | Location |
 |---|---|
 | Product and engineering rules | [AGENTS.md](../AGENTS.md) |
+| Database speed, measuring a slow page, and each school's database size, region and backups | [Database speed](architecture/database-speed.md) |
 | Learning charter and phased status | [Charter](plans/2026-09-22-digital-learning-spine.md), [STATUS](plans/2026-09-22-digital-learning-spine-STATUS.md) |
 | Security remediation record | [GPT6 remediation](verification/qa-e2e/GPT6-SECURITY-REMEDIATION.md) |
 | Phase A final corrections | [Correction record](verification/preview-workflows/phase-a/phase-a-final-corrections.md) |
