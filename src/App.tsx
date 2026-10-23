@@ -66,6 +66,12 @@ const PhonePupilHome = lazyPage(() => import('@phone/screens/PupilScreens'), 'Pu
 const PhonePupilMarks = lazyPage(() => import('@phone/screens/PupilScreens'), 'PupilMarks');
 const PhoneMePage = lazyPage(() => import('@phone/screens/MePage'), 'MePage');
 const PhoneQuiz = lazyPage(() => import('@phone/screens/QuizScreen'), 'QuizScreen');
+const PhoneTeacherToday = lazyPage(() => import('@phone/screens/TeacherToday'), 'TeacherToday');
+const PhoneRegister = lazyPage(() => import('@phone/screens/RegisterScreen'), 'RegisterScreen');
+const PhoneRecordLesson = lazyPage(() => import('@phone/screens/RecordLesson'), 'RecordLesson');
+const PhoneTeacherHomework = lazyPage(() => import('@phone/screens/TeacherHomework'), 'TeacherHomework');
+const PhoneHeadToday = lazyPage(() => import('@phone/screens/HeadToday'), 'HeadToday');
+const PhoneWaiting = lazyPage(() => import('@phone/screens/WaitingScreen'), 'WaitingScreen');
 const ParentHomePage = lazyPage(() => import('./modules/parent/ParentHomePage'), 'ParentHomePage');
 const StudentOnlineHomePage = lazyPage(() => import('./modules/online/StudentOnlineHomePage'), 'StudentOnlineHomePage');
 const StudentQuizPage = lazyPage(() => import('./modules/learning/StudentQuizPage'), 'StudentQuizPage');
@@ -401,10 +407,12 @@ const appRouter = createBrowserRouter(createRoutesFromElements(
             <Route index element={<RoleLanding />} />
 
             {/* Core Phase 1 Established Domains */}
-            <Route path="teacher/today" element={<TeacherTodayPage />} />
+            <Route path="teacher/today" element={<PhoneOr phone={<PhoneTeacherToday />} desktop={<TeacherTodayPage />} onlyFor={['teacher']} />} />
+            <Route path="teacher/register" element={<RequireAccess path="/teacher/today"><PhoneOr phone={<PhoneRegister />} desktop={<Navigate to="/teacher/today" replace />} /></RequireAccess>} />
+            <Route path="waiting" element={<RequireAccess path="/administration/hr/approvals"><PhoneOr phone={<PhoneWaiting />} desktop={<Navigate to="/administration/hr/approvals" replace />} /></RequireAccess>} />
             <Route path="account/password" element={<ChangePasswordPage />} />
             <Route path="teacher/week" element={<RequireAccess path="/teacher/week"><TeacherWeekPage /></RequireAccess>} />
-            <Route path="dashboard/school" element={<RequireAccess path="/dashboard/school"><SchoolDashboardPage /></RequireAccess>} />
+            <Route path="dashboard/school" element={<RequireAccess path="/dashboard/school"><PhoneOr phone={<PhoneHeadToday />} desktop={<SchoolDashboardPage />} /></RequireAccess>} />
             <Route path="school-reports" element={<RequireAccess path="/school-reports"><SchoolReportsTodayPage /></RequireAccess>} />
             <Route path="school-reports/money" element={<RequireAccess path="/school-reports/money"><MoneyReportPage /></RequireAccess>} />
             <Route path="school-reports/results" element={<RequireAccess path="/school-reports/results"><ResultsReportPage /></RequireAccess>} />
@@ -428,7 +436,7 @@ const appRouter = createBrowserRouter(createRoutesFromElements(
           <Route path="teaching/lessons" element={<RequireAccess path="/teaching/lessons"><LiveLessonsMonitorPage /></RequireAccess>} />
           <Route
             path="teaching/classes/:classId/lessons/:lessonId"
-            element={<LessonCockpitPage />}
+            element={<PhoneOr phone={<PhoneRecordLesson />} desktop={<LessonCockpitPage />} onlyFor={['teacher']} />}
           />
           <Route
             path="teaching/classes/:classId/attendance"
@@ -438,7 +446,7 @@ const appRouter = createBrowserRouter(createRoutesFromElements(
             path="attendance/morning"
             element={<BulkAttendanceRegisterPage />}
           />
-          <Route path="teaching/assignments" element={<AssignmentsListPage />} />
+          <Route path="teaching/assignments" element={<PhoneOr phone={<PhoneTeacherHomework />} desktop={<AssignmentsListPage />} onlyFor={['teacher']} />} />
           <Route path="teaching/assignments/new" element={<AssignmentCreatePage />} />
           <Route path="teaching/assignments/:assignmentId" element={<AssignmentReviewPage />} />
           {/* Phase 9C Task 1: teacher online day + session cockpit. RequireAccess

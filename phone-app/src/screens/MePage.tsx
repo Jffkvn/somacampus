@@ -8,6 +8,9 @@ import { PopupsSwitch } from '../PopupsCard';
 import { stopPopupsBeforeSignOut } from '../popups';
 import { clearFamilyData, selectChild, useChildren } from '../family';
 import { PageTitle, Panel, Section, childColour } from '../ui';
+import { clearOutboxFor, outboxFor } from '../outbox';
+import { forgetStaffDay } from '../staffDay';
+import { AllMenus, WaitingToSend } from './StaffMeParts';
 
 const ROLE_TEXT: Record<string, string> = {
   parent: 'Parent',
@@ -23,6 +26,7 @@ export const MePage: React.FC = () => {
   const { user, fullName, role, schoolId, signOut } = useAuth();
   const navigate = useNavigate();
   const kids = useChildren(role === 'parent' ? schoolId : null);
+  const staff = role !== 'parent' && role !== 'student';
   const initials = (fullName || '?')
     .split(/\s+/)
     .filter((w) => !/^(mr|mrs|ms|miss|dr)\.?$/i.test(w))
@@ -33,10 +37,14 @@ export const MePage: React.FC = () => {
   const [signingOut, setSigningOut] = useState(false);
   const handleSignOut = async () => {
     if (signingOut) return;
+    const left = outboxFor(user?.id).length;
+    if (left > 0 && !window.confirm(`${left === 1 ? '1 thing is' : `${left} things are`} not sent yet. Signing out removes ${left === 1 ? 'it' : 'them'} from this phone. Sign out anyway?`)) return;
     setSigningOut(true);
     // A shared phone: whoever signs in next must not get this person's pop-ups.
     await stopPopupsBeforeSignOut();
     clearFamilyData();
+    if (user?.id) clearOutboxFor(user.id);
+    forgetStaffDay();
     void signOut();
     navigate('/login', { replace: true });
   };
@@ -80,6 +88,8 @@ export const MePage: React.FC = () => {
         </Section>
       )}
 
+      {staff && user?.id && <WaitingToSend userId={user.id} />}
+
       <Panel className="divide-y divide-line/60 py-1">
         <PopupsSwitch />
         <Link to="/notifications/preferences" className="phone-press flex items-center gap-3 py-3">
@@ -107,6 +117,8 @@ export const MePage: React.FC = () => {
           </Link>
         )}
       </Panel>
+
+      {staff && <AllMenus role={role} />}
 
       <InstallCard />
 
