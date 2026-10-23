@@ -102,6 +102,7 @@ export const ROUTE_ROLE_ALLOWLIST: Array<{ prefix: string; roles: UserRole[] }> 
   { prefix: '/payroll', roles: ['bursar', 'admin', 'principal'] },
   { prefix: '/dashboard/school', roles: ['principal', 'admin'] },
   { prefix: '/school-reports', roles: ['principal', 'admin'] },
+  { prefix: '/school-reports/money', roles: ['principal', 'admin', 'bursar'] },
   { prefix: '/admin/overview', roles: ['admin'] },
   { prefix: '/administration/inventory', roles: ['admin', 'principal'] },
   // Teacher supply-request surface: request-only (form + own-requests list).

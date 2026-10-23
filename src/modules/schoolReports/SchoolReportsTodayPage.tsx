@@ -87,7 +87,7 @@ export const SchoolReportsTodayPage: React.FC = () => {
         <BigNumber label="Pupils in today" value={pct(report.attendanceToday)} to="/school-reports/attendance"
           note={report.attendanceToday == null ? { text: 'No registers yet today', tone: 'plain' } : withNote(changeWords(report.attendanceToday, report.attendanceSameDayLastWeek), `last ${new Date(`${report.today}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long' })}`)} />
         {report.feesThisWeek != null && (
-          <BigNumber label="Fees received this week" value={`UGX ${moneyShort(report.feesThisWeek)}`} to="/fees"
+          <BigNumber label="Fees received this week" value={`UGX ${moneyShort(report.feesThisWeek)}`} to="/school-reports/money"
             note={withNote(changeWords(report.feesThisWeek, report.feesLastWeek, 'money'), 'last week')} />
         )}
         <BigNumber label="Lessons recorded this week" value={pct(lessonsNow)}

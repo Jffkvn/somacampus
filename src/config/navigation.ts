@@ -55,6 +55,13 @@ export const NAVIGATION_CONFIG: NavGroup[] = [
     roles: ['principal', 'admin'],
   },
   {
+    id: 'money_report',
+    label: 'Money Report',
+    icon: BarChart3,
+    href: '/school-reports/money',
+    roles: ['bursar'],
+  },
+  {
     id: 'teaching',
     label: 'Teaching',
     icon: BookOpen,

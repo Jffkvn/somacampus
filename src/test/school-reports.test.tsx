@@ -12,6 +12,7 @@ vi.mock('../lib/useSchoolIdentity', () => ({ useSchoolIdentity: () => ({ name: '
 
 import { SchoolReportsTodayPage, attentionRows } from '../modules/schoolReports/SchoolReportsTodayPage';
 import { AttendanceReportPage } from '../modules/schoolReports/AttendanceReportPage';
+import { MoneyReportPage } from '../modules/schoolReports/MoneyReportPage';
 
 const today: TodayReport = {
   today: '2026-10-23',
@@ -38,6 +39,18 @@ describe('school reports access', () => {
       expect(canAccessPath(role, '/school-reports')).toBe(false);
       expect(canAccessPath(role, '/school-reports/attendance')).toBe(false);
     }
+  });
+
+  it('the bursar opens the money report and nothing else in reports', () => {
+    expect(canAccessPath('bursar', '/school-reports/money')).toBe(true);
+    expect(canAccessPath('principal', '/school-reports/money')).toBe(true);
+    expect(canAccessPath('admin', '/school-reports/money')).toBe(true);
+    for (const role of ['teacher', 'parent', 'student'] as const) {
+      expect(canAccessPath(role, '/school-reports/money')).toBe(false);
+    }
+    const item = NAVIGATION_CONFIG.find((n) => n.id === 'money_report');
+    expect(item?.href).toBe('/school-reports/money');
+    expect(item?.roles).toEqual(['bursar']);
   });
 
   it('the Reports menu item is for the principal and admin only', () => {
@@ -103,5 +116,35 @@ describe('report screens', () => {
     expect(screen.getByText('7 days · 18%')).toBeTruthy();
     const labels = screen.getAllByText(/^(Year 1|Year 3 Green)$/).map((n) => n.textContent);
     expect(labels).toEqual(['Year 3 Green', 'Year 1']);
+  });
+
+  it('Money shows the term, the classes and who owes in the class that owes most', async () => {
+    rpc.mockResolvedValue({
+      data: {
+        term: { id: 't1', name: 'Term 1', start: '2026-09-01', end: '2026-12-18' },
+        terms: [{ id: 't1', name: '2026 · Term 1' }],
+        pupils: 13, expected: 14_000_000, received: 4_200_000, owed: 9_800_000, pupilsOwing: 2,
+        rate: 30, previousRate: null, notMatched: 0,
+        byClass: [
+          { classId: 'a', streamId: null, label: 'Year 1', pupils: 10, expected: 10_000_000, received: 4_000_000, owed: 6_000_000, rate: 40 },
+          { classId: 'b', streamId: 's', label: 'KG 2 Blue', pupils: 3, expected: 4_000_000, received: 200_000, owed: 3_800_000, rate: 5 },
+        ],
+        owing: [
+          { studentId: 'p1', name: 'Patience Achan', classId: 'a', streamId: null, class: 'Year 1', owed: 6_000_000 },
+          { studentId: 'p2', name: 'Hope Namirembe', classId: 'b', streamId: 's', class: 'KG 2 Blue', owed: 3_800_000 },
+        ],
+        spending: { payroll: 10_000_000, expenses: 1_000_000, receivedMinusSpent: -6_800_000 },
+      },
+      error: null,
+    });
+    render(<MemoryRouter><MoneyReportPage /></MemoryRouter>);
+    expect(await screen.findByText('Money · Term 1')).toBeTruthy();
+    expect(screen.getByText('UGX 14M')).toBeTruthy();
+    expect(screen.getByText('Who owes · Year 1')).toBeTruthy();
+    expect(screen.getByText('Patience Achan')).toBeTruthy();
+    expect(screen.queryByText('Hope Namirembe')).toBeNull();
+    expect(screen.getByText('UGX -6.8M')).toBeTruthy();
+    screen.getByRole('button', { name: 'KG 2 Blue' }).click();
+    expect(await screen.findByText('Hope Namirembe')).toBeTruthy();
   });
 });

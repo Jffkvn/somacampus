@@ -1,9 +1,12 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { AlertCircle, Download, Printer } from 'lucide-react';
+import { useAuth } from '../../lib/authContext';
+import { canAccessPath } from '../../lib/teacherPrivacy';
 
 export const REPORT_TABS: Array<{ label: string; to: string }> = [
   { label: 'Today', to: '/school-reports' },
+  { label: 'Money', to: '/school-reports/money' },
   { label: 'Attendance', to: '/school-reports/attendance' },
 ];
 
@@ -15,6 +18,8 @@ export const ReportFrame: React.FC<{
   children: React.ReactNode;
 }> = ({ title, subtitle, onDownload, children }) => {
   const { pathname } = useLocation();
+  const { role } = useAuth();
+  const tabs = REPORT_TABS.filter((t) => role && canAccessPath(role, t.to));
   return (
     <div className="max-w-6xl mx-auto space-y-6 animate-in fade-in duration-300 print:space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -35,7 +40,7 @@ export const ReportFrame: React.FC<{
         </div>
       </div>
       <nav aria-label="Reports" className="flex flex-wrap gap-2 print:hidden">
-        {REPORT_TABS.map((t) => {
+        {tabs.length > 1 && tabs.map((t) => {
           const on = pathname === t.to;
           return (
             <Link key={t.to} to={t.to} aria-current={on ? 'page' : undefined}

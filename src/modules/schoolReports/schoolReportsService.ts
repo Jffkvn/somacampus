@@ -27,6 +27,25 @@ export interface AttendanceReport {
   oftenAbsent: Array<{ studentId: string; name: string; class: string; absentDays: number; recordedDays: number; absentPct: number }>;
 }
 
+export interface MoneyClassRow { classId: string | null; streamId: string | null; label: string; pupils: number; expected: number; received: number; owed: number; rate: number | null }
+
+/** Fees for one term (report_money). Finance access only; SomaCampus records what the school received. */
+export interface MoneyReport {
+  term: { id: string; name: string; start: string; end: string } | null;
+  terms: Array<{ id: string; name: string }>;
+  pupils: number;
+  expected: number;
+  received: number;
+  owed: number;
+  pupilsOwing: number;
+  rate: number | null;
+  previousRate: number | null;
+  notMatched: number;
+  byClass: MoneyClassRow[];
+  owing: Array<{ studentId: string; name: string; classId: string | null; streamId: string | null; class: string; owed: number }>;
+  spending: { payroll: number; expenses: number; receivedMinusSpent: number };
+}
+
 const num = (v: unknown): number | null => (v == null ? null : Number(v));
 
 export const schoolReportsService = {
@@ -47,6 +66,25 @@ export const schoolReportsService = {
       lowStock: (j.lowStock ?? []).map((s: any) => ({ name: s.name, left: Number(s.left), unit: s.unit ?? null })),
       waitingApproval: { leave: Number(j.waitingApproval?.leave ?? 0), supplies: Number(j.waitingApproval?.supplies ?? 0) },
       week: (j.week ?? []).map((d: any) => ({ day: d.day, rate: num(d.rate) })),
+    };
+  },
+
+  async getMoney(schoolId: string, termId?: string): Promise<MoneyReport> {
+    const { data, error } = await supabase.rpc('report_money', { p_school_id: schoolId, p_term_id: termId ?? null });
+    if (error) throw new Error(error.message);
+    const j = (data ?? {}) as any;
+    const n = (v: unknown) => Number(v ?? 0);
+    return {
+      term: j.term ?? null,
+      terms: j.terms ?? [],
+      pupils: n(j.pupils), expected: n(j.expected), received: n(j.received), owed: n(j.owed), pupilsOwing: n(j.pupilsOwing),
+      rate: num(j.rate), previousRate: num(j.previousRate), notMatched: n(j.notMatched),
+      byClass: (j.byClass ?? []).map((c: any) => ({
+        classId: c.classId ?? null, streamId: c.streamId ?? null, label: c.label, pupils: n(c.pupils),
+        expected: n(c.expected), received: n(c.received), owed: n(c.owed), rate: num(c.rate),
+      })),
+      owing: (j.owing ?? []).map((o: any) => ({ studentId: o.studentId, name: o.name, classId: o.classId ?? null, streamId: o.streamId ?? null, class: o.class, owed: n(o.owed) })),
+      spending: { payroll: n(j.spending?.payroll), expenses: n(j.spending?.expenses), receivedMinusSpent: n(j.spending?.receivedMinusSpent) },
     };
   },
 
@@ -80,6 +118,7 @@ export function changeWords(now: number | null, before: number | null, unit: 'po
 }
 
 export function moneyShort(n: number): string {
+  if (n < 0) return `-${moneyShort(-n)}`;
   if (n >= 1_000_000) return `${(Math.round(n / 100_000) / 10).toString()}M`;
   if (n >= 1_000) return `${Math.round(n / 1_000)}K`;
   return String(Math.round(n));
