@@ -117,7 +117,7 @@ describe('R1 Integration: Employee My Payslips verified identity & print gate', 
 
     // Dynamic pay period label in table
     await waitFor(() => {
-      expect(screen.getByText('August 2026')).toBeInTheDocument();
+      expect(screen.getAllByText('August 2026')[0]).toBeInTheDocument();
     });
 
     // Click "View Payslip"
@@ -150,7 +150,7 @@ describe('R1 Integration: Employee My Payslips verified identity & print gate', 
     );
 
     await waitFor(() => {
-      expect(screen.getByText('August 2026')).toBeInTheDocument();
+      expect(screen.getAllByText('August 2026')[0]).toBeInTheDocument();
     });
 
     const viewBtn = screen.getByRole('button', { name: /view payslip/i });
@@ -177,7 +177,7 @@ describe('R1 Integration: Employee My Payslips verified identity & print gate', 
     );
 
     await waitFor(() => {
-      expect(screen.getByText('August 2026')).toBeInTheDocument();
+      expect(screen.getAllByText('August 2026')[0]).toBeInTheDocument();
     });
 
     const viewBtn = screen.getByRole('button', { name: /view payslip/i });
@@ -206,7 +206,7 @@ describe('R1 Integration: Employee My Payslips verified identity & print gate', 
     );
 
     await waitFor(() => {
-      expect(screen.getByText('August 2026')).toBeInTheDocument();
+      expect(screen.getAllByText('August 2026')[0]).toBeInTheDocument();
     });
 
     const viewBtn = screen.getByRole('button', { name: /view payslip/i });
@@ -233,7 +233,7 @@ describe('R1 Integration: Employee My Payslips verified identity & print gate', 
     );
 
     await waitFor(() => {
-      expect(screen.getByText('August 2026')).toBeInTheDocument();
+      expect(screen.getAllByText('August 2026')[0]).toBeInTheDocument();
     });
 
     const viewBtn = screen.getByRole('button', { name: /view payslip/i });
@@ -364,7 +364,7 @@ describe('R1 Integration: Employee My Payslips verified identity & print gate', 
     );
 
     await waitFor(() => {
-      expect(screen.getByText('August 2026')).toBeInTheDocument();
+      expect(screen.getAllByText('August 2026')[0]).toBeInTheDocument();
     });
 
     // Open modal

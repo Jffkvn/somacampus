@@ -213,7 +213,7 @@ export const StaffDirectoryPage: React.FC = () => {
           </CardContent>
         </Card>
       ) : (
-        <Card className="overflow-hidden">
+        <Card className="overflow-hidden phone-own-layout">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>

@@ -430,6 +430,36 @@ export const teacherService = {
    * recorded for `date` (D4: previously every child defaulted to 'present',
    * so reopening a recorded day contradicted the dashboard card).
    */
+  /**
+   * The morning register already saved for a class on a day, if any: who saved it, when, and each
+   * pupil's mark. Used before sending a register kept on a phone, so a register the office already
+   * took is shown to the teacher rather than overwritten.
+   */
+  async getSavedRegister(schoolId: string, classId: string, streamId: string | undefined, date: string): Promise<{
+    sessionId: string; recordedByTeacherId: string | null; recordedByName: string | null; recordedAt: string | null;
+    statuses: Record<string, 'present' | 'absent' | 'late' | 'excused'>;
+  } | null> {
+    let q = supabase.from('student_attendance_sessions')
+      .select('id, recorded_by_teacher_id, recorded_at, recorder:employees!student_attendance_sessions_recorded_by_teacher_id_fkey(person:people(first_name, last_name))')
+      .eq('school_id', schoolId).eq('class_id', classId).eq('date', date).is('timetable_entry_id', null).limit(1);
+    q = streamId ? q.eq('stream_id', streamId) : q.is('stream_id', null);
+    const { data, error } = await q;
+    if (error) throw new Error(`The saved register could not be checked: ${error.message}`);
+    const row = ((data ?? []) as any[])[0];
+    if (!row) return null;
+    const { data: recs, error: recErr } = await supabase.from('student_attendance_records').select('student_id, status').eq('session_id', row.id);
+    if (recErr) throw new Error(`The saved register could not be checked: ${recErr.message}`);
+    const rec = Array.isArray(row.recorder) ? row.recorder[0] : row.recorder;
+    const person = Array.isArray(rec?.person) ? rec.person[0] : rec?.person;
+    return {
+      sessionId: row.id,
+      recordedByTeacherId: row.recorded_by_teacher_id ?? null,
+      recordedByName: person ? `${person.first_name} ${person.last_name}` : null,
+      recordedAt: row.recorded_at ?? null,
+      statuses: Object.fromEntries(((recs ?? []) as any[]).map((r) => [String(r.student_id), r.status])),
+    };
+  },
+
   async getClassStudents(
     classId: string,
     streamId: string | undefined,

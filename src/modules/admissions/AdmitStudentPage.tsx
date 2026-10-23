@@ -216,7 +216,7 @@ export const AdmitStudentPage: React.FC = () => {
         description="Reception wizard — pupil details, guardians, documents, then review."
       />
 
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {STEPS.map((s, i) => (
           <React.Fragment key={s}>
             <div className="flex items-center gap-2">

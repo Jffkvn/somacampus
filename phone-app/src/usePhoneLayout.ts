@@ -3,8 +3,8 @@ import type { UserRole } from '@/config/permissions';
 
 const PHONE_QUERY = '(max-width: 767px)';
 
-/** Roles that get the phone screens so far (step 2: parents and pupils). */
-export const PHONE_ROLES: UserRole[] = ['parent', 'student'];
+/** Roles that get the phone screens: parents and pupils (step 2), teachers and the head (step 4), the office and bursar (step 5). */
+export const PHONE_ROLES: UserRole[] = ['parent', 'student', 'teacher', 'principal', 'admin', 'bursar'];
 
 function subscribe(listener: () => void): () => void {
   if (typeof window.matchMedia !== 'function') return () => undefined;
