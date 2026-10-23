@@ -82,6 +82,7 @@ const QuizEditorPage = lazyPage(() => import('./modules/learning/QuizEditorPage'
 const QuizResultsPage = lazyPage(() => import('./modules/learning/QuizResultsPage'), 'QuizResultsPage');
 const SchoolReportsTodayPage = lazyPage(() => import('./modules/schoolReports/SchoolReportsTodayPage'), 'SchoolReportsTodayPage');
 const MoneyReportPage = lazyPage(() => import('./modules/schoolReports/MoneyReportPage'), 'MoneyReportPage');
+const ResultsReportPage = lazyPage(() => import('./modules/schoolReports/ResultsReportPage'), 'ResultsReportPage');
 const AttendanceReportPage = lazyPage(() => import('./modules/schoolReports/AttendanceReportPage'), 'AttendanceReportPage');
 const ResultsSlipDocument = lazyPage(() => import('./modules/learning/ResultsSlipDocument'), 'ResultsSlipDocument');
 const SchoolCalendarPage = lazyPage(() => import('./modules/calendar/SchoolCalendarPage'), 'SchoolCalendarPage');
@@ -403,6 +404,7 @@ const appRouter = createBrowserRouter(createRoutesFromElements(
             <Route path="dashboard/school" element={<RequireAccess path="/dashboard/school"><SchoolDashboardPage /></RequireAccess>} />
             <Route path="school-reports" element={<RequireAccess path="/school-reports"><SchoolReportsTodayPage /></RequireAccess>} />
             <Route path="school-reports/money" element={<RequireAccess path="/school-reports/money"><MoneyReportPage /></RequireAccess>} />
+            <Route path="school-reports/results" element={<RequireAccess path="/school-reports/results"><ResultsReportPage /></RequireAccess>} />
             <Route path="school-reports/attendance" element={<RequireAccess path="/school-reports/attendance"><AttendanceReportPage /></RequireAccess>} />
             <Route path="fees" element={<RequireAccess path="/fees"><FeesPage /></RequireAccess>} />
             <Route path="fees/setup" element={<RequireAccess path="/fees/setup"><FeeSetupPage /></RequireAccess>} />

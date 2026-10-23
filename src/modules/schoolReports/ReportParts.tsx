@@ -7,6 +7,7 @@ import { canAccessPath } from '../../lib/teacherPrivacy';
 export const REPORT_TABS: Array<{ label: string; to: string }> = [
   { label: 'Today', to: '/school-reports' },
   { label: 'Money', to: '/school-reports/money' },
+  { label: 'Results', to: '/school-reports/results' },
   { label: 'Attendance', to: '/school-reports/attendance' },
 ];
 

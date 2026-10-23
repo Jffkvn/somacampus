@@ -46,6 +46,24 @@ export interface MoneyReport {
   spending: { payroll: number; expenses: number; receivedMinusSpent: number };
 }
 
+/** Average marks (report_results): the same marks as report cards, compared with the period before. */
+export interface ResultsReport {
+  from: string;
+  to: string;
+  previousFrom: string;
+  previousTo: string;
+  classId: string | null;
+  classes: Array<{ id: string; name: string }>;
+  marks: number;
+  average: number | null;
+  previousAverage: number | null;
+  pupilsCompared: number;
+  pupilsImproved: number;
+  pupilsWentDown: number;
+  bySubject: Array<{ subjectId: string; name: string; average: number | null; previous: number | null; pupils: number; marks: number; teachers: string[] }>;
+  byGroup: Array<{ classId: string; streamId: string | null; label: string; average: number | null; previous: number | null }>;
+}
+
 const num = (v: unknown): number | null => (v == null ? null : Number(v));
 
 export const schoolReportsService = {
@@ -85,6 +103,25 @@ export const schoolReportsService = {
       })),
       owing: (j.owing ?? []).map((o: any) => ({ studentId: o.studentId, name: o.name, classId: o.classId ?? null, streamId: o.streamId ?? null, class: o.class, owed: n(o.owed) })),
       spending: { payroll: n(j.spending?.payroll), expenses: n(j.spending?.expenses), receivedMinusSpent: n(j.spending?.receivedMinusSpent) },
+    };
+  },
+
+  async getResults(schoolId: string, classId?: string | null, from?: string, to?: string): Promise<ResultsReport> {
+    const { data, error } = await supabase.rpc('report_results', { p_school_id: schoolId, p_class_id: classId ?? null, p_from: from ?? null, p_to: to ?? null });
+    if (error) throw new Error(error.message);
+    const j = (data ?? {}) as any;
+    return {
+      from: j.from, to: j.to, previousFrom: j.previousFrom, previousTo: j.previousTo,
+      classId: j.classId ?? null,
+      classes: j.classes ?? [],
+      marks: Number(j.marks ?? 0),
+      average: num(j.average), previousAverage: num(j.previousAverage),
+      pupilsCompared: Number(j.pupilsCompared ?? 0), pupilsImproved: Number(j.pupilsImproved ?? 0), pupilsWentDown: Number(j.pupilsWentDown ?? 0),
+      bySubject: (j.bySubject ?? []).map((s: any) => ({
+        subjectId: s.subjectId, name: s.name, average: num(s.average), previous: num(s.previous),
+        pupils: Number(s.pupils ?? 0), marks: Number(s.marks ?? 0), teachers: s.teachers ?? [],
+      })),
+      byGroup: (j.byGroup ?? []).map((g: any) => ({ classId: g.classId, streamId: g.streamId ?? null, label: g.label, average: num(g.average), previous: num(g.previous) })),
     };
   },
 

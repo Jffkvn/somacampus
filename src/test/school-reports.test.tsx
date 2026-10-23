@@ -13,6 +13,8 @@ vi.mock('../lib/useSchoolIdentity', () => ({ useSchoolIdentity: () => ({ name: '
 import { SchoolReportsTodayPage, attentionRows } from '../modules/schoolReports/SchoolReportsTodayPage';
 import { AttendanceReportPage } from '../modules/schoolReports/AttendanceReportPage';
 import { MoneyReportPage } from '../modules/schoolReports/MoneyReportPage';
+import { ResultsReportPage, changeCell, subjectHighlights } from '../modules/schoolReports/ResultsReportPage';
+import type { ResultsReport } from '../modules/schoolReports/schoolReportsService';
 
 const today: TodayReport = {
   today: '2026-10-23',
@@ -42,6 +44,9 @@ describe('school reports access', () => {
   });
 
   it('the bursar opens the money report and nothing else in reports', () => {
+    expect(canAccessPath('bursar', '/school-reports/results')).toBe(false);
+    expect(canAccessPath('teacher', '/school-reports/results')).toBe(false);
+    expect(canAccessPath('principal', '/school-reports/results')).toBe(true);
     expect(canAccessPath('bursar', '/school-reports/money')).toBe(true);
     expect(canAccessPath('principal', '/school-reports/money')).toBe(true);
     expect(canAccessPath('admin', '/school-reports/money')).toBe(true);
@@ -146,5 +151,55 @@ describe('report screens', () => {
     expect(screen.getByText('UGX -6.8M')).toBeTruthy();
     screen.getByRole('button', { name: 'KG 2 Blue' }).click();
     expect(await screen.findByText('Hope Namirembe')).toBeTruthy();
+  });
+
+  it('Results says plainly when nothing is marked yet', async () => {
+    rpc.mockResolvedValue({ data: { from: '2026-09-01', to: '2026-10-23', previousFrom: '2026-07-10', previousTo: '2026-08-31', classId: null, classes: [], marks: 0, average: null, previousAverage: null, pupilsCompared: 0, pupilsImproved: 0, pupilsWentDown: 0, bySubject: [], byGroup: [] }, error: null });
+    render(<MemoryRouter><ResultsReportPage /></MemoryRouter>);
+    expect(await screen.findByText(/No marks recorded in these dates yet/)).toBeTruthy();
+  });
+
+  it('Results shows subjects with their change and teacher', async () => {
+    rpc.mockResolvedValue({ data: results, error: null });
+    render(<MemoryRouter><ResultsReportPage /></MemoryRouter>);
+    expect(await screen.findByText('9 of 13')).toBeTruthy();
+    expect(screen.getAllByText('↑ 7').length).toBeGreaterThan(0);
+    expect(screen.getByText('Sarah Namukasa')).toBeTruthy();
+    expect(screen.getByText('James Kato, Paul Mukasa and 1 more')).toBeTruthy();
+    expect(rpc).toHaveBeenCalledWith('report_results', { p_school_id: 'school-1', p_class_id: null, p_from: null, p_to: null });
+  });
+});
+
+const results: ResultsReport = {
+  from: '2026-09-01', to: '2026-10-23', previousFrom: '2026-07-10', previousTo: '2026-08-31', classId: null,
+  classes: [{ id: 'y5', name: 'Year 5' }], marks: 40, average: 64, previousAverage: 61,
+  pupilsCompared: 13, pupilsImproved: 9, pupilsWentDown: 4,
+  bySubject: [
+    { subjectId: 'en', name: 'English', average: 72, previous: 65, pupils: 13, marks: 12, teachers: ['Sarah Namukasa'] },
+    { subjectId: 'ma', name: 'Mathematics', average: 55, previous: 59, pupils: 13, marks: 20, teachers: ['James Kato', 'Paul Mukasa', 'Mary Nabatanzi'] },
+  ],
+  byGroup: [{ classId: 'y5', streamId: 'b', label: 'Year 5 Blue', average: 66, previous: 62 }],
+};
+
+describe('results wording', () => {
+  it('words a subject change', () => {
+    expect(changeCell(72, 65)).toEqual({ text: '↑ 7', tone: 'up' });
+    expect(changeCell(55, 59)).toEqual({ text: '↓ 4', tone: 'down' });
+    expect(changeCell(60, 60).text).toBe('same');
+    expect(changeCell(60, null).text).toBe('new');
+  });
+
+  it('picks the most improved subject and the one that fell', () => {
+    const h = subjectHighlights(results);
+    expect(h.best?.name).toBe('English');
+    expect(h.worst?.name).toBe('Mathematics');
+    expect(h.compared).toBe(true);
+  });
+
+  it('with nothing to compare, shows the strongest and weakest subject', () => {
+    const h = subjectHighlights({ ...results, bySubject: results.bySubject.map((s) => ({ ...s, previous: null })) });
+    expect(h).toMatchObject({ compared: false });
+    expect(h.best?.name).toBe('English');
+    expect(h.worst?.name).toBe('Mathematics');
   });
 });
