@@ -1,6 +1,6 @@
 import { resolveMyStaffIdentity } from '../auth/staffIdentity';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { teacherService } from './teacherService';
 import type { TeacherTodayViewModel, ClassResponsibility, TimetableEntry } from '../../types/domain';
 import { Modal } from '../../components/ui/Modal';
@@ -215,6 +215,12 @@ export const TeacherTodayPage: React.FC = () => {
             </button>
           );
         })}
+        {responsibilities.map(c => (
+          <Link key={`report:${c.classId}:${c.streamId ?? ''}`} to="/school-reports/my-class" className="flex items-center justify-between gap-3 px-4 py-3.5 rounded-2xl bg-slate-50 hover:bg-slate-100 min-h-11 no-underline">
+            <span className="font-bold text-ink">Class report, {c.className}</span>
+            <span className="font-bold text-primary">Open</span>
+          </Link>
+        ))}
         <QuizFollowUpsTodo refreshKey={followUpKey} />
         {learning && (
           <a href="#marking" className="flex items-center justify-between gap-3 px-4 py-3.5 rounded-2xl bg-slate-50 hover:bg-slate-100 min-h-11 no-underline">

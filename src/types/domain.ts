@@ -1202,12 +1202,8 @@ export interface AdvanceRepayment {
 
 // --- Institutional Money Movement View Models ---
 export interface InstitutionalMoneyPicture {
-  academicYearName: string;
   termName: string;
   moneyIn: {
-    tuitionFees: number;
-    activityFees: number;
-    otherIncome: number;
     totalCollected: number;
   };
   moneyOut: {

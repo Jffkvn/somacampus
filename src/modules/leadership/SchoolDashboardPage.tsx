@@ -28,6 +28,7 @@ export const SchoolDashboardPage: React.FC = () => {
 
   const [data, setData] = useState<LeadershipDashboardViewModel | null>(null);
   const [moneyPicture, setMoneyPicture] = useState<InstitutionalMoneyPicture | null>(null);
+  const [moneyError, setMoneyError] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -42,7 +43,8 @@ export const SchoolDashboardPage: React.FC = () => {
             return leadershipService.getSchoolLeadershipDashboard('school-fallback', todayStr);
           }),
           moneyMovementService.getInstitutionalMoneyPicture(effectiveSchoolId).catch((err) => {
-            console.warn('Money picture load failed, continuing without it:', err);
+            console.warn('Money picture load failed:', err);
+            setMoneyError(true);
             return null;
           }),
         ]);
@@ -231,6 +233,11 @@ export const SchoolDashboardPage: React.FC = () => {
         {/* Right Sidebar: Institutional Money Picture & Operational Alerts (1 Col) */}
         <div className="space-y-6">
           {/* Institutional Cash Movement Card — P2 header hierarchy fix */}
+          {moneyError && (
+            <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl p-3">
+              The money figures could not load. Refresh the page to try again.
+            </p>
+          )}
           {moneyPicture && (
             <Card className="border-line/70 bg-gradient-to-b from-surface-tint/30 to-white">
               <CardHeader className="pb-3">

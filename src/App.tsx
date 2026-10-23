@@ -80,6 +80,13 @@ const IssuedReportPage = lazyPage(() => import('./modules/learning/IssuedReportP
 const ExamPaperBuilderPage = lazyPage(() => import('./modules/learning/ExamPaperBuilderPage'), 'ExamPaperBuilderPage');
 const QuizEditorPage = lazyPage(() => import('./modules/learning/QuizEditorPage'), 'QuizEditorPage');
 const QuizResultsPage = lazyPage(() => import('./modules/learning/QuizResultsPage'), 'QuizResultsPage');
+const SchoolReportsTodayPage = lazyPage(() => import('./modules/schoolReports/SchoolReportsTodayPage'), 'SchoolReportsTodayPage');
+const MoneyReportPage = lazyPage(() => import('./modules/schoolReports/MoneyReportPage'), 'MoneyReportPage');
+const ResultsReportPage = lazyPage(() => import('./modules/schoolReports/ResultsReportPage'), 'ResultsReportPage');
+const StaffReportPage = lazyPage(() => import('./modules/schoolReports/StaffReportPage'), 'StaffReportPage');
+const SuppliesReportPage = lazyPage(() => import('./modules/schoolReports/SuppliesReportPage'), 'SuppliesReportPage');
+const MyClassReportPage = lazyPage(() => import('./modules/schoolReports/MyClassReportPage'), 'MyClassReportPage');
+const AttendanceReportPage = lazyPage(() => import('./modules/schoolReports/AttendanceReportPage'), 'AttendanceReportPage');
 const ResultsSlipDocument = lazyPage(() => import('./modules/learning/ResultsSlipDocument'), 'ResultsSlipDocument');
 const SchoolCalendarPage = lazyPage(() => import('./modules/calendar/SchoolCalendarPage'), 'SchoolCalendarPage');
 const WorksheetsPage = lazyPage(() => import('./modules/teaching/WorksheetsPage'), 'WorksheetsPage');
@@ -398,6 +405,13 @@ const appRouter = createBrowserRouter(createRoutesFromElements(
             <Route path="account/password" element={<ChangePasswordPage />} />
             <Route path="teacher/week" element={<RequireAccess path="/teacher/week"><TeacherWeekPage /></RequireAccess>} />
             <Route path="dashboard/school" element={<RequireAccess path="/dashboard/school"><SchoolDashboardPage /></RequireAccess>} />
+            <Route path="school-reports" element={<RequireAccess path="/school-reports"><SchoolReportsTodayPage /></RequireAccess>} />
+            <Route path="school-reports/money" element={<RequireAccess path="/school-reports/money"><MoneyReportPage /></RequireAccess>} />
+            <Route path="school-reports/results" element={<RequireAccess path="/school-reports/results"><ResultsReportPage /></RequireAccess>} />
+            <Route path="school-reports/staff" element={<RequireAccess path="/school-reports/staff"><StaffReportPage /></RequireAccess>} />
+            <Route path="school-reports/supplies" element={<RequireAccess path="/school-reports/supplies"><SuppliesReportPage /></RequireAccess>} />
+            <Route path="school-reports/my-class" element={<RequireAccess path="/school-reports/my-class"><MyClassReportPage /></RequireAccess>} />
+            <Route path="school-reports/attendance" element={<RequireAccess path="/school-reports/attendance"><AttendanceReportPage /></RequireAccess>} />
             <Route path="fees" element={<RequireAccess path="/fees"><FeesPage /></RequireAccess>} />
             <Route path="fees/setup" element={<RequireAccess path="/fees/setup"><FeeSetupPage /></RequireAccess>} />
             <Route path="fees/:studentId" element={<RequireAccess path="/fees"><FeeProfilePage /></RequireAccess>} />

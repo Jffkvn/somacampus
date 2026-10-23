@@ -196,6 +196,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       <NavLink
                         key={sub.href}
                         to={sub.href}
+                        end={sub.exact}
                         onClick={onMobileClose}
                         tabIndex={isCollapsed || !isExpanded ? -1 : undefined}
                         className={({ isActive }) =>

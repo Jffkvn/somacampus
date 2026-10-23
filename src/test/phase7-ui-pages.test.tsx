@@ -37,6 +37,21 @@ vi.mock('recharts', async () => {
   };
 });
 
+// The cockpit's money card reads report_money through this service; mock it for the headless test.
+vi.mock('../modules/finance/moneyMovementService', () => ({
+  moneyMovementService: {
+    getInstitutionalMoneyPicture: vi.fn().mockResolvedValue({
+      termName: 'Term 1',
+      moneyIn: { totalCollected: 3_600_000 },
+      moneyOut: { staffPayroll: 10_670_000, schoolOperations: 380_000, totalExpenditure: 11_050_000 },
+      netOperationalMovement: -7_450_000,
+      totalAssessedCharges: 25_550_000,
+      outstandingStudentCharges: 21_950_000,
+      collectionRatePercentage: 14.1,
+    }),
+  },
+}));
+
 // Mock leadershipService so it doesn't query remote Supabase during headless test
 vi.mock('../modules/leadership/leadershipService', () => ({
   leadershipService: {
@@ -267,6 +282,7 @@ describe('Phase 7 UI Pages & Components Suite', () => {
       expect(screen.getByText('Money out')).toBeInTheDocument();
       expect(screen.getByText("Staff pay (with the school's NSSF)")).toBeInTheDocument();
       expect(screen.getByText('Running costs (food, bills, repairs)')).toBeInTheDocument();
+      expect(screen.getByText('14.1% of fees collected')).toBeInTheDocument();
     });
   });
 });
