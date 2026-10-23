@@ -43,10 +43,10 @@ export async function currentAcademicWindow(schoolId: string): Promise<{
 }> {
   const iso = (d: Date) => d.toISOString().slice(0, 10);
   const now = new Date();
-  const canQuery =
-    typeof import.meta !== 'undefined' &&
-    Boolean((import.meta as any).env?.VITE_SUPABASE_URL) &&
-    !(import.meta as any).env?.VITE_SUPABASE_URL?.includes('placeholder');
+  // Read as plain `import.meta.env` (no cast): Vite and Vitest only rewrite that exact form,
+  // so `(import.meta as any).env` missed test env stubs and saw only the shell's variables.
+  const url = import.meta.env.VITE_SUPABASE_URL;
+  const canQuery = Boolean(url) && !url.includes('placeholder');
   if (canQuery) {
     const { data: year, error } = await supabase
       .from('academic_years')
