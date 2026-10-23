@@ -1,33 +1,47 @@
 /**
- * SomaCampus Phase 7: Institutional Money Movement Test Suite
- *
- * Verifies:
- * - Aggregation of Money In (fees, activities) and Money Out (payroll, expenses)
- * - Correct net operational movement calculation
- * - Inclusion of finalized payroll expenditure into institutional money picture
+ * The cockpit's "Money this term" card reads the same figures as the Money report (report_money),
+ * with no invented splits, and fails closed on a database error.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+const rpc = vi.hoisted(() => vi.fn());
+vi.mock('../lib/supabase', () => ({ supabase: { rpc } }));
+
 import { moneyMovementService } from '../modules/finance/moneyMovementService';
 
-describe('Institutional Money Movement Suite', () => {
-  it('aggregates school money in vs money out and calculates net operational movement', async () => {
-    const picture = await moneyMovementService.getInstitutionalMoneyPicture('school-default', 'term-1');
+const money = {
+  term: { id: 't1', name: 'Term 1', start: '2026-09-01', end: '2026-12-18' },
+  terms: [], pupils: 25, expected: 25_550_000, received: 3_600_000, owed: 21_950_000, pupilsOwing: 22,
+  rate: 14.1, previousRate: null, notMatched: 1_650_000, byClass: [], owing: [],
+  spending: { payroll: 10_670_000, expenses: 380_000, receivedMinusSpent: -7_450_000 },
+};
 
-    expect(picture).toBeDefined();
-    expect(picture.moneyIn.totalCollected).toBeGreaterThan(0);
-    expect(picture.moneyOut.staffPayroll).toBeGreaterThan(0);
-    expect(picture.moneyOut.schoolOperations).toBeGreaterThan(0);
-    expect(picture.moneyOut.totalExpenditure).toBe(
-      picture.moneyOut.staffPayroll + picture.moneyOut.schoolOperations
-    );
+describe('Institutional Money Movement', () => {
+  beforeEach(() => rpc.mockReset());
 
-    // Net operational movement must equal total collected - total expenditure
-    expect(picture.netOperationalMovement).toBe(
-      picture.moneyIn.totalCollected - picture.moneyOut.totalExpenditure
-    );
+  it('uses the Money report figures for the current term', async () => {
+    rpc.mockResolvedValue({ data: money, error: null });
+    const picture = await moneyMovementService.getInstitutionalMoneyPicture('school-1');
+    expect(rpc).toHaveBeenCalledWith('report_money', { p_school_id: 'school-1', p_term_id: null });
+    expect(picture).toEqual({
+      termName: 'Term 1',
+      moneyIn: { totalCollected: 3_600_000 },
+      moneyOut: { staffPayroll: 10_670_000, schoolOperations: 380_000, totalExpenditure: 11_050_000 },
+      netOperationalMovement: -7_450_000,
+      totalAssessedCharges: 25_550_000,
+      outstandingStudentCharges: 21_950_000,
+      collectionRatePercentage: 14.1,
+    });
+  });
 
-    expect(picture.collectionRatePercentage).toBeGreaterThanOrEqual(0);
-    expect(picture.collectionRatePercentage).toBeLessThanOrEqual(100);
+  it('gives nothing when the school has no terms', async () => {
+    rpc.mockResolvedValue({ data: { term: null, terms: [] }, error: null });
+    expect(await moneyMovementService.getInstitutionalMoneyPicture('school-1')).toBeNull();
+  });
+
+  it('throws on a database error instead of showing zeros', async () => {
+    rpc.mockResolvedValue({ data: null, error: { message: 'Only the principal, the school office or the bursar can see the money report.' } });
+    await expect(moneyMovementService.getInstitutionalMoneyPicture('school-1')).rejects.toThrow('Only the principal');
   });
 });
