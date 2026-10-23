@@ -84,6 +84,8 @@ const SchoolReportsTodayPage = lazyPage(() => import('./modules/schoolReports/Sc
 const MoneyReportPage = lazyPage(() => import('./modules/schoolReports/MoneyReportPage'), 'MoneyReportPage');
 const ResultsReportPage = lazyPage(() => import('./modules/schoolReports/ResultsReportPage'), 'ResultsReportPage');
 const StaffReportPage = lazyPage(() => import('./modules/schoolReports/StaffReportPage'), 'StaffReportPage');
+const SuppliesReportPage = lazyPage(() => import('./modules/schoolReports/SuppliesReportPage'), 'SuppliesReportPage');
+const MyClassReportPage = lazyPage(() => import('./modules/schoolReports/MyClassReportPage'), 'MyClassReportPage');
 const AttendanceReportPage = lazyPage(() => import('./modules/schoolReports/AttendanceReportPage'), 'AttendanceReportPage');
 const ResultsSlipDocument = lazyPage(() => import('./modules/learning/ResultsSlipDocument'), 'ResultsSlipDocument');
 const SchoolCalendarPage = lazyPage(() => import('./modules/calendar/SchoolCalendarPage'), 'SchoolCalendarPage');
@@ -407,6 +409,8 @@ const appRouter = createBrowserRouter(createRoutesFromElements(
             <Route path="school-reports/money" element={<RequireAccess path="/school-reports/money"><MoneyReportPage /></RequireAccess>} />
             <Route path="school-reports/results" element={<RequireAccess path="/school-reports/results"><ResultsReportPage /></RequireAccess>} />
             <Route path="school-reports/staff" element={<RequireAccess path="/school-reports/staff"><StaffReportPage /></RequireAccess>} />
+            <Route path="school-reports/supplies" element={<RequireAccess path="/school-reports/supplies"><SuppliesReportPage /></RequireAccess>} />
+            <Route path="school-reports/my-class" element={<RequireAccess path="/school-reports/my-class"><MyClassReportPage /></RequireAccess>} />
             <Route path="school-reports/attendance" element={<RequireAccess path="/school-reports/attendance"><AttendanceReportPage /></RequireAccess>} />
             <Route path="fees" element={<RequireAccess path="/fees"><FeesPage /></RequireAccess>} />
             <Route path="fees/setup" element={<RequireAccess path="/fees/setup"><FeeSetupPage /></RequireAccess>} />

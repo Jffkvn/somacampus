@@ -91,6 +91,39 @@ export interface StaffReport {
   }>;
 }
 
+/** Store and supply requests (report_supplies). */
+export interface SuppliesReport {
+  from: string;
+  to: string;
+  lowStock: Array<{ consumableId: string; name: string; unit: string; left: number; reorderLevel: number; perWeek: number | null; weeksLeft: number | null }>;
+  itemsTracked: number;
+  requestsWaiting: number;
+  oldestWaitingDays: number | null;
+  givenOut: number;
+  givenOutTo: number;
+  deliveriesCost: number;
+  mostUsed: Array<{ name: string; unit: string; qty: number }>;
+  requests: Array<{ id: string; requester: string; items: string | null; status: string; requestedDate: string; daysWaiting: number | null }>;
+}
+
+export type PupilStatus = 'needs_help' | 'watch' | 'on_track' | 'no_data';
+
+/** One class, pupil by pupil (report_my_class). */
+export interface MyClassReport {
+  from: string;
+  to: string;
+  previousFrom: string;
+  previousTo: string;
+  classId: string | null;
+  streamId: string | null;
+  label: string | null;
+  classTeacher: string | null;
+  canChoose: boolean;
+  options: Array<{ classId: string; streamId: string | null; label: string; className: string }>;
+  counts: { onTrack: number; watch: number; needsHelp: number; noData: number };
+  pupils: Array<{ studentId: string; name: string; attendance: number | null; recordedDays: number; homeworkSet: number; homeworkDone: number; average: number | null; previous: number | null; status: PupilStatus }>;
+}
+
 const num = (v: unknown): number | null => (v == null ? null : Number(v));
 
 export const schoolReportsService = {
@@ -172,6 +205,39 @@ export const schoolReportsService = {
         employeeId: t.employeeId, name: t.name, present: n(t.present), onLeave: n(t.onLeave), late: n(t.late),
         scheduled: n(t.scheduled), recorded: n(t.recorded), lessonRate: num(t.lessonRate),
         registersOnTime: num(t.registersOnTime), leaveLeft: num(t.leaveLeft),
+      })),
+    };
+  },
+
+  async getSupplies(schoolId: string): Promise<SuppliesReport> {
+    const { data, error } = await supabase.rpc('report_supplies', { p_school_id: schoolId, p_from: null, p_to: null });
+    if (error) throw new Error(error.message);
+    const j = (data ?? {}) as any;
+    const n = (v: unknown) => Number(v ?? 0);
+    return {
+      from: j.from, to: j.to,
+      lowStock: (j.lowStock ?? []).map((s: any) => ({ consumableId: s.consumableId, name: s.name, unit: s.unit, left: n(s.left), reorderLevel: n(s.reorderLevel), perWeek: num(s.perWeek), weeksLeft: num(s.weeksLeft) })),
+      itemsTracked: n(j.itemsTracked), requestsWaiting: n(j.requestsWaiting), oldestWaitingDays: num(j.oldestWaitingDays),
+      givenOut: n(j.givenOut), givenOutTo: n(j.givenOutTo), deliveriesCost: n(j.deliveriesCost),
+      mostUsed: (j.mostUsed ?? []).map((m: any) => ({ name: m.name, unit: m.unit, qty: n(m.qty) })),
+      requests: (j.requests ?? []).map((r: any) => ({ id: r.id, requester: r.requester, items: r.items ?? null, status: r.status, requestedDate: r.requestedDate, daysWaiting: num(r.daysWaiting) })),
+    };
+  },
+
+  async getMyClass(schoolId: string, classId?: string | null, streamId?: string | null): Promise<MyClassReport> {
+    const { data, error } = await supabase.rpc('report_my_class', { p_school_id: schoolId, p_class_id: classId ?? null, p_stream_id: streamId ?? null });
+    if (error) throw new Error(error.message);
+    const j = (data ?? {}) as any;
+    const n = (v: unknown) => Number(v ?? 0);
+    return {
+      from: j.from, to: j.to, previousFrom: j.previousFrom, previousTo: j.previousTo,
+      classId: j.classId ?? null, streamId: j.streamId ?? null, label: j.label ?? null, classTeacher: j.classTeacher ?? null,
+      canChoose: Boolean(j.canChoose),
+      options: (j.options ?? []).map((o: any) => ({ classId: o.classId, streamId: o.streamId ?? null, label: o.label, className: o.className })),
+      counts: { onTrack: n(j.counts?.onTrack), watch: n(j.counts?.watch), needsHelp: n(j.counts?.needsHelp), noData: n(j.counts?.noData) },
+      pupils: (j.pupils ?? []).map((p: any) => ({
+        studentId: p.studentId, name: p.name, attendance: num(p.attendance), recordedDays: n(p.recordedDays), homeworkSet: n(p.homeworkSet), homeworkDone: n(p.homeworkDone),
+        average: num(p.average), previous: num(p.previous), status: p.status as PupilStatus,
       })),
     };
   },

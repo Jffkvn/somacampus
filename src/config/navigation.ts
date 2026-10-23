@@ -60,6 +60,8 @@ export const NAVIGATION_CONFIG: NavGroup[] = [
       { label: 'Results', href: '/school-reports/results', roles: ['principal', 'admin'] },
       { label: 'Attendance', href: '/school-reports/attendance', roles: ['principal', 'admin'] },
       { label: 'Staff', href: '/school-reports/staff', roles: ['principal', 'admin', 'bursar'] },
+      { label: 'Supplies', href: '/school-reports/supplies', roles: ['principal', 'admin'] },
+      { label: 'Class report', href: '/school-reports/my-class', roles: ['principal', 'admin'] },
     ],
   },
   {

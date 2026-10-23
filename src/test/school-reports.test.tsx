@@ -14,6 +14,8 @@ import { SchoolReportsTodayPage, attentionRows } from '../modules/schoolReports/
 import { AttendanceReportPage } from '../modules/schoolReports/AttendanceReportPage';
 import { MoneyReportPage } from '../modules/schoolReports/MoneyReportPage';
 import { StaffReportPage } from '../modules/schoolReports/StaffReportPage';
+import { SuppliesReportPage, lastsWords } from '../modules/schoolReports/SuppliesReportPage';
+import { MyClassReportPage } from '../modules/schoolReports/MyClassReportPage';
 import { ResultsReportPage, changeCell, subjectHighlights } from '../modules/schoolReports/ResultsReportPage';
 import type { ResultsReport } from '../modules/schoolReports/schoolReportsService';
 
@@ -47,6 +49,9 @@ describe('school reports access', () => {
   it('the bursar opens the money report and nothing else in reports', () => {
     expect(canAccessPath('bursar', '/school-reports/results')).toBe(false);
     expect(canAccessPath('bursar', '/school-reports/staff')).toBe(true);
+    expect(canAccessPath('teacher', '/school-reports/my-class')).toBe(true);
+    expect(canAccessPath('teacher', '/school-reports/supplies')).toBe(false);
+    for (const role of ['parent', 'student', 'bursar'] as const) expect(canAccessPath(role, '/school-reports/my-class')).toBe(false);
     expect(canAccessPath('teacher', '/school-reports/staff')).toBe(false);
     expect(canAccessPath('parent', '/school-reports/staff')).toBe(false);
     expect(canAccessPath('teacher', '/school-reports/results')).toBe(false);
@@ -64,7 +69,7 @@ describe('school reports access', () => {
   it('Reports is one menu with Overview, Money, Results and Attendance', () => {
     const group = NAVIGATION_CONFIG.find((n) => n.id === 'school_reports');
     expect(group?.href).toBeUndefined();
-    expect(group?.subItems?.map((s) => s.label)).toEqual(['Overview', 'Money', 'Results', 'Attendance', 'Staff']);
+    expect(group?.subItems?.map((s) => s.label)).toEqual(['Overview', 'Money', 'Results', 'Attendance', 'Staff', 'Supplies', 'Class report']);
     expect(group?.subItems?.find((s) => s.label === 'Overview')).toMatchObject({ href: '/school-reports', exact: true, roles: ['principal', 'admin'] });
     for (const s of group?.subItems ?? []) {
       if (s.label !== 'Money' && s.label !== 'Staff') expect(s.roles).not.toContain('bursar');
@@ -221,6 +226,67 @@ describe('staff report screen', () => {
     rpc.mockResolvedValue({ data: null, error: { message: 'Only the principal, the school office or the bursar can see the staff report.' } });
     render(<MemoryRouter><StaffReportPage /></MemoryRouter>);
     expect(await screen.findByRole('alert')).toBeTruthy();
+  });
+});
+
+describe('supplies and class report screens', () => {
+  beforeEach(() => rpc.mockReset());
+
+  it('words how long stock lasts', () => {
+    expect(lastsWords(null)).toBeNull();
+    expect(lastsWords(0.4)).toBe('runs out this week');
+    expect(lastsWords(1.2)).toBe('lasts about 1 week');
+    expect(lastsWords(2.6)).toBe('lasts about 3 weeks');
+  });
+
+  it('Supplies lists what is running low and the waiting requests', async () => {
+    rpc.mockResolvedValue({
+      data: {
+        from: '2026-09-01', to: '2026-10-23', itemsTracked: 20, requestsWaiting: 1, oldestWaitingDays: 3, givenOut: 142, givenOutTo: 11, deliveriesCost: 2_300_000,
+        lowStock: [{ consumableId: 'c1', name: 'Chalk (white)', unit: 'box', left: 4, reorderLevel: 5, perWeek: 2, weeksLeft: 2 }],
+        mostUsed: [{ name: 'Exercise books', unit: 'piece', qty: 80 }],
+        requests: [{ id: 'r1', requester: 'Joan Atim', items: 'Paint, 6', status: 'pending', requestedDate: '2026-10-20', daysWaiting: 3 }],
+      },
+      error: null,
+    });
+    render(<MemoryRouter><SuppliesReportPage /></MemoryRouter>);
+    expect(await screen.findByText('Chalk (white)')).toBeTruthy();
+    expect(screen.getByText('4 box left')).toBeTruthy();
+    expect(screen.getByText('lasts about 2 weeks')).toBeTruthy();
+    expect(screen.getByText('Waiting · 3 days')).toBeTruthy();
+    expect(screen.getByText('items to 11 staff')).toBeTruthy();
+  });
+
+  const classReport = {
+    from: '2026-09-01', to: '2026-10-23', previousFrom: '2026-07-10', previousTo: '2026-08-31',
+    classId: 'y5', streamId: 'b', label: 'Year 5 Blue', classTeacher: 'Sarah Namukasa', canChoose: false, options: [],
+    counts: { onTrack: 1, watch: 0, needsHelp: 1, noData: 0 },
+    pupils: [
+      { studentId: 'p1', name: 'Brian Kigozi', attendance: 90, recordedDays: 38, homeworkSet: 8, homeworkDone: 5, average: 48, previous: 61, status: 'needs_help' },
+      { studentId: 'p2', name: 'Amari Kyomugisha', attendance: 100, recordedDays: 38, homeworkSet: 8, homeworkDone: 8, average: 84, previous: 78, status: 'on_track' },
+    ],
+  };
+
+  it('My class shows each pupil with a status, and no class picker for a teacher', async () => {
+    rpc.mockResolvedValue({ data: classReport, error: null });
+    render(<MemoryRouter><MyClassReportPage /></MemoryRouter>);
+    expect(await screen.findByText('Class report · Year 5 Blue')).toBeTruthy();
+    expect(screen.getByText('Brian Kigozi')).toBeTruthy();
+    expect(screen.getByText('5 of 8')).toBeTruthy();
+    expect(screen.getByText('↓ 13')).toBeTruthy();
+    expect(screen.getAllByText('Needs help').length).toBeGreaterThan(1);
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(rpc).toHaveBeenCalledWith('report_my_class', { p_school_id: 'school-1', p_class_id: null, p_stream_id: null });
+  });
+
+  it('the principal gets a class picker', async () => {
+    rpc.mockResolvedValue({ data: { ...classReport, canChoose: true, options: [
+      { classId: 'y5', streamId: 'b', label: 'Year 5 Blue', className: 'Year 5' },
+      { classId: 'k1', streamId: null, label: 'KG 1', className: 'KG 1' },
+    ] }, error: null });
+    render(<MemoryRouter><MyClassReportPage /></MemoryRouter>);
+    const picker = await screen.findByRole('combobox');
+    expect(Array.from(picker.querySelectorAll('option')).map((o) => o.textContent)).toEqual(['KG 1', 'Year 5 Blue']);
   });
 });
 
