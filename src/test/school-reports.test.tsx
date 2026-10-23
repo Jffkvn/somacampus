@@ -13,6 +13,7 @@ vi.mock('../lib/useSchoolIdentity', () => ({ useSchoolIdentity: () => ({ name: '
 import { SchoolReportsTodayPage, attentionRows } from '../modules/schoolReports/SchoolReportsTodayPage';
 import { AttendanceReportPage } from '../modules/schoolReports/AttendanceReportPage';
 import { MoneyReportPage } from '../modules/schoolReports/MoneyReportPage';
+import { StaffReportPage } from '../modules/schoolReports/StaffReportPage';
 import { ResultsReportPage, changeCell, subjectHighlights } from '../modules/schoolReports/ResultsReportPage';
 import type { ResultsReport } from '../modules/schoolReports/schoolReportsService';
 
@@ -45,6 +46,9 @@ describe('school reports access', () => {
 
   it('the bursar opens the money report and nothing else in reports', () => {
     expect(canAccessPath('bursar', '/school-reports/results')).toBe(false);
+    expect(canAccessPath('bursar', '/school-reports/staff')).toBe(true);
+    expect(canAccessPath('teacher', '/school-reports/staff')).toBe(false);
+    expect(canAccessPath('parent', '/school-reports/staff')).toBe(false);
     expect(canAccessPath('teacher', '/school-reports/results')).toBe(false);
     expect(canAccessPath('principal', '/school-reports/results')).toBe(true);
     expect(canAccessPath('bursar', '/school-reports/money')).toBe(true);
@@ -60,10 +64,10 @@ describe('school reports access', () => {
   it('Reports is one menu with Overview, Money, Results and Attendance', () => {
     const group = NAVIGATION_CONFIG.find((n) => n.id === 'school_reports');
     expect(group?.href).toBeUndefined();
-    expect(group?.subItems?.map((s) => s.label)).toEqual(['Overview', 'Money', 'Results', 'Attendance']);
+    expect(group?.subItems?.map((s) => s.label)).toEqual(['Overview', 'Money', 'Results', 'Attendance', 'Staff']);
     expect(group?.subItems?.find((s) => s.label === 'Overview')).toMatchObject({ href: '/school-reports', exact: true, roles: ['principal', 'admin'] });
     for (const s of group?.subItems ?? []) {
-      if (s.label !== 'Money') expect(s.roles).not.toContain('bursar');
+      if (s.label !== 'Money' && s.label !== 'Staff') expect(s.roles).not.toContain('bursar');
     }
   });
 });
@@ -184,6 +188,41 @@ const results: ResultsReport = {
   ],
   byGroup: [{ classId: 'y5', streamId: 'b', label: 'Year 5 Blue', average: 66, previous: 62 }],
 };
+
+describe('staff report screen', () => {
+  beforeEach(() => rpc.mockReset());
+
+  it('shows teachers needing attention first, payroll and leave', async () => {
+    rpc.mockResolvedValue({
+      data: {
+        from: '2026-10-01', to: '2026-10-23', previousFrom: '2026-09-01', previousTo: '2026-09-23', schoolDays: 17,
+        staffActive: 15, staffInToday: 14, onLeaveToday: [{ name: 'Joan Atim', until: '2026-10-26' }],
+        onTimeRate: 91, previousOnTimeRate: 87, payrollMonth: 9_500_000, payrollPreviousMonth: 9_500_000, payrollTerm: 28_500_000,
+        payrollByDepartment: [{ department: 'Academics', cost: 7_000_000, staff: 10 }, { department: 'Administration', cost: 2_500_000, staff: 4 }],
+        feesReceivedMonth: 14_800_000, lessonsNotRecordedWeek: 9, teachersBehindWeek: 3, leaveWaiting: 2,
+        advancesOwed: { staff: 3, amount: 650_000 },
+        teachers: [{ employeeId: 'e1', name: 'Paul Mukasa', present: 15, onLeave: 0, late: 5, scheduled: 68, recorded: 48, lessonRate: 71, registersOnTime: 88, leaveLeft: 9 }],
+      },
+      error: null,
+    });
+    render(<MemoryRouter><StaffReportPage /></MemoryRouter>);
+    expect(await screen.findByText('Staff · October 2026')).toBeTruthy();
+    expect(screen.getByText('14 of 15')).toBeTruthy();
+    expect(screen.getByText('↑ 4 points on September')).toBeTruthy();
+    expect(screen.getByText('same as September')).toBeTruthy();
+    expect(screen.getByText('this week, by 3 teachers')).toBeTruthy();
+    expect(screen.getByText('Paul Mukasa')).toBeTruthy();
+    expect(screen.getByText('64%')).toBeTruthy();
+    expect(screen.getByText('3 staff · UGX 650,000')).toBeTruthy();
+    expect(rpc).toHaveBeenCalledWith('report_staff', { p_school_id: 'school-1', p_month: null });
+  });
+
+  it('a refusal shows as an error', async () => {
+    rpc.mockResolvedValue({ data: null, error: { message: 'Only the principal, the school office or the bursar can see the staff report.' } });
+    render(<MemoryRouter><StaffReportPage /></MemoryRouter>);
+    expect(await screen.findByRole('alert')).toBeTruthy();
+  });
+});
 
 describe('results wording', () => {
   it('words a subject change', () => {

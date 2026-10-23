@@ -64,6 +64,33 @@ export interface ResultsReport {
   byGroup: Array<{ classId: string; streamId: string | null; label: string; average: number | null; previous: number | null }>;
 }
 
+/** One month of staff (report_staff). Pay figures: principal, school office and bursar only. */
+export interface StaffReport {
+  from: string;
+  to: string;
+  previousFrom: string;
+  previousTo: string;
+  schoolDays: number;
+  staffActive: number;
+  staffInToday: number;
+  onLeaveToday: Array<{ name: string; until: string }>;
+  onTimeRate: number | null;
+  previousOnTimeRate: number | null;
+  payrollMonth: number;
+  payrollPreviousMonth: number;
+  payrollTerm: number | null;
+  payrollByDepartment: Array<{ department: string; cost: number; staff: number }>;
+  feesReceivedMonth: number;
+  lessonsNotRecordedWeek: number;
+  teachersBehindWeek: number;
+  leaveWaiting: number;
+  advancesOwed: { staff: number; amount: number };
+  teachers: Array<{
+    employeeId: string; name: string; present: number; onLeave: number; late: number;
+    scheduled: number; recorded: number; lessonRate: number | null; registersOnTime: number | null; leaveLeft: number | null;
+  }>;
+}
+
 const num = (v: unknown): number | null => (v == null ? null : Number(v));
 
 export const schoolReportsService = {
@@ -122,6 +149,30 @@ export const schoolReportsService = {
         pupils: Number(s.pupils ?? 0), marks: Number(s.marks ?? 0), teachers: s.teachers ?? [],
       })),
       byGroup: (j.byGroup ?? []).map((g: any) => ({ classId: g.classId, streamId: g.streamId ?? null, label: g.label, average: num(g.average), previous: num(g.previous) })),
+    };
+  },
+
+  async getStaff(schoolId: string, month?: string): Promise<StaffReport> {
+    const { data, error } = await supabase.rpc('report_staff', { p_school_id: schoolId, p_month: month ?? null });
+    if (error) throw new Error(error.message);
+    const j = (data ?? {}) as any;
+    const n = (v: unknown) => Number(v ?? 0);
+    return {
+      from: j.from, to: j.to, previousFrom: j.previousFrom, previousTo: j.previousTo,
+      schoolDays: n(j.schoolDays), staffActive: n(j.staffActive), staffInToday: n(j.staffInToday),
+      onLeaveToday: j.onLeaveToday ?? [],
+      onTimeRate: num(j.onTimeRate), previousOnTimeRate: num(j.previousOnTimeRate),
+      payrollMonth: n(j.payrollMonth), payrollPreviousMonth: n(j.payrollPreviousMonth), payrollTerm: num(j.payrollTerm),
+      payrollByDepartment: (j.payrollByDepartment ?? []).map((d: any) => ({ department: d.department, cost: n(d.cost), staff: n(d.staff) })),
+      feesReceivedMonth: n(j.feesReceivedMonth),
+      lessonsNotRecordedWeek: n(j.lessonsNotRecordedWeek), teachersBehindWeek: n(j.teachersBehindWeek),
+      leaveWaiting: n(j.leaveWaiting),
+      advancesOwed: { staff: n(j.advancesOwed?.staff), amount: n(j.advancesOwed?.amount) },
+      teachers: (j.teachers ?? []).map((t: any) => ({
+        employeeId: t.employeeId, name: t.name, present: n(t.present), onLeave: n(t.onLeave), late: n(t.late),
+        scheduled: n(t.scheduled), recorded: n(t.recorded), lessonRate: num(t.lessonRate),
+        registersOnTime: num(t.registersOnTime), leaveLeft: num(t.leaveLeft),
+      })),
     };
   },
 
