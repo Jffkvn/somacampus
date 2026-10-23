@@ -1,6 +1,6 @@
 # Reports: decisions so far
 
-Status: agreed in discussion with the owner, 23 October 2026. Mockups next, then build.
+Status: agreed with the owner, 23 October 2026. Mockups: https://claude.ai/artifact/PHyvXnRGqPt976nDN1B3hQ (seven screens). Build next.
 
 ## Owner's decisions
 - **Reports on almost everything.** Teachers: attendance and anything else they need for their classes. Principal and director: everything (money, attendance, performance, supplies, staff).
@@ -32,4 +32,5 @@ Status: agreed in discussion with the owner, 23 October 2026. Mockups next, then
 | Results | By year, stream, subject and teacher; change since last term; weakest topics |
 | Money | Collected vs expected, balances, who owes, payment promises, expenses, payroll summary, **by class** |
 | Supplies | Stock, low stock, requests by teacher and status |
+| Staff (HR) | Staff in today, clock-in on time, each teacher's month (days present, late clock-ins, lessons recorded, registers on time, leave left), payroll cost by group and as a share of fees received, leave requests, salary advances owed, contracts ending. Pay figures only for the director, principal and bursar (added 23 October) |
 | Other | Admissions, staff leave, letters to parents (fees, attendance) |
