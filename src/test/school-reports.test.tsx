@@ -53,15 +53,18 @@ describe('school reports access', () => {
     for (const role of ['teacher', 'parent', 'student'] as const) {
       expect(canAccessPath(role, '/school-reports/money')).toBe(false);
     }
-    const item = NAVIGATION_CONFIG.find((n) => n.id === 'money_report');
-    expect(item?.href).toBe('/school-reports/money');
-    expect(item?.roles).toEqual(['bursar']);
+    const money = NAVIGATION_CONFIG.find((n) => n.id === 'school_reports')?.subItems?.find((s) => s.href === '/school-reports/money');
+    expect(money?.roles).toContain('bursar');
   });
 
-  it('the Reports menu item is for the principal and admin only', () => {
-    const item = NAVIGATION_CONFIG.find((n) => n.id === 'school_reports');
-    expect(item?.href).toBe('/school-reports');
-    expect(item?.roles).toEqual(['principal', 'admin']);
+  it('Reports is one menu with Overview, Money, Results and Attendance', () => {
+    const group = NAVIGATION_CONFIG.find((n) => n.id === 'school_reports');
+    expect(group?.href).toBeUndefined();
+    expect(group?.subItems?.map((s) => s.label)).toEqual(['Overview', 'Money', 'Results', 'Attendance']);
+    expect(group?.subItems?.find((s) => s.label === 'Overview')).toMatchObject({ href: '/school-reports', exact: true, roles: ['principal', 'admin'] });
+    for (const s of group?.subItems ?? []) {
+      if (s.label !== 'Money') expect(s.roles).not.toContain('bursar');
+    }
   });
 });
 
@@ -76,7 +79,7 @@ describe('report wording', () => {
 
   it('lists what needs attention today', () => {
     const rows = attentionRows(today);
-    expect(rows[0]).toMatchObject({ label: 'Registers not taken', value: '2 · Year 3 Green, KG 2', urgent: true });
+    expect(rows[0]).toMatchObject({ label: 'Registers not taken', value: '2', detail: 'Year 3 Green, KG 2', urgent: true });
     expect(rows[1]).toMatchObject({ value: '3' });
     expect(rows[2]).toMatchObject({ value: '1 item' });
     expect(rows[3]).toMatchObject({ value: '1 · leave' });
@@ -119,7 +122,8 @@ describe('report screens', () => {
     render(<MemoryRouter><AttendanceReportPage /></MemoryRouter>);
     expect(await screen.findByText('Trevor Okello')).toBeTruthy();
     expect(screen.getByText('7 days · 18%')).toBeTruthy();
-    const labels = screen.getAllByText(/^(Year 1|Year 3 Green)$/).map((n) => n.textContent);
+    const byClass = document.getElementById('byclass-section')!;
+    const labels = Array.from(byClass.querySelectorAll('span.font-bold')).map((n) => n.textContent).filter((t) => /^(Year 1|Year 3 Green)$/.test(t ?? ''));
     expect(labels).toEqual(['Year 3 Green', 'Year 1']);
   });
 

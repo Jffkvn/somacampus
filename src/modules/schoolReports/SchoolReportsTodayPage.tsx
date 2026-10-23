@@ -4,7 +4,8 @@ import { LoadingState } from '../../components/ui/LoadingState';
 import { useAuth } from '../../lib/authContext';
 import { useSchoolIdentity } from '../../lib/useSchoolIdentity';
 import { changeWords, moneyShort, schoolReportsService, type TodayReport } from './schoolReportsService';
-import { BigNumber, ReportError, ReportFrame, downloadCsv, pct } from './ReportParts';
+import { Bell, BookOpen, CalendarDays, CheckCircle2, ChevronRight, ClipboardCheck, Inbox, Package, Sun, UserX, Users, Wallet, type LucideIcon } from 'lucide-react';
+import { BigNumber, ReportError, ReportFrame, ReportSection, downloadCsv, pct } from './ReportParts';
 
 const LOW_DAY = 90;
 
@@ -20,12 +21,13 @@ function shortDay(iso: string): string {
 }
 
 /** One plain line for each thing the principal should look at today. */
-export function attentionRows(r: TodayReport): Array<{ label: string; value: string; to?: string; urgent?: boolean }> {
-  const rows: Array<{ label: string; value: string; to?: string; urgent?: boolean }> = [];
+export function attentionRows(r: TodayReport): Array<{ label: string; value: string; detail?: string; to?: string; urgent?: boolean }> {
+  const rows: Array<{ label: string; value: string; detail?: string; to?: string; urgent?: boolean }> = [];
   const notTaken = r.registersNotTaken.length;
   rows.push({
     label: 'Registers not taken',
-    value: notTaken === 0 ? 'All taken' : `${notTaken} · ${r.registersNotTaken.join(', ')}`,
+    value: notTaken === 0 ? 'All taken' : String(notTaken),
+    detail: notTaken === 0 ? undefined : r.registersNotTaken.join(', '),
     to: '/students/attendance',
     urgent: notTaken > 0,
   });
@@ -60,7 +62,7 @@ export const SchoolReportsTodayPage: React.FC = () => {
 
   useEffect(() => { void load(); }, [load]);
 
-  if (error) return <ReportFrame title="Today"><ReportError message={error} onRetry={load} /></ReportFrame>;
+  if (error) return <ReportFrame title="Today" icon={Sun}><ReportError message={error} onRetry={load} /></ReportFrame>;
   if (!report) return <LoadingState label="Loading today’s report..." />;
 
   const lessonsNow = lessonRate(report.lessonsThisWeek);
@@ -77,66 +79,92 @@ export const SchoolReportsTodayPage: React.FC = () => {
     ['Lessons recorded this week (%)', lessonsNow],
     ['Lessons recorded last week (%)', lessonsBefore],
     ['Pupils often absent (10%+)', report.oftenAbsent],
-    ...rows.map((r) => [r.label, r.value] as [string, string]),
+    ...rows.map((r) => [r.label, r.detail ? `${r.value}: ${r.detail}` : r.value] as [string, string]),
     ...report.week.map((d) => [`Attendance ${d.day}`, d.rate] as [string, number | null]),
   ]);
 
+  const ROW_ICON: Record<string, LucideIcon> = {
+    'Registers not taken': ClipboardCheck,
+    'Lessons not recorded this week': BookOpen,
+    'Supplies running low': Package,
+    'Waiting for your approval': Inbox,
+  };
+
   return (
-    <ReportFrame title={`Today at ${schoolName || 'school'}`} subtitle={longDate(report.today)} onDownload={download}>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <BigNumber label="Pupils in today" value={pct(report.attendanceToday)} to="/school-reports/attendance"
+    <ReportFrame title={`Today at ${schoolName || 'school'}`} subtitle={longDate(report.today)} icon={Sun} onDownload={download}>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <BigNumber label="Pupils in today" value={pct(report.attendanceToday)} to="/school-reports/attendance" icon={Users} accent="teal"
           note={report.attendanceToday == null ? { text: 'No registers yet today', tone: 'plain' } : withNote(changeWords(report.attendanceToday, report.attendanceSameDayLastWeek), `last ${new Date(`${report.today}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long' })}`)} />
         {report.feesThisWeek != null && (
-          <BigNumber label="Fees received this week" value={`UGX ${moneyShort(report.feesThisWeek)}`} to="/school-reports/money"
+          <BigNumber label="Fees received this week" value={`UGX ${moneyShort(report.feesThisWeek)}`} to="/school-reports/money" icon={Wallet} accent="emerald"
             note={withNote(changeWords(report.feesThisWeek, report.feesLastWeek, 'money'), 'last week')} />
         )}
-        <BigNumber label="Lessons recorded this week" value={pct(lessonsNow)}
+        <BigNumber label="Lessons recorded this week" value={pct(lessonsNow)} icon={BookOpen} accent="violet"
           note={lessonsNow == null ? { text: 'No lessons on the timetable', tone: 'plain' } : withNote(changeWords(lessonsNow, lessonsBefore), 'last week')} />
-        <BigNumber label="Often absent (10%+ this term)" value={report.oftenAbsent == null ? '—' : String(report.oftenAbsent)}
+        <BigNumber label="Often absent" value={report.oftenAbsent == null ? '—' : String(report.oftenAbsent)} icon={UserX} accent="sky"
           attention={(report.oftenAbsent ?? 0) > 0} to="/school-reports/attendance#often-absent"
-          note={{ text: (report.oftenAbsent ?? 0) > 0 ? 'pupils, see the list' : 'no pupils', tone: 'plain' }} />
+          note={{ text: (report.oftenAbsent ?? 0) > 0 ? 'pupils missed 10%+ this term' : 'no pupils this term', tone: 'plain' }} />
       </div>
 
       <div className="flex flex-wrap gap-5">
-        <section aria-labelledby="attention" className="flex-[1_1_520px] min-w-0 bg-white border border-slate-200 rounded-2xl px-6 py-5">
-          <h2 id="attention" className="text-xl font-extrabold text-ink mb-2">Needs attention today</h2>
-          {rows.map((r, i) => {
-            const inner = (
-              <>
-                <span className="font-bold">{r.label}</span>
-                <span className={`font-extrabold text-right ${r.urgent ? 'text-red-800' : ''}`}>{r.value}</span>
-              </>
-            );
-            const cls = `flex justify-between gap-3 py-3.5 text-ink no-underline ${i < rows.length - 1 ? 'border-b border-slate-100' : ''}`;
-            return r.to ? <Link key={r.label} to={r.to} className={`${cls} hover:text-primary`}>{inner}</Link> : <div key={r.label} className={cls}>{inner}</div>;
-          })}
+        <ReportSection id="attention" title="Needs attention today" icon={Bell} accent="amber" className="flex-[1_1_520px]">
+          <div className="space-y-2">
+            {rows.map((r) => {
+              const Icon = ROW_ICON[r.label] ?? Bell;
+              const quiet = /^(All taken|None|Nothing|0)$/.test(r.value);
+              const inner = (
+                <>
+                  <span className="flex items-center gap-3 min-w-0">
+                    <span className={`w-9 h-9 shrink-0 rounded-xl flex items-center justify-center ${r.urgent ? 'bg-red-100 text-red-800' : quiet ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200/70 text-slate-700'}`}>
+                      {quiet ? <CheckCircle2 className="w-5 h-5" aria-hidden="true" /> : <Icon className="w-5 h-5" aria-hidden="true" />}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="font-bold block">{r.label}</span>
+                      {r.detail && <span className={`text-sm block ${r.urgent ? 'text-red-800' : 'text-slate-600'}`}>{r.detail}</span>}
+                    </span>
+                  </span>
+                  <span className="shrink-0 flex items-center gap-2">
+                    <span className={`font-extrabold text-right ${r.urgent ? 'text-red-800' : quiet ? 'text-emerald-800' : ''}`}>{r.value}</span>
+                    {r.to && <ChevronRight className="w-4 h-4 text-slate-400 print:hidden" aria-hidden="true" />}
+                  </span>
+                </>
+              );
+              const cls = `flex items-center justify-between gap-3 px-3.5 py-3 rounded-2xl text-ink no-underline ${r.urgent ? 'bg-red-50' : 'bg-slate-50'}`;
+              return r.to
+                ? <Link key={r.label} to={r.to} className={`${cls} hover:bg-slate-100`}>{inner}</Link>
+                : <div key={r.label} className={cls}>{inner}</div>;
+            })}
+          </div>
           {report.lowStock.length > 0 && (
-            <p className="text-sm text-slate-600 pt-2">Low: {report.lowStock.map((s) => `${s.name} (${s.left}${s.unit ? ` ${s.unit}` : ''} left)`).join(', ')}</p>
+            <p className="text-sm text-slate-600 pt-3">Low: {report.lowStock.map((s) => `${s.name} (${s.left}${s.unit ? ` ${s.unit}` : ''} left)`).join(', ')}</p>
           )}
-        </section>
+        </ReportSection>
 
-        <section aria-labelledby="week" className="flex-[1_1_380px] min-w-0 bg-white border border-slate-200 rounded-2xl px-6 py-5 flex flex-col gap-2.5">
-          <h2 id="week" className="text-xl font-extrabold text-ink">Attendance this week</h2>
+        <ReportSection id="week" title="Attendance this week" icon={CalendarDays} accent="sky" className="flex-[1_1_380px] flex flex-col">
           {report.week.every((d) => d.rate == null) ? (
-            <p className="text-slate-600">No registers taken this week yet.</p>
+            <div className="flex-1 flex flex-col items-center justify-center text-center gap-2 py-8 rounded-2xl bg-slate-50">
+              <CalendarDays className="w-8 h-8 text-slate-400" aria-hidden="true" />
+              <p className="text-slate-600 font-semibold">No registers taken this week yet.</p>
+            </div>
           ) : (
-            <div className="flex items-end gap-3.5 h-40 pt-2">
+            <div className="flex items-end gap-3 h-48 pt-2">
               {report.week.map((d) => {
                 const low = d.rate != null && d.rate < LOW_DAY;
                 return (
                   <div key={d.day} className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end">
-                    <div className={`w-full rounded-lg ${d.rate == null ? 'bg-slate-100' : low ? 'bg-amber-700' : 'bg-primary'}`}
-                      style={{ height: `${d.rate == null ? 6 : Math.max(6, d.rate * 1.32)}px` }} aria-hidden="true" />
-                    <span className="text-[13px] font-bold">{shortDay(d.day)} {pct(d.rate)}</span>
+                    <span className={`text-sm font-extrabold ${low ? 'text-amber-800' : 'text-ink'}`}>{pct(d.rate)}</span>
+                    <div className={`w-full rounded-xl bg-gradient-to-t ${d.rate == null ? 'from-slate-100 to-slate-100' : low ? 'from-amber-600 to-amber-400' : 'from-teal-700 to-teal-500'}`}
+                      style={{ height: `${d.rate == null ? 6 : Math.max(6, d.rate * 1.3)}px` }} aria-hidden="true" />
+                    <span className="text-[13px] font-bold text-slate-600">{shortDay(d.day)}</span>
                   </div>
                 );
               })}
             </div>
           )}
           {lowDays.length > 0 && (
-            <p className="text-sm text-slate-600">Low {lowDays.length === 1 ? 'day' : 'days'}: {lowDays.map((d) => `${shortDay(d.day)} ${pct(d.rate)}`).join(', ')}.</p>
+            <p className="text-sm text-slate-600 mt-2">Low {lowDays.length === 1 ? 'day' : 'days'}: {lowDays.map((d) => `${shortDay(d.day)} ${pct(d.rate)}`).join(', ')}.</p>
           )}
-        </section>
+        </ReportSection>
       </div>
     </ReportFrame>
   );

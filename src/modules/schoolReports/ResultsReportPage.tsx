@@ -3,7 +3,8 @@ import { LoadingState } from '../../components/ui/LoadingState';
 import { useAuth } from '../../lib/authContext';
 import { orderSchoolYears } from '../../lib/schoolYears';
 import { changeWords, schoolReportsService, type ResultsReport } from './schoolReportsService';
-import { BigNumber, ReportError, ReportFrame, downloadCsv, pct } from './ReportParts';
+import { AlertTriangle, Award, BookMarked, GraduationCap, Layers, NotebookPen, TrendingUp } from 'lucide-react';
+import { Bar, BigNumber, ReportError, ReportFrame, ReportSection, downloadCsv, pct } from './ReportParts';
 
 const LOW_SUBJECT = 50;
 
@@ -35,7 +36,7 @@ export function subjectHighlights(r: ResultsReport): { best: ResultsReport['bySu
   return { best: sorted[0] ?? null, worst: sorted.length > 1 ? sorted[sorted.length - 1] : null, compared: false };
 }
 
-const toneText = (tone: string) => (tone === 'up' ? 'text-emerald-800' : tone === 'down' ? 'text-orange-800' : 'text-slate-600');
+const toneChip = (tone: string) => (tone === 'up' ? 'bg-success-tint text-success-text' : tone === 'down' ? 'bg-orange-100 text-orange-900' : 'bg-slate-100 text-slate-700');
 
 export const ResultsReportPage: React.FC = () => {
   const { schoolId } = useAuth();
@@ -55,7 +56,7 @@ export const ResultsReportPage: React.FC = () => {
 
   useEffect(() => { void load(); }, [load]);
 
-  if (error) return <ReportFrame title="Results"><ReportError message={error} onRetry={load} /></ReportFrame>;
+  if (error) return <ReportFrame title="Results" icon={GraduationCap}><ReportError message={error} onRetry={load} /></ReportFrame>;
   if (!report) return <LoadingState label="Loading the results report..." />;
 
   const className = report.classes.find((c) => c.id === report.classId)?.name;
@@ -73,8 +74,8 @@ export const ResultsReportPage: React.FC = () => {
   return (
     <ReportFrame title="Results"
       subtitle={`${className ?? 'Whole school'} · ${niceDate(report.from)} to ${niceDate(report.to)}, compared with ${niceDate(report.previousFrom)} to ${niceDate(report.previousTo)}`}
-      onDownload={download}>
-      <label className="flex flex-col text-sm font-bold text-ink w-full sm:w-80 print:hidden">Class
+      icon={GraduationCap} onDownload={download}>
+      <label className="flex flex-col text-sm font-bold text-ink w-full sm:w-80 bg-white border border-slate-200 rounded-2xl px-5 py-4 shadow-sm print:hidden">Class
         <select value={classId ?? ''} onChange={(e) => setClassId(e.target.value || null)}
           className="mt-1 min-h-11 px-3 rounded-xl border border-slate-300 bg-white font-normal">
           <option value="">Whole school</option>
@@ -83,24 +84,24 @@ export const ResultsReportPage: React.FC = () => {
       </label>
 
       {report.marks === 0 ? (
-        <p className="bg-white border border-slate-200 rounded-2xl px-6 py-5 text-slate-600">
-          No marks recorded in these dates yet. Exams, quizzes and marked homework appear here once teachers mark them.
-        </p>
+        <div className="bg-white border border-slate-200 rounded-2xl px-6 py-10 shadow-sm flex flex-col items-center text-center gap-3">
+          <span className="w-14 h-14 rounded-2xl bg-violet-100 text-violet-800 flex items-center justify-center"><NotebookPen className="w-7 h-7" aria-hidden="true" /></span>
+          <p className="text-slate-600 max-w-md">No marks recorded in these dates yet. Exams, quizzes and marked homework appear here once teachers mark them.</p>
+        </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-            <BigNumber label={className ? 'Class average' : 'School average'} value={pct(report.average)}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <BigNumber label={className ? 'Class average' : 'School average'} value={pct(report.average)} icon={GraduationCap} accent="teal"
               note={change ? { ...change, text: change.tone === 'same' ? 'same as before' : `${change.text} on before` } : { text: 'Nothing earlier to compare', tone: 'plain' }} />
-            <BigNumber label="Pupils who improved" value={report.pupilsCompared > 0 ? `${report.pupilsImproved} of ${report.pupilsCompared}` : '—'}
+            <BigNumber label="Pupils who improved" icon={TrendingUp} accent="emerald" value={report.pupilsCompared > 0 ? `${report.pupilsImproved} of ${report.pupilsCompared}` : '—'}
               note={{ text: report.pupilsCompared > 0 ? `${report.pupilsWentDown} went down` : 'No pupil has marks in both periods', tone: 'plain' }} />
-            <BigNumber label={compared ? 'Most improved subject' : 'Strongest subject'} value={best?.name ?? '—'}
+            <BigNumber label={compared ? 'Most improved subject' : 'Strongest subject'} value={best?.name ?? '—'} icon={Award} accent="violet"
               note={best ? (compared ? changeCell(best.average, best.previous) : { text: pct(best.average), tone: 'plain' }) : { text: compared ? 'No subject went up' : 'Only one subject marked', tone: 'plain' }} />
-            <BigNumber label="Needs attention" value={worst?.name ?? '—'} attention={!!worst}
+            <BigNumber label="Needs attention" value={worst?.name ?? '—'} icon={AlertTriangle} accent="sky" attention={!!worst}
               note={worst ? (compared ? changeCell(worst.average, worst.previous) : { text: pct(worst.average), tone: 'plain' }) : { text: compared ? 'No subject went down' : 'Only one subject marked', tone: 'plain' }} />
           </div>
 
-          <section aria-labelledby="subjects" className="bg-white border border-slate-200 rounded-2xl px-6 py-5">
-            <h2 id="subjects" className="text-xl font-extrabold text-ink mb-3">By subject</h2>
+          <ReportSection id="subjects" title="By subject" icon={BookMarked} accent="violet">
             <div className="overflow-x-auto">
               <table className="w-full text-left min-w-[620px]">
                 <thead>
@@ -121,13 +122,11 @@ export const ResultsReportPage: React.FC = () => {
                         <td className="py-3 pr-3 font-bold">{s.name}</td>
                         <td className="py-3 px-3">
                           <div className="flex items-center gap-2">
-                            <div className="flex-1 h-3 rounded-full bg-slate-100" aria-hidden="true">
-                              <div className={`h-3 rounded-full ${low ? 'bg-amber-700' : 'bg-primary'}`} style={{ width: `${Math.min(100, s.average ?? 0)}%` }} />
-                            </div>
+                            <Bar value={s.average} low={low} accent="violet" />
                             <span className="w-12 text-right font-extrabold">{pct(s.average)}</span>
                           </div>
                         </td>
-                        <td className={`py-3 px-3 font-bold ${toneText(c.tone)}`}>{c.text}</td>
+                        <td className="py-3 px-3"><span className={`inline-block rounded-full px-2.5 py-0.5 text-sm font-bold ${toneChip(c.tone)}`}>{c.text}</span></td>
                         <td className="py-3 px-3 text-right">{s.marks}</td>
                         <td className="py-3 pl-3 text-sm">
                           {s.teachers.length === 0 ? '—' : s.teachers.length <= 2 ? s.teachers.join(', ') : `${s.teachers.slice(0, 2).join(', ')} and ${s.teachers.length - 2} more`}
@@ -139,21 +138,28 @@ export const ResultsReportPage: React.FC = () => {
               </table>
             </div>
             <p className="text-sm text-slate-600 mt-2">From exams, quizzes and marked homework, the same marks as report cards.</p>
-          </section>
+          </ReportSection>
 
-          <section aria-labelledby="streams" className="bg-white border border-slate-200 rounded-2xl px-6 py-5">
-            <h2 id="streams" className="text-xl font-extrabold text-ink mb-2">{className ? 'Streams side by side' : 'By class'}</h2>
-            {report.byGroup.map((g, i) => {
-              const c = changeCell(g.average, g.previous);
-              return (
-                <div key={`${g.classId}:${g.streamId ?? ''}`} className={`flex justify-between gap-3 py-3 ${i < report.byGroup.length - 1 ? 'border-b border-slate-100' : ''}`}>
-                  <span className="font-bold">{g.label}</span>
-                  <span className="font-extrabold">{pct(g.average)} <span className={`text-sm ml-1 ${toneText(c.tone)}`}>{c.text}</span></span>
-                </div>
-              );
-            })}
-            <p className="text-sm text-slate-600 pt-2">Classes with no marks in these dates are not listed.</p>
-          </section>
+          <ReportSection id="streams" title={className ? 'Streams side by side' : 'By class'} icon={Layers} accent="teal">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {report.byGroup.map((g) => {
+                const c = changeCell(g.average, g.previous);
+                return (
+                  <div key={`${g.classId}:${g.streamId ?? ''}`} className="rounded-2xl bg-slate-50 px-4 py-3.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold">{g.label}</span>
+                      <span className={`inline-block rounded-full px-2.5 py-0.5 text-sm font-bold ${toneChip(c.tone)}`}>{c.text}</span>
+                    </div>
+                    <div className="flex items-center gap-2 mt-2">
+                      <Bar value={g.average} low={g.average != null && g.average < LOW_SUBJECT} />
+                      <span className="w-12 text-right text-lg font-extrabold">{pct(g.average)}</span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <p className="text-sm text-slate-600 pt-3">Classes with no marks in these dates are not listed.</p>
+          </ReportSection>
         </>
       )}
     </ReportFrame>

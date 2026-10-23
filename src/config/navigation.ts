@@ -21,6 +21,8 @@ export interface NavSubItem {
   roles?: UserRole[];
   /** Shown only at schools that teach online (School Setup). */
   online?: boolean;
+  /** Active only on this exact page, not on pages below it. */
+  exact?: boolean;
 }
 
 export interface NavGroup {
@@ -51,15 +53,13 @@ export const NAVIGATION_CONFIG: NavGroup[] = [
     id: 'school_reports',
     label: 'Reports',
     icon: BarChart3,
-    href: '/school-reports',
-    roles: ['principal', 'admin'],
-  },
-  {
-    id: 'money_report',
-    label: 'Money Report',
-    icon: BarChart3,
-    href: '/school-reports/money',
-    roles: ['bursar'],
+    roles: ['principal', 'admin', 'bursar'],
+    subItems: [
+      { label: 'Overview', href: '/school-reports', roles: ['principal', 'admin'], exact: true },
+      { label: 'Money', href: '/school-reports/money', roles: ['principal', 'admin', 'bursar'] },
+      { label: 'Results', href: '/school-reports/results', roles: ['principal', 'admin'] },
+      { label: 'Attendance', href: '/school-reports/attendance', roles: ['principal', 'admin'] },
+    ],
   },
   {
     id: 'teaching',
