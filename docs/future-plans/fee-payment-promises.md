@@ -1,6 +1,6 @@
 # Future: fee payment promises and reminders
 
-Status: noted for later (owner request, 18 October 2026). Nothing here is built.
+Status: noted for later (owner request, 18 October 2026). Nothing here is built. When it is, show promises due on the Money report and on the Overview's "Needs attention today" ([reports, later additions](reports-later.md)).
 
 **Owner decisions (18 October 2026):**
 - The office must agree every promise date.

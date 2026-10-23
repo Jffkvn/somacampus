@@ -1,6 +1,6 @@
 # SomaCampus project location and document index
 
-Updated 10 October 2026 at the product owner's request.
+Updated 10 October 2026 at the product owner's request; current work updated 23 October 2026.
 
 ## One active directory
 
@@ -25,11 +25,18 @@ The local archive includes credentials, raw captures and legacy live-test script
 
 ## Where to look next
 
-**Current work (14 October):** branch `codex/teacher-first-pilot` is committed locally (not yet pushed or merged); see the [checkpoint](plans/2026-10-13-teacher-first-pilot-CHECKPOINT.md) and its 14 October update. Ten migrations (`20261013000001`–`20261014000002`) and the `ai-teaching-assistant` function are live. GitHub `main` does not yet contain this slice.
+**Current work (23 October):** GitHub `main` contains the teacher set-up, teacher speed work and phone app steps 1–3 ([PR #62](https://github.com/Jffkvn/somacampus/pull/62)), and the Reports menu ([PR #63](https://github.com/Jffkvn/somacampus/pull/63)). Every migration in `main` is applied to the test database. Next: phone app step 4 (teacher and head phone screens). Ideas not yet built are in [future plans](future-plans/README.md).
+
+Earlier (14 October): the teacher-first pilot, see the [checkpoint](plans/2026-10-13-teacher-first-pilot-CHECKPOINT.md).
 
 | Need | Location |
 |---|---|
 | Product and engineering rules | [AGENTS.md](../AGENTS.md) |
+| What is built, in order | [Project status](PROJECT-STATUS.md) |
+| Ideas agreed but not built yet | [Future plans](future-plans/README.md) |
+| Reports: what was built and what was left for later | [Reports plan](plans/2026-10-23-reports-plan.md), [later additions](future-plans/reports-later.md) |
+| Teacher set-up journey | [Plan](plans/2026-10-20-teacher-setup-journey.md) |
+| Phone app | [Plan and status](future-plans/phone-app/README.md) |
 | Database speed, measuring a slow page, and each school's database size, region and backups | [Database speed](architecture/database-speed.md) |
 | Learning charter and phased status | [Charter](plans/2026-09-22-digital-learning-spine.md), [STATUS](plans/2026-09-22-digital-learning-spine-STATUS.md) |
 | Security remediation record | [GPT6 remediation](verification/qa-e2e/GPT6-SECURITY-REMEDIATION.md) |
