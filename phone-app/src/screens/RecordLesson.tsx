@@ -100,7 +100,14 @@ export const RecordLesson: React.FC = () => {
     if (!how) { setError('Choose how the lesson went.'); return; }
     setSaving(true); setError(null);
     const keepOnPhone = () => {
-      keepLesson(user!.id, payload());
+      try {
+        keepLesson(user!.id, payload());
+      } catch (e) {
+        // Not kept: say so and leave the record open, never "saved".
+        setError(e instanceof Error ? e.message : 'This phone could not keep the lesson record.');
+        setSaving(false);
+        return;
+      }
       toast.success('Lesson saved on this phone. It will send when online.'); navigate('/teacher/today', { replace: true });
     };
     if (!navigator.onLine) { keepOnPhone(); return; }

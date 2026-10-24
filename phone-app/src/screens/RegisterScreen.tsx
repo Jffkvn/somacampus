@@ -41,8 +41,6 @@ export const RegisterScreen: React.FC = () => {
   const [reason, setReason] = useState('');
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  // When the register being corrected was saved, so a correction kept on the phone can be checked against it.
-  const [savedAt, setSavedAt] = useState<string | null>(null);
 
   useEffect(() => {
     if (!day || !target || !user?.id || !schoolId) return;
@@ -53,10 +51,6 @@ export const RegisterScreen: React.FC = () => {
         setPupils(list);
         setKeptAt(at);
         setMarks(Object.fromEntries(list.map((p) => [p.id, p.status])));
-        if (target.todayDailyAttendance?.isRecorded && !at) {
-          teacherService.getSavedRegister(schoolId, target.classId, target.streamId, day.date)
-            .then((r) => active && setSavedAt(r?.recordedAt ?? null)).catch(() => undefined);
-        }
       })
       .catch((e) => active && setLoadError(e instanceof Error ? e.message : 'The class list could not be loaded.'));
     return () => { active = false; };
@@ -88,8 +82,17 @@ export const RegisterScreen: React.FC = () => {
   const save = async () => {
     if (alreadyTaken && changed.length > 0 && !reason.trim()) { setSaveError('Add a reason for the changes before saving.'); return; }
     setSaving(true); setSaveError(null);
+    // A correction carries each pupil's mark as loaded here, so it cannot overwrite a later change.
+    const correction = alreadyTaken && changed.length ? { reason: reason.trim(), expected: original as Record<string, Mark> } : undefined;
     const keepOnPhone = () => {
-      keepRegister(user!.id, { ...payload(), ...(alreadyTaken && changed.length ? { correction: { reason: reason.trim(), savedAt: savedAt ?? null } } : {}) });
+      try {
+        keepRegister(user!.id, { ...payload(), ...(correction ? { correction } : {}) });
+      } catch (e) {
+        // Not kept: say so and leave the register open, never "saved".
+        setSaveError(e instanceof Error ? e.message : 'This phone could not keep the register.');
+        setSaving(false);
+        return;
+      }
       toast.success('Register saved on this phone. It will send when online.'); navigate('/teacher/today', { replace: true });
     };
     if (!navigator.onLine) { keepOnPhone(); return; }
@@ -97,6 +100,7 @@ export const RegisterScreen: React.FC = () => {
       await teacherService.recordDailyAttendance({
         ...payload(),
         records: pupils.map((p) => ({ studentId: p.id, status: marks[p.id], correctionReason: alreadyTaken && original[p.id] !== marks[p.id] ? reason.trim() : undefined })),
+        ...(correction ? { expectedMarks: correction.expected } : {}),
       });
       void sendWaiting(user!.id);
       toast.success(`Register sent · ${counts.present + counts.late} in school`); navigate('/teacher/today', { replace: true });

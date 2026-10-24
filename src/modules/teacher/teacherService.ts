@@ -154,6 +154,8 @@ export const teacherService = {
     classTeacherId: string;
     recordedByTeacherId: string;
     records: Array<{ studentId: string; status: 'present' | 'absent' | 'late' | 'excused'; remarks?: string; correctionReason?: string }>;
+    /** Each pupil's mark as the sender last saw it: the server refuses the save if the register changed since. */
+    expectedMarks?: Record<string, 'present' | 'absent' | 'late' | 'excused'>;
   }): Promise<AttendanceSession> {
     const isUUID = (id: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
     if (!isUUID(params.schoolId) || !isUUID(params.classId) || (params.streamId && !isUUID(params.streamId))) throw new Error('A valid school and class are required.');
@@ -165,6 +167,7 @@ export const teacherService = {
       p_school_id: params.schoolId, p_class_id: params.classId, p_stream_id: params.streamId ?? null, p_date: params.date,
       p_class_teacher_id: params.classTeacherId, p_recorded_by_teacher_id: params.recordedByTeacherId,
       p_records: params.records.map(r => ({ student_id: r.studentId, status: r.status, ...(r.remarks !== undefined ? { remarks: r.remarks.trim() || null } : {}), correction_reason: r.correctionReason?.trim() || r.remarks?.trim() || null })),
+      ...(params.expectedMarks ? { p_expected: params.expectedMarks } : {}),
     });
     if (error) throw new Error(`Register could not be saved: ${error.message}`);
     if (!session?.id || session.school_id !== params.schoolId || session.class_id !== params.classId || session.date !== params.date || session.recorded_by_teacher_id !== params.recordedByTeacherId || session.total_students !== params.records.length) {

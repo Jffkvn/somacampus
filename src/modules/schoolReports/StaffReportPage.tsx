@@ -46,7 +46,7 @@ export const StaffReportPage: React.FC = () => {
   const prevMonth = new Date(`${report.previousFrom}T12:00:00`).toLocaleDateString('en-GB', { month: 'long' });
 
   const download = () => downloadCsv(`staff-${report.from.slice(0, 7)}.csv`,
-    ['Section', 'Name', 'Days present', 'School days', 'Days on leave', 'Late clock-ins', 'Lessons timetabled', 'Lessons recorded', 'Lessons recorded %', 'Registers on time %', 'Leave days left', 'Cost (UGX)'],
+    ['Section', 'Name', 'Days present', 'School days', 'Days on leave', 'Late clock-ins', 'Lessons timetabled', 'Lessons recorded', 'Lessons recorded %', 'Registers on time %', 'Annual leave days left', 'Cost (UGX)'],
     [
       ...report.teachers.map((t) => ['Teacher', t.name, t.present, report.schoolDays, t.onLeave, t.late, t.scheduled, t.recorded, t.lessonRate, t.registersOnTime, t.leaveLeft, ''] as Array<string | number | null>),
       ...report.payrollByDepartment.map((d) => ['Payroll', d.department, '', '', '', '', '', '', '', '', '', d.cost] as Array<string | number | null>),
@@ -86,7 +86,7 @@ export const StaffReportPage: React.FC = () => {
                   <th className="py-2 px-3 font-semibold text-right">Late clock-ins</th>
                   <th className="py-2 px-3 font-semibold w-56">Lessons recorded</th>
                   <th className="py-2 px-3 font-semibold text-right">Registers on time</th>
-                  <th className="py-2 pl-3 font-semibold text-right">Leave left</th>
+                  <th className="py-2 pl-3 font-semibold text-right">Annual leave left</th>
                 </tr>
               </thead>
               <tbody>
@@ -125,7 +125,7 @@ export const StaffReportPage: React.FC = () => {
           </button>
         )}
         <p className="text-sm text-slate-600 mt-2">
-          Needs attention first. Late means clocked in after the day’s first lesson; lessons count from the published timetable, leave days left out; registers on time means by 8:30 am.
+          Needs attention first. Late means clocked in after the day’s first lesson; lessons count from the published timetable, leave days left out; registers on time means by 8:30 am; annual leave left is worked out as on the HR page, after approved and pending requests.
         </p>
       </ReportSection>
 
