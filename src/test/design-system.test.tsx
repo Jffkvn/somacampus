@@ -124,7 +124,10 @@ describe('Phase 1 Domain Contracts Verification', () => {
   });
 
   it('leadershipService returns valid LeadershipLessonSummary adhering to the contract', async () => {
+    // Sample figures only in the explicit mock environment, never because of a school id.
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://mock.supabase.co');
     const data = await leadershipService.getSchoolLeadershipDashboard('school-01', '2026-09-03');
+    vi.unstubAllEnvs();
     expect(data.stats.enrolledStudents).toBeGreaterThan(0);
     expect(data.activeLessons.length).toBeGreaterThan(0);
     expect(data.activeLessons[0]).toHaveProperty('visibleLessonNote');

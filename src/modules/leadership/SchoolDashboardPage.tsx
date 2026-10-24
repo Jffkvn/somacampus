@@ -19,12 +19,11 @@ import { SchoolFeaturesCard } from '../admin/SchoolFeaturesCard';
 import { AiHealthCard } from '../admin/AiHealthCard';
 import { SetupStatusCard } from '../admin/SetupStatusCard';
 
-const PILOT_SCHOOL_ID = '22222222-2222-2222-2222-222222222222';
-
 export const SchoolDashboardPage: React.FC = () => {
   const navigate = useNavigate();
   const { schoolId } = useAuth();
-  const effectiveSchoolId = schoolId ?? PILOT_SCHOOL_ID;
+  // No school selected: nothing is read (no fallback to a test school).
+  const effectiveSchoolId = schoolId;
 
   const [data, setData] = useState<LeadershipDashboardViewModel | null>(null);
   const [moneyPicture, setMoneyPicture] = useState<InstitutionalMoneyPicture | null>(null);
@@ -33,14 +32,16 @@ export const SchoolDashboardPage: React.FC = () => {
 
   useEffect(() => {
     async function load() {
+      if (!effectiveSchoolId) { setData(null); setIsLoading(false); return; }
       try {
         setIsLoading(true);
         const todayStr = toLocalYYYYMMDD(new Date());
 
         const [res, money] = await Promise.all([
+          // A failed read shows "temporarily unavailable", never sample figures.
           leadershipService.getSchoolLeadershipDashboard(effectiveSchoolId, todayStr).catch((err) => {
-            console.error('Leadership dashboard query failed, using fallback:', err);
-            return leadershipService.getSchoolLeadershipDashboard('school-fallback', todayStr);
+            console.error('Leadership dashboard query failed:', err);
+            return null;
           }),
           moneyMovementService.getInstitutionalMoneyPicture(effectiveSchoolId).catch((err) => {
             console.warn('Money picture load failed:', err);
