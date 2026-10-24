@@ -221,5 +221,5 @@ SELECT pg_temp.register_require((SELECT count(*) = 0 FROM public.student_attenda
 SELECT pg_temp.register_require((SELECT count(*) = 0 FROM public.student_attendance_records WHERE school_id = pg_temp.register_id('school') AND date = CURRENT_DATE + 1), 'per-pupil error rolls back earlier pupil record');
 
 RESET ROLE;
-SELECT pg_temp.register_require(NOT has_function_privilege('anon', 'public.record_daily_class_attendance_atomic(uuid,uuid,uuid,date,uuid,uuid,jsonb)', 'EXECUTE'), 'anonymous execution denied');
+SELECT pg_temp.register_require(NOT has_function_privilege('anon', 'public.record_daily_class_attendance_atomic(uuid,uuid,uuid,date,uuid,uuid,jsonb,jsonb)', 'EXECUTE'), 'anonymous execution denied');
 ROLLBACK;

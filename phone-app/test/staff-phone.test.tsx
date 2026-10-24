@@ -12,7 +12,7 @@ vi.mock('@/modules/teaching/lessonService', () => ({ submitLesson: lessons.submi
 const role = vi.hoisted(() => ({ value: 'teacher' }));
 vi.mock('@/lib/authContext', () => ({ useAuth: () => ({ role: role.value, schoolId: 's1', user: { id: 'u1' } }) }));
 
-import { dropItem, isNetworkError, keepLesson, keepRegister, outboxFor, resetOutboxForTests, sendAsCorrection, sendWaiting, type RegisterPayload } from '../src/outbox';
+import { OutboxStorageError, clearOutboxFor, dropItem, isNetworkError, keepLesson, keepRegister, outboxFor, resetOutboxForTests, sendAsCorrection, sendWaiting, type RegisterPayload } from '../src/outbox';
 import { lessonStates } from '../src/screens/TeacherToday';
 import { registerCounts } from '../src/screens/RegisterScreen';
 import { EASIER_ON_COMPUTER, PHONE_TABS } from '../src/PhoneShell';
@@ -48,7 +48,7 @@ describe('saving without signal', () => {
     teacher.recordDailyAttendance.mockResolvedValue({ id: 'session' });
     await sendWaiting('u1');
     expect(teacher.recordDailyAttendance).toHaveBeenCalledWith(expect.objectContaining({ classId: 'c1', date: '2026-10-23',
-      records: [{ studentId: 'p1', status: 'present', correctionReason: undefined }, { studentId: 'p2', status: 'absent', correctionReason: undefined }] }));
+      records: [{ studentId: 'p1', status: 'present' }, { studentId: 'p2', status: 'absent' }] }));
     expect(outboxFor('u1')).toHaveLength(0);
   });
 
@@ -70,21 +70,65 @@ describe('saving without signal', () => {
     const [item] = outboxFor('u1');
     expect(item).toMatchObject({ state: 'conflict', saved: { by: 'Joan Atim' } });
 
-    // The teacher sends theirs as a correction: only the changed pupil carries the reason.
+    // The teacher sends theirs as a correction of the version shown: only the changed pupil carries the reason.
     teacher.recordDailyAttendance.mockResolvedValue({ id: 's' });
     await sendAsCorrection(item.id, 'Went home sick');
     expect(teacher.recordDailyAttendance).toHaveBeenCalledWith(expect.objectContaining({
       records: [{ studentId: 'p1', status: 'present', correctionReason: undefined }, { studentId: 'p2', status: 'absent', correctionReason: 'Went home sick' }],
+      expectedMarks: { p1: 'present', p2: 'present' },
     }));
     expect(outboxFor('u1')).toHaveLength(0);
   });
 
-  it('a correction made on the phone is sent when the saved register has not changed since', async () => {
-    keepRegister('u1', register({ p1: 'absent' }, { correction: { reason: 'Sent home', savedAt: '2026-10-23T08:10:00Z' } }));
+  it('a correction made on the phone is sent with the marks the teacher saw, for the database to check', async () => {
+    keepRegister('u1', register({ p1: 'absent' }, { correction: { reason: 'Sent home', expected: { p1: 'present' } } }));
     teacher.getSavedRegister.mockResolvedValue({ sessionId: 's', recordedByTeacherId: 'e1', recordedByName: null, recordedAt: '2026-10-23T08:10:00Z', statuses: { p1: 'present' } });
     teacher.recordDailyAttendance.mockResolvedValue({ id: 's' });
     await sendWaiting('u1');
-    expect(teacher.recordDailyAttendance).toHaveBeenCalledWith(expect.objectContaining({ records: [{ studentId: 'p1', status: 'absent', correctionReason: 'Sent home' }] }));
+    expect(teacher.recordDailyAttendance).toHaveBeenCalledWith(expect.objectContaining({
+      records: [{ studentId: 'p1', status: 'absent', correctionReason: 'Sent home' }], expectedMarks: { p1: 'present' },
+    }));
+    expect(outboxFor('u1')).toHaveLength(0);
+  });
+
+  it('a correction the database refuses because the office changed the register since is shown again, not lost', async () => {
+    keepRegister('u1', register({ p1: 'absent' }, { correction: { reason: 'Sent home', expected: { p1: 'present' } } }));
+    teacher.getSavedRegister
+      .mockResolvedValueOnce({ sessionId: 's', recordedByTeacherId: 'e1', recordedByName: null, recordedAt: 't1', statuses: { p1: 'late' } })
+      .mockResolvedValueOnce({ sessionId: 's', recordedByTeacherId: 'office', recordedByName: 'Joan Atim', recordedAt: 't2', statuses: { p1: 'late' } });
+    teacher.recordDailyAttendance.mockRejectedValue(new Error('Register could not be saved: This register was changed after you last saw it. Look at the saved register again before sending yours.'));
+    await sendWaiting('u1');
+    expect(outboxFor('u1')[0]).toMatchObject({ state: 'conflict', saved: { by: 'Joan Atim', statuses: { p1: 'late' } }, message: expect.stringContaining('changed again') });
+
+    // "Send mine" now corrects the version shown (late), and says so to the database.
+    teacher.recordDailyAttendance.mockReset().mockResolvedValue({ id: 's' });
+    await sendAsCorrection(outboxFor('u1')[0].id, 'Sent home sick');
+    expect(teacher.recordDailyAttendance).toHaveBeenCalledWith(expect.objectContaining({ expectedMarks: { p1: 'late' } }));
+    expect(outboxFor('u1')).toHaveLength(0);
+  });
+
+  it('nothing is called saved when the phone cannot store it', () => {
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('QuotaExceededError'); });
+    expect(() => keepRegister('u1', register({ p1: 'present' }))).toThrow(OutboxStorageError);
+    expect(() => keepLesson('u1', { timetableEntryId: 't', classId: 'c', schoolId: 's1', label: 'L', lessonDate: '2026-10-23', status: 'completed', whatWasTaught: '', visibleNote: '' })).toThrow(/could not keep/);
+    expect(outboxFor('u1')).toHaveLength(0);
+    setItem.mockRestore();
+  });
+
+  it('signing out stops a send already under way before its next write', async () => {
+    keepRegister('u1', register({ p1: 'present' }));
+    keepRegister('u1', register({ p1: 'present' }, { classId: 'c2', className: 'Year 3' }));
+    let release!: (v: null) => void;
+    teacher.getSavedRegister.mockImplementation(() => new Promise((r) => { release = r; }));
+    teacher.recordDailyAttendance.mockResolvedValue({ id: 's' });
+    const run = sendWaiting('u1');
+    await Promise.resolve();
+    clearOutboxFor('u1');
+    release(null);
+    await run;
+    expect(teacher.recordDailyAttendance).not.toHaveBeenCalled();
+    expect(teacher.getSavedRegister).toHaveBeenCalledTimes(1);
+    expect(outboxFor('u1')).toHaveLength(0);
   });
 
   it('drops a register that matches what is already saved', async () => {
