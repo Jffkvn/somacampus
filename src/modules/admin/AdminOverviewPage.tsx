@@ -154,18 +154,19 @@ export const AdminOverviewPage: React.FC = () => {
           .eq('is_current', true)
           .maybeSingle();
 
+        // What is set up, nothing invented: a missing term says so.
         setAcademicStatus({
-          yearName: yearData.name || '2026 Academic Year',
-          termName: termData?.name || 'Term 3',
+          yearName: yearData.name || 'Current academic year',
+          termName: termData?.name || 'no current term set',
           startDate: termData?.start_date || yearData.start_date,
           endDate: termData?.end_date || yearData.end_date,
         });
       } else {
         setAcademicStatus({
-          yearName: '2026 Academic Year',
-          termName: 'Term 3 (Active)',
-          startDate: '2026-09-01',
-          endDate: '2026-12-05',
+          yearName: 'No current academic year set',
+          termName: 'set it up in School Setup',
+          startDate: '—',
+          endDate: '—',
         });
       }
 

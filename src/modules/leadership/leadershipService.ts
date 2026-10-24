@@ -67,8 +67,7 @@ export const leadershipService = {
   async getSchoolLeadershipDashboard(schoolId: string, date: string): Promise<LeadershipDashboardViewModel> {
     const isMockEnv = !import.meta.env.VITE_SUPABASE_URL ||
       import.meta.env.VITE_SUPABASE_URL.includes('placeholder') ||
-      import.meta.env.VITE_SUPABASE_URL.includes('mock') ||
-      schoolId.startsWith('school-');
+      import.meta.env.VITE_SUPABASE_URL.includes('mock');
 
     if (isMockEnv) {
       const activeLessons = getInitialLeadershipLessons(schoolId);
@@ -462,8 +461,7 @@ export interface LiveLessonsMonitorResult {
 export async function getLiveLessonsMonitor(schoolId: string, date: string): Promise<LiveLessonsMonitorResult> {
   const isMockEnv = !import.meta.env.VITE_SUPABASE_URL ||
     import.meta.env.VITE_SUPABASE_URL.includes('placeholder') ||
-    import.meta.env.VITE_SUPABASE_URL.includes('mock') ||
-    schoolId.startsWith('school-');
+    import.meta.env.VITE_SUPABASE_URL.includes('mock');
 
   if (isMockEnv) {
     const sampleLessons = getInitialLeadershipLessons(schoolId);
