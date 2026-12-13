@@ -1,3 +1,4 @@
+import { getDemoPassword } from '../../scripts/demo-credentials.mjs';
 import { describe, it, expect } from 'vitest';
 import { createClient } from '@supabase/supabase-js';
 import { getRoleLandingRoute } from '../config/permissions';
@@ -25,7 +26,7 @@ describe('SomaCampus Live Authentication & Role Landing Verification', () => {
 
       const { data, error } = await client.auth.signInWithPassword({
         email: acc.email,
-        password: 'SomaCampus2026!',
+        password: getDemoPassword(acc.email),
       });
 
       expect(error).toBeNull();

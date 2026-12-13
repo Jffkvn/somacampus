@@ -1,3 +1,4 @@
+import { createDemoUserIfMissing, getDemoPassword } from './demo-credentials.mjs';
 import { createClient } from '@supabase/supabase-js';
 import fs from 'fs';
 import path from 'path';
@@ -36,7 +37,6 @@ const anonClient = createClient(SUPABASE_URL, ANON_KEY);
 
 interface DemoUser {
   email: string;
-  password: string;
   role: 'admin' | 'principal' | 'teacher' | 'bursar' | 'parent' | 'student';
   firstName: string;
   lastName: string;
@@ -47,7 +47,6 @@ interface DemoUser {
 const DEMO_USERS: DemoUser[] = [
   {
     email: 'admin@somacampus.ug',
-    password: 'SomaCampus2026!',
     role: 'admin',
     firstName: 'Grace',
     lastName: 'Mukasa',
@@ -55,7 +54,6 @@ const DEMO_USERS: DemoUser[] = [
   },
   {
     email: 'principal@somacampus.ug',
-    password: 'SomaCampus2026!',
     role: 'principal',
     firstName: 'Dr. Edward',
     lastName: 'Ssenyonga',
@@ -63,7 +61,6 @@ const DEMO_USERS: DemoUser[] = [
   },
   {
     email: 'teacher@somacampus.ug',
-    password: 'SomaCampus2026!',
     role: 'teacher',
     firstName: 'Sarah',
     lastName: 'Namukasa',
@@ -71,7 +68,6 @@ const DEMO_USERS: DemoUser[] = [
   },
   {
     email: 'david.m@graceschool.ac.ug',
-    password: 'SomaCampus2026!',
     role: 'teacher',
     firstName: 'David',
     lastName: 'Musoke',
@@ -79,7 +75,6 @@ const DEMO_USERS: DemoUser[] = [
   },
   {
     email: 'mary.n@graceschool.ac.ug',
-    password: 'SomaCampus2026!',
     role: 'teacher',
     firstName: 'Mary',
     lastName: 'Nabatanzi',
@@ -87,7 +82,6 @@ const DEMO_USERS: DemoUser[] = [
   },
   {
     email: 'james.k@graceschool.ac.ug',
-    password: 'SomaCampus2026!',
     role: 'teacher',
     firstName: 'James',
     lastName: 'Kato',
@@ -95,7 +89,6 @@ const DEMO_USERS: DemoUser[] = [
   },
   {
     email: 'paul.m@graceschool.ac.ug',
-    password: 'SomaCampus2026!',
     role: 'teacher',
     firstName: 'Paul',
     lastName: 'Mukasa',
@@ -103,7 +96,6 @@ const DEMO_USERS: DemoUser[] = [
   },
   {
     email: 'bursar@somacampus.ug',
-    password: 'SomaCampus2026!',
     role: 'bursar',
     firstName: 'Patrick',
     lastName: 'Opolot',
@@ -111,14 +103,12 @@ const DEMO_USERS: DemoUser[] = [
   },
   {
     email: 'parent@somacampus.ug',
-    password: 'SomaCampus2026!',
     role: 'parent',
     firstName: 'Florence',
     lastName: 'Kyomugisha',
   },
   {
     email: 'student@somacampus.ug',
-    password: 'SomaCampus2026!',
     role: 'student',
     firstName: 'Amari',
     lastName: 'Kyomugisha',
@@ -152,44 +142,17 @@ async function seedAuthUsers() {
   for (const userDef of DEMO_USERS) {
     console.log(`\nProcessing ${userDef.role.toUpperCase()}: ${userDef.email}`);
 
-    let authUserId: string;
     const existing = existingUsers.find((u) => u.email === userDef.email);
-
-    if (existing) {
-      console.log(`  User exists in auth.users (${existing.id}), updating password...`);
-      const { data: updated, error: updateErr } = await adminClient.auth.admin.updateUserById(
-        existing.id,
-        {
-          password: userDef.password,
-          email_confirm: true,
-          user_metadata: {
-            full_name: `${userDef.firstName} ${userDef.lastName}`,
-            role: userDef.role,
-            school_id: school.id,
-          },
-        }
-      );
-      if (updateErr) {
-        throw new Error(`Failed to update ${userDef.email}: ${updateErr.message}`);
-      }
-      authUserId = updated.user.id;
-    } else {
-      console.log(`  Creating user in auth.users...`);
-      const { data: created, error: createErr } = await adminClient.auth.admin.createUser({
-        email: userDef.email,
-        password: userDef.password,
-        email_confirm: true,
-        user_metadata: {
-          full_name: `${userDef.firstName} ${userDef.lastName}`,
-          role: userDef.role,
-          school_id: school.id,
-        },
-      });
-      if (createErr) {
-        throw new Error(`Failed to create ${userDef.email}: ${createErr.message}`);
-      }
-      authUserId = created.user.id;
-    }
+    const provisioned = await createDemoUserIfMissing(adminClient.auth.admin, existing, {
+      email: userDef.email,
+      user_metadata: {
+        full_name: userDef.firstName + ' ' + userDef.lastName,
+        role: userDef.role,
+        school_id: school.id,
+      },
+    });
+    const authUserId = provisioned.user.id;
+    console.log(provisioned.created ? '  Created account.' : '  Existing credentials and metadata preserved.');
 
     // 3. Link or insert into `people`.
     // Prefer a person already referenced by an identity-bearing table
@@ -261,10 +224,11 @@ async function seedAuthUsers() {
         .eq('employee_number', userDef.employeeNumber);
     }
 
-    // 6. Test actual login via anonClient (as a real user would log in)
+    // Verify only accounts created by this run. Never require or reset an existing password.
+    if (!provisioned.created) continue;
     const { data: loginData, error: loginErr } = await anonClient.auth.signInWithPassword({
       email: userDef.email,
-      password: userDef.password,
+      password: getDemoPassword(userDef.email),
     });
 
     if (loginErr || !loginData.session) {

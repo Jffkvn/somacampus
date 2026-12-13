@@ -1,3 +1,4 @@
+import { getDemoPassword } from './demo-credentials.mjs';
 /**
  * Real production-bundle journeys, as authenticated test users (never service_role).
  * Usage: node scripts/measure-teacher-speed.mjs --env .env --label before --runs 3
@@ -34,14 +35,7 @@ if (anonKey.startsWith('eyJ')) {
 process.env.VITE_SUPABASE_URL = databaseUrl;
 process.env.VITE_SUPABASE_ANON_KEY = anonKey;
 
-// Read the two literal test definitions. NEVER import/execute the seeding script.
-const seed = await readFile('scripts/seed-auth-users.ts', 'utf8');
-const credentials = (email) => {
-  const match = [...seed.matchAll(/email:\s*['"]([^'"]+)['"],\s*password:\s*['"]([^'"]+)['"]/g)]
-    .find((m) => m[1] === email);
-  if (!match) throw new Error(`No test credentials in seed source for ${email}`);
-  return { email, password: match[2] };
-};
+const credentials = (email) => ({ email, password: getDemoPassword(email) });
 const teacher = credentials('teacher@somacampus.ug');
 const pupil = credentials('student@somacampus.ug');
 const apiOrigin = new URL(databaseUrl).origin;

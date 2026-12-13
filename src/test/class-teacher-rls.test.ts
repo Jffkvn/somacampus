@@ -1,3 +1,4 @@
+import { getDemoPassword } from '../../scripts/demo-credentials.mjs';
 import { describe, it, expect, beforeAll } from 'vitest';
 import { createClient } from '@supabase/supabase-js';
 import { hasLiveAdminCreds, hasLiveAnonCreds } from './helpers/supabaseEnv';
@@ -18,7 +19,7 @@ describe.skipIf(!hasAnon)('Class Teacher & Daily Attendance RLS Security Suite',
   const paulEmployeeId = '99999999-9999-9999-9999-999999999995'; // Former Class Teacher (Expired)
 
   // Helper to create client authenticated as a specific user
-  async function createTeacherClient(email: string, pass = 'SomaCampus2026!') {
+  async function createTeacherClient(email: string, pass = getDemoPassword(email)) {
     const client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
       auth: { persistSession: false },
     });

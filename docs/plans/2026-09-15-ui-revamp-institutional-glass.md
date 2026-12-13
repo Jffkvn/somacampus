@@ -1,9 +1,9 @@
 # SomaCampus UI Revamp Plan — Institutional Glass
 
-**Date:** 2026-09-15  
-**Status:** P0 + P1 complete · P2/P3 open  
-**Last updated:** 2026-09-15 (SlideToConfirm + Toasts)  
-**Sources:** SmoothUI · Bencho · Amicro · Best Designs on X · macOS Liquid Glass · live repo audit  
+**Date:** 2026-09-15
+**Status:** P0 + P1 complete · P2/P3 open
+**Last updated:** 2026-09-15 (SlideToConfirm + Toasts)
+**Sources:** SmoothUI · Bencho · Amicro · Best Designs on X · macOS Liquid Glass · live repo audit
 **North star:** Calm school OS (macOS-adjacent chrome) — not a dark marketing playground
 
 ---
@@ -24,14 +24,14 @@
 
 ## 2. Baseline (verified on repo)
 
-- Tokens: `brand-teal #006c8b`, `nav-deep #002732`, status palette, Plus Jakarta Sans + JetBrains Mono, 3 shadows, `rounded-2xl` heavy use  
-- Primitives: Button, Card, StatCard, StatusPill, Modal, LoadingState, EmptyState  
-- **Motion is dead:** JSX uses `animate-in fade-in zoom-in-95` but `tailwindcss-animate` is **not installed**; `tailwind.config.js` → `plugins: []`  
-- Modal: hard cut (`if (!isOpen) return null`), no focus trap, no exit  
-- Glass: `--glass-*` tokens + one `.glass-panel` used only via `Card` `glass` prop; TopHeader uses ad-hoc `backdrop-blur` (second dialect)  
-- Charts: Recharts; JS chunk ~2.0MB  
-- Login: personas + prefilled `SomaCampus2026!` (accepted for testing — see §1)  
-- Design tests: `src/test/design-system.test.tsx` exists  
+- Tokens: `brand-teal #006c8b`, `nav-deep #002732`, status palette, Plus Jakarta Sans + JetBrains Mono, 3 shadows, `rounded-2xl` heavy use
+- Primitives: Button, Card, StatCard, StatusPill, Modal, LoadingState, EmptyState
+- **Motion is dead:** JSX uses `animate-in fade-in zoom-in-95` but `tailwindcss-animate` is **not installed**; `tailwind.config.js` → `plugins: []`
+- Modal: hard cut (`if (!isOpen) return null`), no focus trap, no exit
+- Glass: `--glass-*` tokens + one `.glass-panel` used only via `Card` `glass` prop; TopHeader uses ad-hoc `backdrop-blur` (second dialect)
+- Charts: Recharts; JS chunk ~2.0MB
+- Login: personas + prefilled `[removed shared demo password]` (accepted for testing — see §1)
+- Design tests: `src/test/design-system.test.tsx` exists
 
 **Honest macOS fit:** ~chrome look, not interaction language. Treat chrome glass as greenfield + unify TopHeader tokens.
 
@@ -39,13 +39,13 @@
 
 ## 3. Principles
 
-1. **Chrome = glass. Content = paper.**  
-2. **Motion = state feedback** (saved, paid, submitted) — cut decoration.  
-3. **Numbers are the hero** on KPIs (count-up, not snap).  
-4. **Irreversible actions** need a deliberate confirm gesture.  
-5. **`prefers-reduced-motion`** everywhere.  
-6. **Print CSS** for payslips/statements: no motion, no glass.  
-7. **Density first** on registers, ledgers, timetable.  
+1. **Chrome = glass. Content = paper.**
+2. **Motion = state feedback** (saved, paid, submitted) — cut decoration.
+3. **Numbers are the hero** on KPIs (count-up, not snap).
+4. **Irreversible actions** need a deliberate confirm gesture.
+5. **`prefers-reduced-motion`** everywhere.
+6. **Print CSS** for payslips/statements: no motion, no glass.
+7. **Density first** on registers, ledgers, timetable.
 8. **One chart engine** at a time.
 
 ---
@@ -97,11 +97,11 @@
 
 ## 5. Explicit non-goals
 
-- Full glassmorphism on content  
-- Siri Orb / Power Off / scramble-as-identity in production UI  
-- Tailwind v4 + shadcn migration mid-commissioning  
-- GSAP + dither + Recharts all at once  
-- Multi-agent UI chrome  
+- Full glassmorphism on content
+- Siri Orb / Power Off / scramble-as-identity in production UI
+- Tailwind v4 + shadcn migration mid-commissioning
+- GSAP + dither + Recharts all at once
+- Multi-agent UI chrome
 - Login redesign before credential policy changes (post-testing)
 
 ---
@@ -111,7 +111,7 @@
 ```text
 NOW (testing)
   • Keep one-click personas + prefilled password for commissioning speed
-  • Treat SomaCampus2026! as PUBLIC (public GitHub + live Supabase)
+  • Treat [removed shared demo password] as PUBLIC (public GitHub + live Supabase)
 
 BEFORE external pilot / production
   • Remove prefilled password + persona shortcuts from production build
@@ -126,11 +126,11 @@ BEFORE external pilot / production
 
 ## 7. Guardrails
 
-- Every phase: `typecheck` + `npm test` + design-system tests  
-- No visual freeze-break during live Principal walkthroughs  
-- Accessibility: focus, keyboard, reduced-motion, contrast on glass chrome  
-- Performance budget: Motion OK; avoid stacking backdrop-filters on low-end school laptops  
-- Bundle: one motion lib; retire Recharts only after a replacement ships  
+- Every phase: `typecheck` + `npm test` + design-system tests
+- No visual freeze-break during live Principal walkthroughs
+- Accessibility: focus, keyboard, reduced-motion, contrast on glass chrome
+- Performance budget: Motion OK; avoid stacking backdrop-filters on low-end school laptops
+- Bundle: one motion lib; retire Recharts only after a replacement ships
 
 ---
 
@@ -149,9 +149,9 @@ BEFORE external pilot / production
 
 ## 9. Open items
 
-1. U0 engine choice: **tailwindcss-animate vs Motion** (decide before U0 PR)  
-2. Capacitor/Android path still live? (affects mobile chrome)  
-3. When commissioning freeze lifts for P2 surface work  
+1. U0 engine choice: **tailwindcss-animate vs Motion** (decide before U0 PR)
+2. Capacitor/Android path still live? (affects mobile chrome)
+3. When commissioning freeze lifts for P2 surface work
 
 ---
 

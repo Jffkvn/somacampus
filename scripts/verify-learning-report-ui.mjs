@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { getDemoPassword } from './demo-credentials.mjs';
 /**
  * P2C-1 signed-in UI confirmation — teacher (can comment) + parent (read-only).
  * Screenshots every step. FAIL on console/page/HTTP errors.
@@ -8,7 +9,6 @@ import path from 'node:path';
 import { chromium } from 'playwright';
 
 const BASE_URL = process.env.UI_BASE_URL || 'http://localhost:5173';
-const PASSWORD = process.env.UI_DEMO_PASSWORD || 'SomaCampus2026!';
 const WHO = process.env.REPORT_WHO || 'student@somacampus.ug';
 const SHOTS = path.join(process.cwd(), 'docs/verification/screenshots');
 fs.mkdirSync(SHOTS, { recursive: true });
@@ -37,7 +37,7 @@ async function main() {
     errs = [];
     await page.goto(`${BASE_URL}/login`, { waitUntil: 'networkidle' });
     await page.fill('input[type="email"], input[name="email"], input[placeholder*="somacampus"]', email);
-    await page.fill('input[type="password"]', PASSWORD);
+    await page.fill('input[type="password"]', getDemoPassword(email));
     await page.click('button[type="submit"]');
     await page.waitForTimeout(2500);
   }

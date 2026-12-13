@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { getDemoPassword } from './demo-credentials.mjs';
 /**
  * scripts/verify-learning-write-path.mjs
  *
@@ -14,7 +15,6 @@ import { createClient } from '@supabase/supabase-js';
 import { chromium } from 'playwright';
 
 const BASE_URL = process.env.UI_BASE_URL || 'http://localhost:5173';
-const PASSWORD = process.env.UI_DEMO_PASSWORD || 'SomaCampus2026!';
 const SHOTS = path.join(process.cwd(), 'docs/verification/screenshots');
 fs.mkdirSync(SHOTS, { recursive: true });
 
@@ -71,7 +71,7 @@ async function main() {
     routeErrors = [];
     await page.goto(`${BASE_URL}/login`, { waitUntil: 'networkidle' });
     await page.fill('input[type="email"], input[name="email"], input[placeholder*="somacampus"]', email);
-    await page.fill('input[type="password"]', PASSWORD);
+    await page.fill('input[type="password"]', getDemoPassword(email));
     await page.click('button[type="submit"]');
     await page.waitForTimeout(2500);
   }
@@ -137,7 +137,7 @@ async function main() {
   });
   const { data: auth, error: authErr } = await parent.auth.signInWithPassword({
     email: 'parent@somacampus.ug',
-    password: PASSWORD,
+    password: getDemoPassword('parent@somacampus.ug'),
   });
   if (authErr || !auth.user) throw authErr ?? new Error('parent login failed');
   const { data: conf, error: confErr } = await parent

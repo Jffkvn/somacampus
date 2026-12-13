@@ -1,3 +1,4 @@
+import { getDemoPassword } from '../../scripts/demo-credentials.mjs';
 import { describe, it, expect, beforeAll } from 'vitest';
 import { createClient } from '@supabase/supabase-js';
 import { hasLiveAdminCreds, hasLiveAnonCreds } from './helpers/supabaseEnv';
@@ -18,7 +19,7 @@ describe.skipIf(!hasAnon)('Phase 5 Learning Intelligence & Interventions RLS Sec
   const davidEmployeeId = '99999999-9999-9999-9999-999999999992'; // Subject Teacher Math
   const student1Id = '22222222-0000-0000-0000-000000000001'; // John Okello
 
-  async function createTeacherClient(email: string, pass = 'SomaCampus2026!') {
+  async function createTeacherClient(email: string, pass = getDemoPassword(email)) {
     const client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
       auth: { persistSession: false },
     });

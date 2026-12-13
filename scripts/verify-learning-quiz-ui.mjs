@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { getDemoPassword } from './demo-credentials.mjs';
 /**
  * P2A-1 signed-in UI confirmation (student role) + write-path submit.
  * Screenshots every step. DB proof via service role read of learning_results.
@@ -9,7 +10,6 @@ import { createClient } from '@supabase/supabase-js';
 import { chromium } from 'playwright';
 
 const BASE_URL = process.env.UI_BASE_URL || 'http://localhost:5173';
-const PASSWORD = process.env.UI_DEMO_PASSWORD || 'SomaCampus2026!';
 const SHOTS = path.join(process.cwd(), 'docs/verification/screenshots');
 fs.mkdirSync(SHOTS, { recursive: true });
 
@@ -48,7 +48,7 @@ async function main() {
   errs = [];
   await page.goto(`${BASE_URL}/login`, { waitUntil: 'networkidle' });
   await page.fill('input[type="email"], input[name="email"], input[placeholder*="somacampus"]', 'student@somacampus.ug');
-  await page.fill('input[type="password"]', PASSWORD);
+  await page.fill('input[type="password"]', getDemoPassword('student@somacampus.ug'));
   await page.click('button[type="submit"]');
   await page.waitForTimeout(2500);
   await shot('p2_quiz_login_student');
@@ -111,7 +111,7 @@ async function main() {
   await page.evaluate(() => localStorage.clear());
   await page.goto(`${BASE_URL}/login`, { waitUntil: 'networkidle' });
   await page.fill('input[type="email"], input[name="email"], input[placeholder*="somacampus"]', 'teacher@somacampus.ug');
-  await page.fill('input[type="password"]', PASSWORD);
+  await page.fill('input[type="password"]', getDemoPassword('teacher@somacampus.ug'));
   await page.click('button[type="submit"]');
   await page.waitForTimeout(2500);
   await page.goto(`${BASE_URL}/teacher/today`, { waitUntil: 'networkidle' });

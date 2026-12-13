@@ -1,3 +1,4 @@
+import { getDemoPassword } from './demo-credentials.mjs';
 /**
  * Read-only root-cause probe for P0 fixes (F2 parent overview, F3 student home).
  * Signs in as the demo parent / student and replays the exact queries the
@@ -28,7 +29,7 @@ const p = async (label, fn) => {
 
 console.log('=== PARENT ===');
 const { data: pAuth } = await parent.auth.signInWithPassword({
-  email: 'parent@somacampus.ug', password: 'SomaCampus2026!',
+  email: 'parent@somacampus.ug', password: getDemoPassword('parent@somacampus.ug'),
 });
 console.log('parent auth ok:', pAuth.user?.id);
 
@@ -67,7 +68,7 @@ await parent.auth.signOut();
 
 console.log('=== STUDENT ===');
 const { data: sAuth } = await student.auth.signInWithPassword({
-  email: 'student@somacampus.ug', password: 'SomaCampus2026!',
+  email: 'student@somacampus.ug', password: getDemoPassword('student@somacampus.ug'),
 });
 console.log('student auth ok:', sAuth.user?.id);
 

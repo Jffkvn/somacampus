@@ -90,6 +90,8 @@ Schools organise terms, classes and fees differently. The MIT licence lets schoo
 - **Testers** can try the [phone checklist](docs/verification/phone-app-step4-phone-tests.md) on a device teachers use, especially when the signal drops.
 - **Developers** can start with tests for [offline registers](phone-app/test/staff-phone.test.tsx), [AI observations](src/test/ai-evidence-no-grading.test.ts) or [teacher approval of curriculum suggestions](src/test/plan-check-panel.test.tsx).
 
+For signed-in development checks, use [private per-account credentials](docs/DEVELOPMENT-ACCOUNTS.md).
+
 Include a regression test for bug fixes and run the checks above before opening a pull request. For database work, read the [performance guide](docs/architecture/database-speed.md). Access changes need a [before-and-after SQL check for each role](supabase/tests/teachers_read_own_pupils.sql). Live database checks run separately.
 
 Keep pupil records, staff details, credentials and sensitive security reports out of public issues and pull requests.
